@@ -1,0 +1,167 @@
+/* Five-step local conversion; imported content is assigned with textContent only. */
+(() => {
+  const $ = id => document.getElementById(id), B = AudiobookBook;const __track = name => {try{window.trackAudiobookEvent?.(name)}catch{}};
+  let book, step = 1, busy = false, importing = false, worker, outputUrl, coverUrl, previewUrl, resultAudioUrl;
+  let lastOutput, lastTracks, editorIndex, run = 0, importEpoch = 0;
+
+  const mode=()=>$('narration-mode').value;
+  const selectedVoices={fast:'af_heart',enhanced:'af_heart'};let previousMode='fast';
+  function voiceOptions(){
+    $('export-voice').replaceChildren();
+    for(const [value,label] of AudiobookModes.voices(mode())){const o=document.createElement('option');o.value=value;o.textContent=label;$('export-voice').append(o);}
+    $('export-voice').value=selectedVoices[mode()];$('mode-description').textContent=AudiobookModes.note(mode());
+    $('voice-preview').pause();$('voice-preview').src=AudiobookModes.sample(mode(),$('export-voice').value);
+  }
+  queueMicrotask(()=>{$('narration-mode').value='fast';voiceOptions();});
+  $('narration-mode').addEventListener('change',()=>{if(busy){$('narration-mode').value=previousMode;return;}selectedVoices[previousMode]=$('export-voice').value;previousMode=mode();invalidate();invalidatePreview();$('export-status').textContent='';worker?.terminate();worker=undefined;voiceOptions();});
+  $('export-voice').addEventListener('change',()=>{selectedVoices[mode()]=$('export-voice').value;});
+
+  const selected = () => book?.chapters.filter(c => c.selected) || [];
+  const options = () => ({parentheses:$('read-parentheses').checked, brackets:$('read-brackets').checked});
+  const effective = () => selected().map(c => ({...c,text:B.narration(c.text,options())})).filter(c => c.text.trim());
+  const formatName = () => $('output-format').selectedOptions[0].textContent;
+  const speed = () => Number($('export-speed').value);
+  const length = w => {const seconds = Math.ceil(w/150/speed()*60);return seconds<60 ? 'less than 1 min' : Math.ceil(seconds/60)+' min';};
+  const setStatus = s => {$('status').textContent=s;};
+  const fileStem = () => (book?.title || 'audiobook').replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,100) || 'audiobook';
+  function invalidate() {
+    if (busy) return;
+    AudiobookGeneration.invalidate();$('generate').textContent='Generate audiobook';
+    if (outputUrl) URL.revokeObjectURL(outputUrl);
+    if (resultAudioUrl) URL.revokeObjectURL(resultAudioUrl);
+    outputUrl=resultAudioUrl=null;lastOutput=null;lastTracks=null;
+    $('result-player').pause();$('result-player').removeAttribute('src');$('result-player').hidden=true;$('result-player-label').hidden=true;
+    $('export-link').hidden=true;$('export-link').removeAttribute('href');
+    $('workbench').querySelector('.work-steps [data-go="5"]').disabled=true;
+    if (step===5) go(2);
+  }
+  function invalidatePreview() {
+    $('preview-book').textContent='Generate reading preview';$('book-preview').pause();$('book-preview').removeAttribute('src');$('book-preview').hidden=true;
+    $('preview-excerpt').hidden=true;$('preview-status').textContent='';
+    if (previewUrl) URL.revokeObjectURL(previewUrl);previewUrl=null;
+  }
+  function go(n) {
+    if (busy || importing || (n>1&&!book) || (n>2&&!selected().length) || (n===5&&!lastOutput)) return;
+    if (n===4) {try {if (!effective().length) throw Error('The selected chapters have no text with these reading options.');validatePodcast();summary($('generation-summary'));} catch(e){setStatus(e.message);return;}}
+    $('voice-preview').pause();$('book-preview').pause();$('result-player').pause();$('multi-voice-example')?.pause();step=n;
+    document.querySelectorAll('[data-step]').forEach(el => {el.hidden=Number(el.dataset.step)!==n;});
+    document.querySelectorAll('.work-steps [data-go]').forEach(el => {const k=Number(el.dataset.go);el.disabled=k>1&&!book || k>2&&!selected().length || k===5&&!lastOutput;el.classList.toggle('done',k<n);if(k===n)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});
+    setStatus('');document.querySelector('[data-step="'+n+'"] h2').focus({preventScroll:true});
+    if ($('workbench').getBoundingClientRect().top<0) $('workbench').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  document.querySelectorAll('[data-go]').forEach(el => el.onclick=()=>go(Number(el.dataset.go)));
+  function summary(target,actual) {
+    target.replaceChildren();const h=document.createElement('h3');h.textContent=book.title;target.append(h);
+    const dl=document.createElement('dl');
+    for (const [key,value] of [['Voice style',$('dialogue-voices').checked?'Experimental narrator + dialogue':'Single narrator'],['Narration mode',AudiobookModes.label(mode())],['Selected chapters',selected().length+' / '+book.chapters.length],['Narrator',$('export-voice').selectedOptions[0].textContent],['Speed',speed()+'×'],['Format',formatName()],[actual?'Audio length':'Approximate listening length',actual || length(effective().reduce((s,c)=>s+B.words(c.text),0))]]) {
+      const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=key;dd.textContent=value;row.append(dt,dd);dl.append(row);
+    } target.append(dl);
+  }
+  function selectionSummary() {
+    const list=selected(),w=list.reduce((s,c)=>s+B.words(c.text),0);
+    const main=book.chapters.filter(c=>!c.supplementary),extra=list.filter(c=>c.supplementary).length;
+    $('selection-count').textContent=list.filter(c=>!c.supplementary).length+' / '+main.length+' chapters selected'+(extra?' + '+extra+' extra':'');
+    $('listening-estimate').textContent=w.toLocaleString()+' words selected · About '+length(w)+' of listening at '+speed()+'× (150 words/min baseline). This is not generation time.';
+    $('chapters-next').disabled=!list.length;
+    document.querySelectorAll('.work-steps [data-go]').forEach(el=>{if(Number(el.dataset.go)>2)el.disabled=!list.length || Number(el.dataset.go)===5&&!lastOutput;});
+  }
+  function renderChapters() {
+    $('chapters').replaceChildren();$('extra-chapters').replaceChildren();let extras=0,mainIndex=0,extraIndex=0;
+    book.chapters.forEach((c,i)=>{
+      const li=document.createElement('li'),label=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span'),duration=document.createElement('span'),edit=document.createElement('button');
+      input.type='checkbox';input.checked=!!c.selected;input.dataset.chapter=i;name.className='chapter-name';name.textContent=(c.supplementary?++extraIndex:++mainIndex)+'. '+c.title;duration.className='chapter-duration';duration.textContent='~'+length(B.words(c.text))+' listening';duration.title='Approximate listening length, not conversion time';edit.textContent='Review';edit.className='text-button';edit.setAttribute('aria-label','Review chapter');
+      input.onchange=()=>{c.selected=input.checked;invalidate();invalidatePreview();selectionSummary();};
+      edit.onclick=()=>{editorIndex=i;$('chapter-title-edit').value=c.title;$('chapter-text-edit').value=c.text;$('chapter-editor').showModal();};
+      label.append(input,name);li.append(label,duration,edit);$(c.supplementary?'extra-chapters':'chapters').append(li);if(c.supplementary)extras++;
+    });
+    $('supplementary').hidden=!extras;$('supplementary-label').textContent=extras+' additional book sections (optional)';selectionSummary();
+  }
+  $('save-chapter').onclick=()=>{
+    const t=$('chapter-text-edit').value.trim(),title=$('chapter-title-edit').value.trim();
+    if(!t||!title){$('chapter-text-edit').setCustomValidity('Provide a title and readable text.');$('chapter-text-edit').reportValidity();return;}
+    $('chapter-text-edit').setCustomValidity('');book.chapters[editorIndex].text=t;book.chapters[editorIndex].title=title;invalidate();invalidatePreview();renderChapters();$('chapter-editor').close();
+  };
+  function showBook(value) {
+    invalidate();invalidatePreview();book=value;book.chapters.forEach(c=>{c.selected=!c.supplementary;});
+    $('book-title').textContent=book.title;$('book-author').textContent=book.author?'by '+book.author:'Author not provided';
+    const w=book.chapters.filter(c=>!c.supplementary).reduce((s,c)=>s+B.words(c.text),0);
+    $('book-meta').textContent=book.chapters.filter(c=>!c.supplementary).length+' main sections · '+w.toLocaleString()+' words · '+book.language;
+    if(coverUrl)URL.revokeObjectURL(coverUrl);coverUrl=null;
+    $('book-cover').hidden=!book.cover;if(book.cover){coverUrl=URL.createObjectURL(book.cover);$('book-cover').src=coverUrl;}
+    renderChapters();go(2);
+    if(!/^en\b/i.test(book.language)&&book.language!=='unknown')setStatus('This book is marked '+book.language+'. Current narration voices support English; check the reading preview before continuing.');
+  }
+  async function importFile(file) {
+    if(busy||importing)return;++importEpoch;importing=true;setStatus('Reading your file locally…');for(const id of ['choose-file','try-epub-sample','source','review','file'])$(id).disabled=true;
+    try {
+      if(file.size>50*1024*1024)throw Error('Choose a file smaller than 50 MB.');
+      const ext=file.name.split('.').pop().toLowerCase();let result;
+      if(ext==='epub')result=await B.epub(file);
+      else if(ext==='docx')result=await B.docx(file);
+      else if(ext==='abm')result=await B.reviewArchive(file);
+      else if(['txt','md','markdown'].includes(ext))result=B.plain(await file.text(),file.name.replace(/\.[^.]+$/,''),ext!=='txt');
+      else if(ext==='pdf'){const p=await readAudiobookPdf(file,setStatus);result={title:file.name.replace(/\.pdf$/i,''),author:'',language:'unknown',chapters:p.pages};}
+      else throw Error('Choose EPUB, PDF, TXT, DOCX, Markdown or an .ABM review archive. Legacy .doc files need to be saved as .docx first.');
+      $('file-name').textContent=file.name;importing=false;showBook(result);__track('import_succeeded');
+    }catch(e){setStatus(e.message);__track('import_failed');}finally{importing=false;for(const id of ['choose-file','try-epub-sample','source','review','file'])$(id).disabled=false;$('file').value='';}
+  }
+  $('choose-file').onclick=()=>$('file').click();$('file').onchange=e=>{if(e.target.files[0])importFile(e.target.files[0]);};
+  for(const event of ['dragenter','dragover','dragleave','drop'])$('choose-file').addEventListener(event,e=>{e.preventDefault();$('choose-file').classList.toggle('drag-over',['dragenter','dragover'].includes(event));if(event==='drop'){if(e.dataTransfer.files.length===1)importFile(e.dataTransfer.files[0]);else setStatus('Choose one file at a time.');}});
+  $('try-epub-sample').onclick=async()=>{if(busy||importing)return;const ticket=++importEpoch;$('try-epub-sample').disabled=true;try{const r=await fetch('/samples/epub-chapters.epub');if(!r.ok)throw Error('Sample unavailable.');const blob=await r.blob();if(ticket!==importEpoch)return;await importFile(new File([blob],'Sample chapters.epub'));}catch(e){if(ticket===importEpoch)setStatus(e.message);}finally{if(!busy&&!importing)$('try-epub-sample').disabled=false;}};
+  $('review').onclick=()=>{if(busy||importing)return;++importEpoch;try{showBook(B.plain($('source').value));__track('text_paste_succeeded');}catch(e){setStatus(e.message);__track('text_paste_failed');}};
+  for(const [id,fn]of [['select-all',()=>true],['select-none',()=>false],['select-invert',c=>!c.selected]])$(id).onclick=()=>{book.chapters.forEach(c=>{c.selected=fn(c);});invalidate();invalidatePreview();renderChapters();};
+  $('chapters-next').onclick=()=>{__track('chapters_confirmed');go(3);};$('audio-next').onclick=()=>go(4);
+  $('other-chapters').onclick=()=>go(2);$('new-book').onclick=()=>{++importEpoch;invalidate();invalidatePreview();if(coverUrl)URL.revokeObjectURL(coverUrl);coverUrl=null;book=null;go(1);};
+  async function saveReview(){try{const items=effective();if(!items.length)throw Error('Select readable chapters first.');const blob=await B.exportReview(book,items);download(blob,fileStem()+'.abm');}catch(e){setStatus(e.message);}}
+  function download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);}
+  $('export-review').onclick=saveReview;$('result-review').onclick=saveReview;
+  $('voice-preview').src=AudiobookModes.sample(mode(),$('export-voice').value);
+  $('play-voice').onclick=async()=>{try{const a=$('voice-preview');if(!a.paused){a.pause();return;}$('book-preview').pause();a.playbackRate=speed();await a.play();}catch(e){$('preview-status').textContent='Voice sample could not play. Try again.';}};
+  for(const id of ['dialogue-voices','export-voice','export-speed','read-parentheses','read-brackets','output-format','podcast-base'])$(id).addEventListener('change',()=>{
+    invalidate();invalidatePreview();$('voice-preview').pause();$('voice-preview').src=AudiobookModes.sample(mode(),$('export-voice').value);$('podcast-options').hidden=$('output-format').value!=='podcast';if(book)renderChapters();
+  });
+  function validatePodcast(){if($('output-format').value==='podcast')AudiobookOutput.podcastBase($('podcast-base').value);}
+  function setBusy(value){busy=value;document.querySelectorAll('#workbench button,#workbench input,#workbench select,#workbench textarea,#workbench summary').forEach(el=>{if(el.tagName==='SUMMARY')return;el.disabled=value;});if(!value){document.querySelectorAll('.work-steps [data-go]').forEach(el=>el.disabled=Number(el.dataset.go)>1&&!book||Number(el.dataset.go)>2&&!selected().length||Number(el.dataset.go)===5&&!lastOutput);$('chapters-next').disabled=!selected().length;const m=$('output-format').querySelector('[value=m4b]');m.disabled=!m.dataset.supported;}}
+  async function synthesize(items,onMessage,cancelId){
+    worker??=new Worker('/narration-worker.js?v=15faf2eff509');
+    return new Promise((resolve,reject)=>{
+      $(cancelId).onclick=()=>{worker?.terminate();worker=undefined;reject(new DOMException('Canceled','AbortError'));};
+      worker.onmessage=({data})=>{onMessage(data);if(data.error)reject(Error(data.error));if(data.zip)resolve(data.zip);};worker.onerror=()=>reject(Error('Local audio worker could not run.'));
+      worker.postMessage({engine:mode(),multiVoice:$('dialogue-voices').checked,chapters:items.map(({title,text})=>({title,text})),voice:$('export-voice').value,speed:speed()});
+    });
+  }
+  $('preview-book').onclick=async()=>{
+    if(busy)return;let items;
+    try{items=effective();if(!items.length)throw Error('Select a chapter with readable text.');}catch(e){$('preview-status').textContent=e.message;return;}
+    invalidatePreview();let excerpt=items[0].text.slice(0,320);if(excerpt.length<items[0].text.length)excerpt=excerpt.replace(/\s+\S*$/,'');
+    $('preview-excerpt').textContent=excerpt;$('preview-excerpt').hidden=false;$('voice-preview').pause();setBusy(true);$('cancel-preview').disabled=false;$('cancel-preview').hidden=false;
+    AudiobookGeneration.start({engine:mode(),cancel:()=>$('cancel-preview').click(),inline:true});
+    try{const blob=await synthesize([{title:'Reading preview',text:excerpt}],data=>{AudiobookGeneration.message(data);if(data.status)$('preview-status').textContent=data.status;},'cancel-preview');const zip=await JSZip.loadAsync(blob);const audio=await zip.file('001.mp3').async('blob');previewUrl=URL.createObjectURL(new Blob([audio],{type:'audio/mpeg'}));$('book-preview').src=previewUrl;$('book-preview').hidden=false;$('preview-status').textContent=$('dialogue-voices').checked?'Your text, with experimental dialogue voices and the selected speed.':'Your text, with the selected narrator and speed.';AudiobookGeneration.end('canceled','Reading preview ready.');}
+    catch(e){if(e.name!=='AbortError')$('preview-book').textContent='Retry reading preview';worker?.terminate();worker=undefined;$('preview-status').textContent=e.name==='AbortError'?'Preview canceled.':e.message;AudiobookGeneration.end('canceled','Reading preview stopped.');}
+    finally{$('cancel-preview').hidden=true;setBusy(false);}
+  };
+  $('generate').onclick=async()=>{
+    if(busy)return;let items;try{items=effective();validatePodcast();if(!items.length)throw Error('Select readable text first.');}catch(e){setStatus(e.message);return;}
+    invalidate();invalidatePreview();$('voice-preview').pause();setBusy(true);$('export-status').textContent='Preparing '+AudiobookModes.label(mode())+' narration…';__track('generation_started');$('generate').hidden=true;$('cancel').hidden=false;$('cancel').disabled=false;const job=++run;
+    let canceled=false;const stop=()=>{canceled=true;worker?.terminate();worker=undefined;run++;};
+    AudiobookGeneration.start({engine:mode(),cancel:()=>$('cancel').click(),inline:true,download:()=>$('export-link').click()});
+    try{
+      const blob=await synthesize(items,data=>{AudiobookGeneration.message(data);if(data.status)$('export-status').textContent=data.status;},'cancel');
+      $('cancel').onclick=stop;
+      const zip=await JSZip.loadAsync(blob);const tracks=JSON.parse(await zip.file('chapters.json').async('string'));
+      const result=await AudiobookOutput.packageAudio({zip,tracks,book,format:$('output-format').value,base:$('podcast-base').value,canceled:()=>canceled||job!==run,onProgress:s=>{$('export-status').textContent=s;AudiobookGeneration.message({status:s,progress:{phase:'packaging'}});}});
+      if(canceled||job!==run)throw new DOMException('Canceled','AbortError');
+      lastOutput=result;lastTracks=tracks;outputUrl=URL.createObjectURL(result.blob);$('export-link').href=outputUrl;$('export-link').download='audiobook.'+result.extension;const downloadLabel=document.createElement('span');downloadLabel.setAttribute('data-clarity-unmask','true');downloadLabel.textContent='Download audiobook ('+result.label+')';$('export-link').replaceChildren(downloadLabel);$('export-link').hidden=false;
+      if(result.preview){resultAudioUrl=URL.createObjectURL(result.preview);$('result-player').src=resultAudioUrl;$('result-player').hidden=false;$('result-player-label').textContent=['zip','podcast'].includes($('output-format').value)?'Listen to the first selected chapter. The ZIP contains all selected chapters.':'Listen to your audiobook.';$('result-player-label').hidden=false;}
+      summary($('result-summary'),Math.floor(result.duration/60)+' min '+Math.round(result.duration%60)+' sec');
+      $('export-status').textContent='Audiobook ready.';__track('generation_succeeded');AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);
+    }catch(e){if(e.name!=='AbortError')$('generate').textContent='Retry generation';__track(e.name==='AbortError'?'generation_canceled':'generation_failed');worker?.terminate();worker=undefined;AudiobookGeneration.end(e.name==='AbortError'?'canceled':'failed',e.name==='AbortError'?'Conversion canceled. Completed sections can be reused.':'Conversion failed. Completed sections can be reused.');$('export-status').textContent=e.name==='AbortError'?'Generation canceled. You can retry.':'Generation failed: '+e.message;}
+    finally{$('cancel').hidden=true;$('generate').hidden=false;setBusy(false);}
+  };
+  window.addEventListener('pagehide',()=>{worker?.terminate();worker=undefined;});
+  // Keep recovery details available without placing them in the main work surface.
+  const storage=document.querySelector('.generation-saved');if(storage)$('storage-container').append(storage);
+  AudiobookOutput.supportedM4b().then(supported=>{const el=$('output-format').querySelector('[value=m4b]');el.disabled=!supported;el.dataset.supported=supported?'yes':'';el.textContent=supported?'M4B with chapters and cover':'M4B — unavailable in this browser';$('m4b-support').textContent=supported?'M4B embeds chapter names and an available cover. An extra local AAC encoder loads only if needed.':'M4B packaging is unavailable in this browser. MP3 downloads work without it.';});
+  $('export-link').addEventListener('click',event=>{if(!lastOutput)return;event.preventDefault();const link=document.createElement('a');link.href=$('export-link').href;link.download=fileStem()+'.'+lastOutput.extension;link.click();});
+  window.AudiobookWorkbench={getBook:()=>book,getStep:()=>step};
+})();

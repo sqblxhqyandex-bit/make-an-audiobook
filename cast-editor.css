@@ -1,0 +1,89 @@
+/* Cast editor. Local review surface; inherits site tokens. */
+.cast-page { padding-top: 24px; }
+/* The editor does not load workbench.css, so it carries the few controls it reuses. */
+.cast-page .text-button { padding: 2px; border: 0; background: none; color: var(--green); font: inherit; font-size: .86rem; text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
+.cast-page button.secondary { border: 1px solid var(--line); background: white; color: var(--green); }
+.cast-page .work-hint { margin: .3em 0; color: var(--muted); font-size: .86rem; }
+.cast-page h1 { font-size: clamp(2rem, 5vw, 3rem); }
+.cast-page > .lead { font-size: 1rem; margin-block: 8px 16px; max-width: 72ch; }
+.cast-page .eyebrow { margin: 0; }
+.cast-note { margin: 14px 0; padding: 10px 14px; border-inline-start: 3px solid var(--green); border-radius: 0 10px 10px 0; background: #eef2e9; font-size: .9rem; }
+.cast-editor { margin: 18px 0 0; }
+.cast-editor h2 { margin: .2em 0 .5em; }
+.cast-editor h3 { margin: 0 0 .3em; }
+.cast-drop { display: grid; gap: 4px; width: 100%; min-height: 116px; padding: 18px; border: 2px dashed #8b9e8a; border-radius: 12px; background: #eef2e9; color: var(--green); text-align: center; cursor: pointer; }
+.cast-drop strong { font-size: 1.05rem; }
+.cast-drop span { font-size: .87rem; font-weight: 400; }
+.cast-drop small { font-size: .78rem; color: var(--muted); }
+.cast-drop:hover, .cast-drop.is-over, .cast-drop:focus-visible { background: #e2ebd9; border-color: var(--green); }
+.cast-import-extras { display: grid; gap: 10px; margin-top: 12px; }
+/* Keep the .cast reopen control available after a book is loaded; only the big drop box goes away. */
+.cast-import.is-loaded .cast-drop, .cast-import.is-loaded .cast-paste-block { display: none; }
+.cast-import.is-loaded .cast-import-extras { margin-top: 0; }
+.cast-import.is-loaded .cast-import-extras details { border-color: #b9c7b4; }
+.cast-import.is-loaded h2 { display: none; }
+.cast-change-row { margin: 0; }
+.cast-import-extras details { padding: 12px 16px; }
+.cast-import-extras summary { font-size: .9rem; }
+.cast-import-extras textarea, .cast-import-extras input[type="file"] { width: 100%; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.cast-import-extras button { margin-top: 4px; }
+/* site.css shows a spinner cursor on every disabled button. In this tool a disabled button means
+   "nothing to do yet", not "working", so point at the reason instead of spinning forever. */
+.cast-actions button:disabled, .cast-import button:disabled { cursor: not-allowed; }
+.cast-editor select { max-width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; font-size: .88rem; }
+#cast-import-status, #cast-status, #cast-row-status { min-height: 1.2em; font-size: .88rem; color: var(--muted); margin: 10px 0 0; }
+.cast-book-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: baseline; margin-top: 24px; }
+.cast-book-head h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); }
+.cast-book-head p { margin: .2em 0; }
+.cast-toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin: 12px 0 8px; }
+.cast-toolbar strong { font-size: .9rem; }
+.cast-toolbar div { display: flex; gap: 12px; }
+.cast-chapter-list { list-style: none; margin: 0; padding: 8px; display: grid; gap: 2px; max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.cast-chapter-list li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 5px 8px; border-radius: 8px; }
+.cast-chapter-list li.is-current { background: #eef2e9; }
+.cast-chapter-open { padding: 0; border: 0; background: none; color: var(--green); font: inherit; font-size: .92rem; text-align: left; text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
+.cast-chapter-count { color: var(--muted); font-size: .76rem; white-space: nowrap; }
+.cast-review { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cast-review-head { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: flex-end; }
+.cast-review-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .84rem; }
+.cast-rows { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.cast-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(132px, 168px) 32px; gap: 8px; align-items: start; padding: 9px 10px; border-top: 1px solid var(--line); }
+.cast-row:first-child { border-top: 0; }
+.cast-row:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.cast-page kbd { padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: white; font: inherit; font-size: .78rem; }
+.cast-badge { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid currentColor; border-radius: 6px; font-size: .7rem; font-weight: 700; }
+.cast-row[data-voice="Narrator"] .cast-badge { color: #46564a; background: #eef2e9; }
+.cast-row[data-voice="Male dialogue"] .cast-badge { color: #1f4e6b; background: #e6f1fb; }
+.cast-row[data-voice="Female dialogue"] .cast-badge { color: #7a2f4a; background: #fbeaf0; }
+.cast-row[data-cue="uncertain"] .cast-badge, .cast-row[data-cue="ambiguous"] .cast-badge { border-style: dashed; }
+.cast-body { min-width: 0; }
+.cast-text { margin: 0; font-size: .93rem; line-height: 1.5; max-width: none; overflow-wrap: anywhere; }
+.cast-speaker { margin: 3px 0 0; font-size: .75rem; color: var(--muted); }
+.cast-row select { width: 100%; }
+.cast-play { width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--green); font-size: .8rem; cursor: pointer; }
+.cast-play:disabled { opacity: .5; cursor: wait; }
+.cast-empty { padding: 18px; color: var(--muted); font-size: .9rem; }
+.cast-speakers { margin-top: 16px; padding: 12px 16px; }
+.cast-speakers[hidden] { display: none; }
+.cast-speakers summary { font-size: .9rem; }
+.cast-speaker-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(120px, 150px); gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.cast-speaker-row:first-of-type { border-top: 0; }
+.cast-speaker-name { font-size: .9rem; overflow-wrap: anywhere; }
+.cast-speaker-count { color: var(--muted); font-size: .76rem; }
+.cast-output { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cast-voices { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 10px; margin: 10px 0; }
+.cast-voices label { display: block; margin-bottom: 4px; font-size: .8rem; font-weight: 650; }
+.cast-voices select { width: 100%; }
+.cast-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
+#cast-line-audio, #cast-player { width: 100%; margin: 10px 0; }
+#cast-result { margin-top: 10px; }
+#cast-download { margin-top: 4px; }
+.cast-guide { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }
+.cast-guide h2 { margin-top: 1.4em; }
+@media (max-width: 640px) {
+  .cast-row { grid-template-columns: 24px minmax(0, 1fr) 32px; }
+  .cast-row select { grid-column: 2 / 3; }
+  .cast-play { grid-row: 2; grid-column: 3 / 4; align-self: center; }
+  .cast-speaker-row { grid-template-columns: minmax(0, 1fr) 120px; }
+  .cast-speaker-count { grid-column: 1 / 3; }
+}

@@ -1,0 +1,1 @@
+Runtime distributed with Transformers.js 3.5.1. Matches official npm onnxruntime-web 1.22.0-dev.20250409-89f8206ba4 package byte for byte. MIT license and complete third-party notices are supplied from the upstream 1.22.0 release via cdn.jsdelivr.net/gh/microsoft/onnxruntime@v1.22.0/. Runtime files are unmodified. The original npm package is available as source-package.tgz.

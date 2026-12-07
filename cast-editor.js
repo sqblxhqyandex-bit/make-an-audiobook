@@ -1,0 +1,727 @@
+/* Cast editor: correct narrator / male / female assignments, then generate locally. */
+(() => {
+  const $ = id => document.getElementById(id);
+  const CAST = window.AudiobookCast;
+  const ROLES = CAST.ROLES;
+  const ROLE_LABEL = Object.fromEntries(ROLES.map(role => [role.id, role.label]));
+  const ROW_CHUNK = 120;
+  const WORKER_SRC = '/narration-worker.js?v=15faf2eff509';
+
+  let book = null;
+  const casts = new Map();
+  let engine = 'fast';
+  let voices = {};
+  let current = 0;
+  let filter = 'all';
+  let busy = false;
+  let worker;
+  let undoStack = [];
+  let redoStack = [];
+  let rowLimit = ROW_CHUNK;
+  let lineUrl;
+  let outputUrl;
+  let playerUrl;
+  let lastOutput;
+  let canceled = false;
+  // Settles the in-flight generation promise. Terminating the Worker stops the
+  // audio, but without this the await below would never resolve or reject, so
+  // Cancel looked dead and the page stayed locked in its busy state.
+  let abortRun = null;
+
+  const status = (text, id = 'cast-import-status') => {
+    const element = $(id);
+    if (element) element.textContent = text;
+  };
+  const selectedIndices = () => book ? book.chapters.map((chapter, index) => chapter.selected ? index : -1).filter(index => index >= 0) : [];
+  const yieldToPage = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  function element(tag, props = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (value === undefined || value === null || value === false) continue;
+      if (key === 'class') node.className = value;
+      else if (key === 'text') node.textContent = value;
+      else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+      else node.setAttribute(key, value === true ? '' : value);
+    }
+    for (const child of [].concat(children)) if (child) node.append(child);
+    return node;
+  }
+
+  const voiceList = () => window.AudiobookModes.voices(engine);
+  const voiceLabel = id => voiceList().find(([value]) => value === id)?.[1] || id;
+  const genderOf = id => /^[ab]m_/.test(id) ? 'male' : /^[ab]f_/.test(id) ? 'female' : '';
+
+  function fillVoices() {
+    const list = voiceList();
+    for (const [id, gender] of [['cast-voice-narrator', ''], ['cast-voice-male', 'male'], ['cast-voice-female', 'female']]) {
+      const select = $(id);
+      const keep = select.value || voices[id === 'cast-voice-male' ? 'Male dialogue' : id === 'cast-voice-female' ? 'Female dialogue' : 'Narrator'];
+      select.replaceChildren();
+      for (const [value, label] of list) {
+        if (gender && genderOf(value) !== gender) continue;
+        select.add(new Option(label, value));
+      }
+      if ([...select.options].some(option => option.value === keep)) select.value = keep;
+    }
+  }
+
+  function resetVoices() {
+    const defaults = window.AudiobookDialogue.voices(engine, $('cast-voice-narrator').value || 'af_heart');
+    voices = {Narrator: defaults.Narrator, 'Male dialogue': defaults['Male dialogue'], 'Female dialogue': defaults['Female dialogue']};
+    $('cast-voice-narrator').value = voices.Narrator;
+    $('cast-voice-male').value = voices['Male dialogue'];
+    $('cast-voice-female').value = voices['Female dialogue'];
+  }
+
+  function readVoices() {
+    voices = {
+      Narrator: $('cast-voice-narrator').value,
+      'Male dialogue': $('cast-voice-male').value,
+      'Female dialogue': $('cast-voice-female').value,
+    };
+  }
+
+  function analyze(index) {
+    if (casts.has(index)) return casts.get(index);
+    const entry = {segments: CAST.detect(book.chapters[index].text)};
+    casts.set(index, entry);
+    return entry;
+  }
+
+  function chaptersWithCounts() {
+    return book.chapters.map((chapter, index) => {
+      const entry = casts.get(index);
+      return {index, title: chapter.title, supplementary: !!chapter.supplementary, segments: entry?.segments, stats: entry ? CAST.stats(entry.segments) : null};
+    });
+  }
+
+  function renderBook() {
+    $('cast-book').hidden = false;
+    $('cast-book-title').textContent = book.title || 'Untitled';
+    $('cast-book-author').textContent = book.author ? 'by ' + book.author : '';
+    const words = book.chapters.filter(chapter => chapter.selected).reduce((total, chapter) => total + ((chapter.text || '').match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || []).length, 0);
+    $('cast-book-meta').textContent = book.chapters.length + ' sections · ' + words.toLocaleString() + ' words selected · ' + (book.language || 'unknown');
+    renderChapters();
+  }
+
+  function renderChapters() {
+    const list = $('cast-chapter-list');
+    list.replaceChildren();
+    for (const row of chaptersWithCounts()) {
+      const checkbox = element('input', {type: 'checkbox', 'data-chapter': row.index, 'aria-label': 'Include ' + (row.title || 'section ' + (row.index + 1)) + ' in generation'});
+      checkbox.checked = !!book.chapters[row.index].selected;
+      checkbox.onchange = () => {
+        book.chapters[row.index].selected = checkbox.checked;
+        renderSelection();
+      };
+      const button = element('button', {type: 'button', class: 'cast-chapter-open', 'aria-current': row.index === current ? 'true' : false, text: row.title || 'Section ' + (row.index + 1)});
+      button.onclick = () => openChapter(row.index);
+      const count = element('span', {class: 'cast-chapter-count', text: row.stats ? row.stats.total + ' lines · ' + row.stats.dialogue + ' dialogue' : 'not checked yet'});
+      list.append(element('li', {class: row.index === current ? 'is-current' : ''}, [checkbox, button, count]));
+    }
+    renderSelection();
+  }
+
+  function refreshActions() {
+    const indices = selectedIndices();
+    const ready = !!book;
+    const generate = $('cast-generate');
+    const exportButton = $('cast-export-cast');
+    const openButton = $('cast-open-cast');
+    if (generate) generate.disabled = busy || !indices.length;
+    if (exportButton) exportButton.disabled = busy || !ready;
+    if (openButton) openButton.disabled = busy;
+  }
+
+  function setBusy(value) {
+    busy = value;
+    refreshActions();
+  }
+
+  function renderSelection() {
+    const indices = selectedIndices();
+    $('cast-selection').textContent = indices.length + ' of ' + book.chapters.length + ' sections selected for generation';
+    refreshActions();
+  }
+
+  function openChapter(index) {
+    if (!book || index < 0 || index >= book.chapters.length) return;
+    current = index;
+    rowLimit = ROW_CHUNK;
+    undoStack = [];
+    redoStack = [];
+    analyze(index);
+    $('cast-chapter-title').textContent = book.chapters[index].title || 'Section ' + (index + 1);
+    renderChapters();
+    renderRows();
+    renderStats();
+    renderSpeakers();
+    updateHistoryButtons();
+    $('cast-review').hidden = false;
+    $('cast-review').scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+
+  function visibleSegments() {
+    const segments = casts.get(current)?.segments || [];
+    const index = segments.map((segment, position) => ({segment, position}));
+    if (filter === 'dialogue') return index.filter(row => row.segment.dialogue);
+    if (filter === 'uncertain') return index.filter(row => row.segment.cue === 'ambiguous' || row.segment.cue === 'uncertain');
+    if (filter === 'edited') return index.filter(row => row.segment.manual);
+    return index;
+  }
+
+  function renderRows() {
+    const rows = visibleSegments();
+    const list = $('cast-rows');
+    list.replaceChildren();
+    for (const {segment, position} of rows.slice(0, rowLimit)) list.append(rowFor(segment, position));
+    $('cast-more').hidden = rows.length <= rowLimit;
+    $('cast-show-more').textContent = 'Show ' + Math.min(ROW_CHUNK, rows.length - rowLimit) + ' more of ' + rows.length;
+    if (!rows.length) {
+      list.append(element('li', {class: 'cast-empty', text: filter === 'all' ? 'No readable passages in this section.' : 'Nothing matches this filter.'}));
+    }
+  }
+
+  function rowFor(segment, position) {
+    const row = element('li', {class: 'cast-row', tabindex: '0', 'data-position': position, 'data-voice': segment.voiceType, 'data-cue': segment.cue || ''});
+    const body = element('div', {class: 'cast-body'}, [element('p', {class: 'cast-text', text: segment.text})]);
+    if (segment.speaker) {
+      body.append(element('p', {class: 'cast-speaker', text: segment.speaker + (segment.cue === 'ambiguous' ? ' · gender not stated' : '')}));
+    }
+    const select = element('select', {'aria-label': 'Voice for passage ' + (position + 1)});
+    for (const role of ROLES) select.add(new Option(role.label, role.id));
+    select.value = segment.voiceType;
+    select.onchange = () => {
+      pushHistory();
+      segment.voiceType = select.value;
+      segment.manual = true;
+      row.dataset.voice = select.value;
+      row.querySelector('.cast-badge').textContent = CAST.tagOf(segment.voiceType);
+      renderStats();
+      renderSpeakers();
+      updateHistoryButtons();
+    };
+    const play = element('button', {type: 'button', class: 'text-button cast-play', text: '\u25b6', 'aria-label': 'Play passage ' + (position + 1)});
+    play.onclick = () => playPassage(segment, play);
+    row.append(element('span', {class: 'cast-badge', text: CAST.tagOf(segment.voiceType), 'aria-hidden': 'true'}), body, select, play);
+    return row;
+  }
+
+  function renderStats() {
+    const stats = CAST.stats(casts.get(current)?.segments);
+    const parts = [stats.total + ' passages', stats.dialogue + ' dialogue'];
+    if (stats.clear) parts.push(stats.clear + ' clearly assigned');
+    const open = stats.ambiguous + stats.uncertain;
+    if (open) parts.push(open + ' left with the narrator');
+    if (stats.edited) parts.push(stats.edited + ' edited');
+    $('cast-stats').textContent = parts.join(' · ');
+  }
+
+  function renderSpeakers() {
+    const container = $('cast-speakers');
+    const segments = casts.get(current)?.segments || [];
+    const rows = CAST.speakers(segments);
+    container.replaceChildren();
+    $('cast-speakers-wrap').hidden = !rows.length;
+    if (!rows.length) return;
+    for (const row of rows) {
+      const tally = [];
+      if (row.male) tally.push(row.male + ' male');
+      if (row.female) tally.push(row.female + ' female');
+      if (row.narrator) tally.push(row.narrator + ' narrator');
+      const select = element('select', {'aria-label': 'Voice for ' + row.name});
+      for (const role of ROLES) select.add(new Option(role.label, role.id));
+      const majority = row.female >= row.male ? 'Female dialogue' : 'Male dialogue';
+      select.value = row.narrator > Math.max(row.male, row.female) ? 'Narrator' : majority;
+      select.onchange = () => {
+        pushHistory();
+        const next = select.value;
+        for (const segment of segments) {
+          if (segment.speaker !== row.name || segment.manual) continue;
+          segment.voiceType = next;
+        }
+        renderRows();
+        renderStats();
+        updateHistoryButtons();
+        status('Updated ' + row.name + ' to ' + ROLE_LABEL[next].toLowerCase() + '. Lines you edited yourself were kept.', 'cast-row-status');
+      };
+      container.append(element('div', {class: 'cast-speaker-row'}, [
+        element('span', {class: 'cast-speaker-name', text: row.name}),
+        element('span', {class: 'cast-speaker-count', text: row.total + ' lines · ' + tally.join(', ')}),
+        select,
+      ]));
+    }
+  }
+
+  function snapshot() {
+    return (casts.get(current)?.segments || []).map(segment => ({...segment}));
+  }
+
+  function pushHistory() {
+    undoStack.push(snapshot());
+    if (undoStack.length > 40) undoStack.shift();
+    redoStack = [];
+  }
+
+  function restore(list) {
+    const entry = casts.get(current);
+    if (!entry) return;
+    entry.segments = list.map(segment => ({...segment}));
+    renderRows();
+    renderStats();
+    renderSpeakers();
+    updateHistoryButtons();
+  }
+
+  function updateHistoryButtons() {
+    $('cast-undo').disabled = !undoStack.length;
+    $('cast-redo').disabled = !redoStack.length;
+  }
+
+  // ---- import ----
+
+  async function importFile(file) {
+    if (!file || busy) return;
+    const name = file.name.toLowerCase();
+    if (name.endsWith('.cast') || name.endsWith('.txt') && /^#cast/.test((await file.slice(0, 8).text()))) return openCastFile(file);
+    setBusy(true);
+    status('Reading your file locally…');
+    try {
+      let result;
+      if (name.endsWith('.epub')) result = await window.AudiobookBook.epub(file);
+      else if (name.endsWith('.pdf')) {
+        const pages = await window.readAudiobookPdf(file, text => status(text));
+        result = {title: file.name.replace(/\.pdf$/i, ''), author: '', language: 'unknown', chapters: pages.pages};
+      } else if (name.endsWith('.docx')) result = await window.AudiobookBook.docx(file);
+      else if (/\.(txt|md|markdown)$/.test(name)) result = window.AudiobookBook.plain(await file.text(), file.name.replace(/\.[^.]+$/, ''), !name.endsWith('.txt'));
+      else throw new Error('Choose EPUB, PDF, TXT, DOCX, Markdown or a .cast script.');
+      loadBook(result, 'file');
+    } catch (error) {
+      status(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function loadBook(value, origin) {
+    book = value;
+    $('cast-import').classList.add('is-loaded');
+    $('cast-change-row').hidden = false;
+    book.chapters.forEach(chapter => {chapter.selected = !chapter.supplementary;});
+    casts.clear();
+    undoStack = [];
+    redoStack = [];
+    current = 0;
+    rowLimit = ROW_CHUNK;
+    renderBook();
+    status(origin === 'handoff'
+      ? 'Loaded from the main converter. Assignments are the ones it already used.'
+      : 'Book loaded. Nothing was uploaded.');
+    openChapter(book.chapters.findIndex(chapter => chapter.selected) >= 0 ? book.chapters.findIndex(chapter => chapter.selected) : 0);
+  }
+
+  async function openCastFile(file) {
+    const hadBook = !!book;
+    if (!book) status('Reading the edited script…');
+    try {
+      const parsed = CAST.parse(await file.text());
+      if (!parsed.chapters.length) throw new Error('No readable passages were found in this file.');
+      let note = parsed.warnings.join(' ');
+      if (!book) {
+        book = {
+          title: parsed.meta.title || file.name.replace(/\.cast(\.txt)?$/i, ''),
+          author: parsed.meta.author || '',
+          language: 'en',
+          chapters: parsed.chapters.map(chapter => ({title: chapter.title, text: chapter.segments.map(segment => segment.text).join(' '), selected: true})),
+        };
+        casts.clear();
+        parsed.chapters.forEach((chapter, index) => casts.set(index, {segments: chapter.segments}));
+        undoStack = [];
+        redoStack = [];
+        current = 0;
+        renderBook();
+        openChapter(0);
+        note = 'Opened the edited script directly. ' + note;
+      } else {
+        const applied = Math.min(parsed.chapters.length, book.chapters.length);
+        for (let index = 0; index < applied; index++) casts.set(index, {segments: parsed.chapters[index].segments.map(segment => ({...segment}))});
+        book.chapters.forEach((chapter, index) => {chapter.selected = index < applied;});
+        if (parsed.chapters.length !== book.chapters.length) note += ' The script has ' + parsed.chapters.length + ' sections and the book has ' + book.chapters.length + '; only the matching ones were replaced.';
+        undoStack = [];
+        redoStack = [];
+        renderChapters();
+        openChapter(0);
+        note = 'Applied the edited script to ' + applied + ' section(s). ' + note;
+      }
+      const settings = CAST.voiceSettings(parsed.meta.voices);
+      if (settings.Narrator) $('cast-voice-narrator').value = settings.Narrator;
+      if (settings['Male dialogue']) $('cast-voice-male').value = settings['Male dialogue'];
+      if (settings['Female dialogue']) $('cast-voice-female').value = settings['Female dialogue'];
+      readVoices();
+      status(note.trim(), hadBook ? 'cast-status' : 'cast-import-status');
+    } catch (error) {
+      status(error.message);
+    }
+  }
+
+  // ---- preview and generation ----
+
+  function workerInstance() {
+    worker ??= new Worker(WORKER_SRC);
+    return worker;
+  }
+
+  async function playPassage(segment, button) {
+    if (busy || !book) return;
+    setBusy(true);
+    button.disabled = true;
+    const line = $('cast-row-status');
+    line.textContent = 'Preparing the voice model for this line…';
+    try {
+      const blob = await new Promise((resolve, reject) => {
+        const active = workerInstance();
+        active.onmessage = ({data}) => {
+          if (data.status) line.textContent = data.status;
+          if (data.zip) resolve(data.zip);
+          if (data.error) reject(new Error(data.error));
+        };
+        active.onerror = () => reject(new Error('The local audio worker could not run.'));
+        active.postMessage({engine, multiVoice: false, voice: voices.Narrator, speed: Number($('cast-speed').value), chapters: [{title: 'Line', passages: CAST.asPassages([segment], voices, voices.Narrator)}]});
+      });
+      const zip = await JSZip.loadAsync(blob);
+      const audio = await zip.file('001.mp3').async('blob');
+      if (lineUrl) URL.revokeObjectURL(lineUrl);
+      lineUrl = URL.createObjectURL(new Blob([audio], {type: 'audio/mpeg'}));
+      const player = $('cast-line-audio');
+      player.src = lineUrl;
+      player.hidden = false;
+      player.play().catch(() => {});
+      line.textContent = 'Playing this line as ' + ROLE_LABEL[segment.voiceType].toLowerCase() + ' · ' + voiceLabel(voices[segment.voiceType]) + '.';
+    } catch (error) {
+      line.textContent = error.message;
+    } finally {
+      setBusy(false);
+      button.disabled = false;
+    }
+  }
+
+  async function analyzeAll(indices) {
+    for (const [position, index] of indices.entries()) {
+      if (casts.has(index)) continue;
+      status('Checking who speaks in section ' + (position + 1) + ' of ' + indices.length + '…', 'cast-status');
+      await yieldToPage();
+      analyze(index);
+    }
+    renderChapters();
+  }
+
+  function cancelRun() {
+    if (!busy || canceled) return;
+    canceled = true;
+    const settle = abortRun;
+    abortRun = null;
+    // Stop the worker first so no further audio is produced, then settle the
+    // promise so the catch/finally path can re-enable the page right away.
+    worker?.terminate();
+    worker = undefined;
+    $('cast-status').textContent = 'Canceling… stopping the local audio worker.';
+    settle?.(new DOMException('Canceled', 'AbortError'));
+  }
+
+  async function generate() {
+    if (busy || !book) return;
+    const indices = selectedIndices();
+    if (!indices.length) {
+      status('Select at least one section first.', 'cast-status');
+      return;
+    }
+    setBusy(true);
+    canceled = false;
+    readVoices();
+    $('cast-cancel').hidden = false;
+    $('cast-download').hidden = true;
+    $('cast-result').hidden = true;
+    $('cast-status').textContent = 'Preparing narration…';
+    try {
+      await analyzeAll(indices);
+      const chapters = indices.map(index => ({
+        title: book.chapters[index].title,
+        passages: CAST.asPassages(casts.get(index).segments, voices, voices.Narrator),
+      })).filter(chapter => chapter.passages.length);
+      if (!chapters.length) throw new Error('The selected sections have no readable passages.');
+
+      if (canceled) throw new DOMException('Canceled', 'AbortError');
+      window.AudiobookGeneration.start({engine, cancel: cancelRun, inline: true, download: () => $('cast-download').click()});
+      const blob = await new Promise((resolve, reject) => {
+        const active = workerInstance();
+        abortRun = reject;
+        active.onmessage = ({data}) => {
+          if (canceled) return;
+          window.AudiobookGeneration.message(data);
+          if (data.status) $('cast-status').textContent = data.status;
+          if (data.error) reject(new Error(data.error));
+          if (data.zip) resolve(data.zip);
+        };
+        active.onerror = () => reject(new Error('The local audio worker could not run.'));
+        active.postMessage({engine, multiVoice: false, voice: voices.Narrator, speed: Number($('cast-speed').value), chapters});
+      });
+      if (canceled) throw new DOMException('Canceled', 'AbortError');
+
+      const zip = await JSZip.loadAsync(blob);
+      const tracks = JSON.parse(await zip.file('chapters.json').async('string'));
+      const result = await window.AudiobookOutput.packageAudio({
+        zip, tracks, book,
+        format: $('cast-format').value,
+        base: $('cast-podcast-base').value,
+        canceled: () => canceled,
+        onProgress: text => {
+          $('cast-status').textContent = text;
+          window.AudiobookGeneration.message({status: text, progress: {phase: 'packaging'}});
+        },
+      });
+      if (canceled) throw new DOMException('Canceled', 'AbortError');
+
+      lastOutput = result;
+      if (outputUrl) URL.revokeObjectURL(outputUrl);
+      outputUrl = URL.createObjectURL(result.blob);
+      const link = $('cast-download');
+      link.href = outputUrl;
+      link.download = (book.title || 'audiobook').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 100) + '.' + result.extension;
+      link.textContent = 'Download audiobook (' + result.label + ')';
+      link.hidden = false;
+      if (result.preview) {
+        if (playerUrl) URL.revokeObjectURL(playerUrl);
+        playerUrl = URL.createObjectURL(result.preview);
+        $('cast-player').src = playerUrl;
+        $('cast-player').hidden = false;
+      }
+      $('cast-result').hidden = false;
+      $('cast-status').textContent = 'Audiobook ready. Save the download before closing this page.';
+      window.AudiobookGeneration.end('complete', 'Audiobook ready. Save the download before closing this page.');
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        $('cast-status').textContent = 'Generation failed: ' + error.message;
+      } else {
+        $('cast-status').textContent = 'Generation canceled. Your assignments are unchanged.';
+      }
+      window.AudiobookGeneration.end(error.name === 'AbortError' ? 'canceled' : 'failed', $('cast-status').textContent);
+    } finally {
+      abortRun = null;
+      setBusy(false);
+      $('cast-cancel').hidden = true;
+    }
+  }
+
+  async function exportCast() {
+    if (!book || busy) return;
+    setBusy(true);
+    try {
+      const indices = selectedIndices();
+      await analyzeAll(indices);
+      const text = CAST.serialize({book, casts, voiceMap: voices});
+      const blob = new Blob([text], {type: 'text/plain;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = (book.title || 'cast').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 100) + '.cast.txt';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      status('Exported ' + indices.length + ' section(s). Edit the tags in any text editor, then use Open edited .cast to load the file back.');
+    } catch (error) {
+      status(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ---- homepage handoff ----
+
+  function handoffStore(action, payload) {
+    return new Promise((resolve, reject) => {
+      if (!globalThis.indexedDB) return reject(new Error('This browser cannot pass the book between pages. Choose the file here instead.'));
+      const request = indexedDB.open('makeanaudiobook-handoff-v1', 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('books')) request.result.createObjectStore('books');
+      };
+      request.onerror = () => reject(request.error || new Error('Handoff storage is unavailable.'));
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('books', action === 'read' ? 'readonly' : 'readwrite');
+        const store = tx.objectStore('books');
+        const operation = action === 'read' ? store.get(payload) : action === 'delete' ? store.delete(payload) : store.put(payload.value, payload.key);
+        tx.oncomplete = () => {const result = operation?.result; db.close(); resolve(result);};
+        tx.onabort = tx.onerror = () => {db.close(); reject(tx.error || new Error('Handoff storage failed.'));};
+      };
+    });
+  }
+
+  async function readHandoff() {
+    const token = new URLSearchParams(location.hash.slice(1)).get('handoff');
+    if (!token) return false;
+    try {
+      const record = await handoffStore('read', token);
+      await handoffStore('delete', token).catch(() => {});
+      window.history.replaceState(null, '', location.pathname + '#cast-editor');
+      if (!record?.book?.chapters?.length) {
+        status('That handoff has already been used. Open the same file here instead.');
+        return false;
+      }
+      book = record.book;
+      engine = record.engine === 'enhanced' ? 'enhanced' : 'fast';
+      $('cast-engine').value = engine;
+      fillVoices();
+      if (record.voices) {
+        voices = record.voices;
+        $('cast-voice-narrator').value = voices.Narrator;
+        $('cast-voice-male').value = voices['Male dialogue'];
+        $('cast-voice-female').value = voices['Female dialogue'];
+      } else resetVoices();
+      if (record.speed) $('cast-speed').value = String(record.speed);
+      casts.clear();
+      for (const entry of record.casts || []) casts.set(entry.index, {segments: entry.segments});
+      undoStack = [];
+      redoStack = [];
+      current = 0;
+      rowLimit = ROW_CHUNK;
+      renderBook();
+      const first = book.chapters.findIndex(chapter => chapter.selected);
+      openChapter(first >= 0 ? first : 0);
+      $('cast-handoff-note').hidden = false;
+      $('cast-handoff-note').textContent = 'This book came from the main converter with its current assignments. Change any line below, then generate or export the script.';
+      return true;
+    } catch (error) {
+      status(error.message);
+      return false;
+    }
+  }
+
+  // ---- wiring ----
+
+  function wire() {
+    $('cast-choose').onclick = () => $('cast-file').click();
+    $('cast-file').onchange = event => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      importFile(file);
+    };
+    const drop = $('cast-choose');
+    for (const event of ['dragenter', 'dragover', 'dragleave', 'drop']) {
+      drop.addEventListener(event, e => {
+        e.preventDefault();
+        drop.classList.toggle('is-over', event === 'dragenter' || event === 'dragover');
+        if (event === 'drop') importFile(e.dataTransfer.files[0]);
+      });
+    }
+    $('cast-use-paste').onclick = () => {
+      const text = $('cast-paste-text').value.trim();
+      if (!text) return status('Paste some English text first.');
+      try {
+        loadBook(window.AudiobookBook.plain(text, 'Pasted text'), 'paste');
+      } catch (error) {
+        status(error.message);
+      }
+    };
+    $('cast-change').onclick = () => {
+      $('cast-import').classList.remove('is-loaded');
+      $('cast-change-row').hidden = true;
+      status('Choose another file, or drop one on the box below.');
+      $('cast-import').scrollIntoView({behavior: 'smooth', block: 'start'});
+    };
+    $('cast-open-cast').onclick = () => {
+      const details = $('cast-open-details');
+      if (details && !details.open) details.open = true;
+      $('cast-open-file').click();
+    };
+    $('cast-open-file').onchange = event => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (file) openCastFile(file);
+    };
+    $('cast-select-all').onclick = () => {
+      book.chapters.forEach(chapter => {chapter.selected = true;});
+      renderChapters();
+    };
+    $('cast-select-none').onclick = () => {
+      book.chapters.forEach(chapter => {chapter.selected = false;});
+      renderChapters();
+    };
+    $('cast-filter').onchange = () => {
+      filter = $('cast-filter').value;
+      rowLimit = ROW_CHUNK;
+      renderRows();
+    };
+    $('cast-show-more').onclick = () => {
+      rowLimit += ROW_CHUNK;
+      renderRows();
+    };
+    $('cast-undo').onclick = () => {
+      if (!undoStack.length) return;
+      redoStack.push(snapshot());
+      restore(undoStack.pop());
+    };
+    $('cast-redo').onclick = () => {
+      if (!redoStack.length) return;
+      undoStack.push(snapshot());
+      restore(redoStack.pop());
+    };
+    $('cast-engine').onchange = () => {
+      engine = $('cast-engine').value;
+      fillVoices();
+      resetVoices();
+    };
+    for (const id of ['cast-voice-narrator', 'cast-voice-male', 'cast-voice-female']) {
+      $(id).onchange = readVoices;
+    }
+    $('cast-format').onchange = () => {
+      $('cast-podcast-options').hidden = $('cast-format').value !== 'podcast';
+    };
+    $('cast-generate').onclick = generate;
+    $('cast-cancel').onclick = cancelRun;
+    $('cast-export-cast').onclick = exportCast;
+    $('cast-rows').addEventListener('keydown', event => {
+      if (!book || busy || event.target.closest('input, textarea, select')) return;
+      if (!['1', '2', '3'].includes(event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
+      const row = event.target.closest('.cast-row');
+      if (!row) return;
+      const segment = casts.get(current)?.segments[Number(row.dataset.position)];
+      if (!segment) return;
+      event.preventDefault();
+      pushHistory();
+      segment.voiceType = ['Narrator', 'Male dialogue', 'Female dialogue'][Number(event.key) - 1];
+      segment.manual = true;
+      renderRows();
+      renderStats();
+      renderSpeakers();
+      updateHistoryButtons();
+      const same = document.querySelector('#cast-rows .cast-row[data-position="' + row.dataset.position + '"]');
+      same?.focus();
+      status('Line ' + (Number(row.dataset.position) + 1) + ' set to ' + ROLE_LABEL[segment.voiceType].toLowerCase() + '.', 'cast-row-status');
+    });
+    window.addEventListener('pagehide', () => {
+      worker?.terminate();
+      worker = undefined;
+    });
+    window.addEventListener('beforeunload', event => {
+      if (!book || ![...casts.values()].some(entry => entry.segments.some(segment => segment.manual))) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
+  }
+
+  async function start() {
+    wire();
+    fillVoices();
+    resetVoices();
+    $('cast-speed').value = '1';
+    $('cast-format').value = 'zip';
+    const supported = await window.AudiobookOutput.supportedM4b();
+    const option = $('cast-format').querySelector('[value="m4b"]');
+    option.disabled = !supported;
+    $('cast-m4b-note').textContent = supported ? 'M4B embeds section names and a cover. An extra local AAC encoder loads only if needed.' : 'M4B packaging is unavailable in this browser. MP3 downloads work without it.';
+    refreshActions();
+    await readHandoff();
+  }
+
+  start();
+})();

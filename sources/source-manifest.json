@@ -1,0 +1,11 @@
+{
+  "spellophone-0.2.1-source.tar.gz": {
+    "sha256": "6702e673c93ea1d8d90300a162d64aaab9fdc23737068173ec54e0c0ca4c58c6"
+  },
+  "espeak-ng-1.52.0-source.tar.gz": {
+    "sha256": "bb4338102ff3b49a81423da8a1a158b420124b055b60fa76cfb4b18677130a23"
+  },
+  "lamejs-1.2.1-npm.tgz": {
+    "sha256": "d8d099ef788808c15bc9b4a407dd23ae935feb1152e6bb0efdcd24e3e91c2a2d"
+  }
+}

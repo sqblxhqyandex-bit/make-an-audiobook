@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+
+
+<title>Third-party software and source | Make an Audiobook</title>
+<link rel="stylesheet" href="/site.css">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/seo-pages.css?v=1">
+<meta property="og:type" content="website"><meta property="og:title" content="Third-party software and source | Make an Audiobook"><meta property="og:description" content="Make an Audiobook: browser-based English audiobook conversion."><meta property="og:url" content="https://makeanaudiobook.com/third-party"><meta property="og:image" content="https://makeanaudiobook.com/share-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:site_name" content="Make an Audiobook"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/seo-completion.css?v=1"><link rel="stylesheet" href="/page-layout.css?v=28f091b13bdf"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="site-bar">
+<a class="brand" href="/">Make an Audiobook</a>
+<nav aria-label="Main navigation"><a href="/">Home</a> <a href="/#convert">Convert</a> <a href="/guide">Guide</a></nav>
+</div></header>
+<main id="main" class="narrow">
+<h1>Third-party software and source</h1>
+<p>This page identifies the speech and MP3 components included in the short-form audiobook trial build.</p>
+<h2>Source downloads</h2>
+<ul>
+<li><a href="/sources/spellophone-0.2.1-source.tar.gz" download>Spellophone 0.2.1 source, patches and build scripts</a></li>
+<li><a href="/sources/espeak-ng-1.52.0-source.tar.gz" download>eSpeak NG 1.52.0 engine and dictionary source</a></li>
+<li><a href="/sources/lamejs-1.2.1-npm.tgz" download>lamejs 1.2.1 package with source and license materials</a></li>
+</ul>
+<h2>Notices and build information</h2>
+<ul>
+<li><a href="/sources/spellophone-LICENSE.txt">Spellophone license text</a></li>
+<li><a href="/sources/espeak-ng-COPYING.txt">eSpeak NG copying terms</a></li>
+<li><a href="/sources/lamejs-LICENSE.txt">lamejs package license notice</a></li>
+<li><a href="/sources/LGPL-3.0-reference.txt">LGPL 3.0 text referenced by the lamejs package declaration</a></li>
+<li><a href="/sources/lamejs-COPYING.txt">COPYING text included with the lamejs package</a></li>
+<li><a href="/THIRD-PARTY.md">Third-party component inventory and source references</a></li>
+<li><a href="/build-manifest.json">Runtime version and build manifest</a></li>
+<li><a href="/sources/source-manifest.json">Archive checksums</a></li>
+</ul>
+<h2>MP3 encoder file</h2>
+<p>The build loads <a href="/vendor/lame.min.js">lamejs 1.2.1</a> as a separate file. The npm release declares LGPL-3.0. The source package retains its upstream notices, Java port copying text, and encoder build scripts.</p>
+<p>To use a modified or compatible encoder, unpack your copy of the site, replace vendor/lame.min.js, and serve the site from a local HTTP server. Reload the page before generating audio. The replacement must provide the same lamejs.Mp3Encoder interface.</p>
+<p><a href="/">Back to the audiobook tool</a></p>
+<section><h2>ONNX Runtime</h2><p>The inference runtime is hosted on this site. <a href="/runtime/ort-3.5.1/LICENSE">MIT license</a>, <a href="/runtime/ort-3.5.1/ThirdPartyNotices.txt">third-party notices</a>, and <a href="/runtime/ort-3.5.1/PROVENANCE.txt">version and package source</a>.</p></section><section><h2>PDF.js</h2><p>Text extraction uses PDF.js 6.5.438 by Mozilla and contributors. <a href="/vendor/pdfjs/LICENSE">Apache-2.0 license</a> · <a href="/vendor/pdfjs/PROVENANCE.txt">Version and source</a>.</p></section><section><h2>Mediabunny and AAC encoding</h2><p>M4B packaging uses unmodified Mediabunny 1.66.5 and its AAC extension, licensed under <a href="/vendor/mediabunny/LICENSE">MPL-2.0</a>. The extension includes FFmpeg AAC encoding under <a href="/vendor/mediabunny/COPYING.LGPLv2.1">LGPL-2.1-or-later</a>. <a href="/vendor/mediabunny/source.tgz">Mediabunny source</a> · <a href="/vendor/mediabunny/aac-source.tgz">AAC extension source</a> · <a href="/vendor/mediabunny/ffmpeg-source.tgz">Exact FFmpeg source</a> · <a href="/vendor/mediabunny/aac-build/README.md">Rebuild instructions and bridge inputs</a> · <a href="/vendor/mediabunny/PROVENANCE.txt">Versions and checksums</a>. These files load only for M4B. Replace the separate encoder and media module files with compatible modified builds in a locally served copy of this site to use your modifications. No codec source files were changed.</p></section><section><h2>Fast narration</h2><p>Fast uses Paradee 1.3 and its English phoneme adapter, with the existing local speech frontend. Enhanced uses Kokoro. Both run on your device.</p><p><a href="/fast/LICENSE">Paradee Apache license</a> · <a href="/fast/runtime/LICENSE">ONNX Runtime MIT license</a> · <a href="/fast/runtime/ThirdPartyNotices.txt">Runtime notices</a> · <a href="/narration-text.js">Modified text-only module source</a> · <a href="/sources/fast-adapter-source.zip" download>Fast integration source</a></p></section><p><a href="/sources/dialogue-integration-source.zip" download>Optional dialogue integration and shared browser-rule source</a></p></main>
+<nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/guide/m4b-format">M4B format guide</a></nav><footer class="site-footer"><div class="site-bar">
+<span>Make an Audiobook</span>
+<nav aria-label="Site information"><a href="/pricing" data-pricing-entry="footer" target="_blank" rel="noopener">Pricing preview</a><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms of use</a><a href="/third-party">Third-party software and source</a><a href="mailto:support@makeanaudiobook.com">Contact</a></nav>
+</div>
+<div class="site-bar" data-analytics-config="{&quot;clarityMask&quot;:[&quot;[data-google-account]&quot;,&quot;#book-title&quot;,&quot;#book-author&quot;,&quot;#book-cover&quot;,&quot;.chapter-name&quot;,&quot;#chapter-editor&quot;,&quot;#preview-excerpt&quot;,&quot;#file-name&quot;,&quot;#status&quot;,&quot;#preview-status&quot;,&quot;#export-status&quot;,&quot;#generation-summary h3&quot;,&quot;#result-summary h3&quot;,&quot;#export-link&quot;,&quot;#result-player&quot;,&quot;#book-preview&quot;,&quot;#cast-script&quot;,&quot;#cast-passages&quot;,&quot;#cast-status&quot;,&quot;#cast-chapter&quot;,&quot;#cast-download&quot;],&quot;providers&quot;:{&quot;ahrefs&quot;:{&quot;dataKey&quot;:&quot;B5tOfrMIz2fReHPvuG92Bg&quot;},&quot;clarity&quot;:{&quot;projectId&quot;:&quot;zm8wcencvl&quot;,&quot;runtime&quot;:{&quot;sdkUrl&quot;:&quot;https://scripts.clarity.ms/0.8.77/clarity.js&quot;,&quot;sha256&quot;:&quot;3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40&quot;,&quot;uploadUrl&quot;:&quot;https://s.clarity.ms/collect&quot;}},&quot;ga4&quot;:{&quot;measurementId&quot;:&quot;G-KDK06TB5K8&quot;},&quot;plausible&quot;:{&quot;apiEndpoint&quot;:&quot;https://plausible.shipsolo.io/api/event&quot;,&quot;domain&quot;:&quot;makeanaudiobook.com&quot;}}}">
+  <button type="button" data-consent="analytics" aria-pressed="false">Allow analytics</button>
+  <a href="/privacy#optional-analytics">About analytics</a>
+</div>
+<script src="/analytics.js?v=20594fd207e2" defer></script>
+</footer>
+
+</body>
+</html>

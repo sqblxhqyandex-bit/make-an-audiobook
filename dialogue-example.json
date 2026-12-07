@@ -1,0 +1,9 @@
+{
+  "text": "The station clock struck six. \u201cThe train is here,\u201d the man said. Anna checked her ticket. \u201cWe still have time,\u201d the woman replied. Together they walked towards the platform.",
+  "voices": {
+    "Narrator": "af_heart",
+    "Male dialogue": "am_puck",
+    "Female dialogue": "bf_isabella"
+  },
+  "rulesSha256": "aea476300eb293f3528f9781bf10647673cc8b8114d5d4ae0b407cc2e8aad855"
+}

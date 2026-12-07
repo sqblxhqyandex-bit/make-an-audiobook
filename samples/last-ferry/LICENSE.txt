@@ -1,0 +1,5 @@
+The Last Ferry Home — original sample story and EPUB, created for Make an Audiobook on 2026-12-03.
+This is original demonstration material, not an excerpt from a third-party book.
+The story text, EPUB source/package and generated demonstration narration are dedicated under CC0 1.0 to the extent rights are held: https://creativecommons.org/publicdomain/zero/1.0/ .
+Software, model, runtime and font licenses are separate and unchanged; see /third-party.
+Screenshots show the Make an Audiobook interface and only this public sample, not private user data.

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<meta name="description" content="Download a real audiobook ZIP example, extract its MP3s, understand chapters.json, and play selected sections in filename order.">
+<link rel="canonical" href="https://makeanaudiobook.com/guide/play-audiobook-zip">
+<title>Open an Audiobook ZIP: MP3 Files &amp; Chapter Order | Make an Audiobook</title>
+<link rel="stylesheet" href="/site.css?guides=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/seo-pages.css?v=1">
+<meta property="og:type" content="website"><meta property="og:title" content="Open an Audiobook ZIP: MP3 Files &amp; Chapter Order | Make an Audiobook"><meta property="og:description" content="Download a real audiobook ZIP example, extract its MP3s, understand chapters.json, and play selected sections in filename order."><meta property="og:url" content="https://makeanaudiobook.com/guide/play-audiobook-zip"><meta property="og:image" content="https://makeanaudiobook.com/share-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:site_name" content="Make an Audiobook"><meta name="twitter:card" content="summary_large_image"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://makeanaudiobook.com/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://makeanaudiobook.com/guide"}, {"@type": "ListItem", "position": 3, "name": "Play an MP3 ZIP", "item": "https://makeanaudiobook.com/guide/play-audiobook-zip"}]}</script>
+<link rel="stylesheet" href="/seo-completion.css?v=1"><link rel="stylesheet" href="/page-layout.css?v=28f091b13bdf"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header quick-header"><div class="site-bar">
+<a class="brand" href="/">Make an Audiobook</a>
+<nav aria-label="Main navigation"><a href="/">Home</a> <a href="/#convert">Convert</a> <a href="/guide">Guide</a> <a href="/pdf-to-audiobook">PDF</a> <a href="/txt-to-mp3">TXT to MP3</a> <a href="/faq">FAQ</a></nav>
+</div></header>
+<main id="main" class="narrow reading-guide"><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/guide">Guide</a></li><li><span aria-current="page">Play an MP3 ZIP</span></li></ol></nav>
+<h1>Open and play your audiobook ZIP</h1>
+<p class="lead">Extract the archive, then play the numbered MP3 files in order. The chapter list tells you which section belongs to each file.</p>
+<h2>Try a real three-section download</h2>
+<p><a class="button" href="/samples/epub-audiobook.zip" download>Download the example ZIP</a></p>
+<p>This original sample was generated from a three-section EPUB. It is a finished audio download, so trying it does not require the voice model. The first track begins with Amber starting the journey.</p>
+<div class="table-scroll"><table><caption>Files in this sample</caption><thead><tr><th>File</th><th>What it contains</th></tr></thead><tbody><tr><td><code>001.mp3</code></td><td>Chapter 1</td></tr><tr><td><code>002.mp3</code></td><td>Chapter 2</td></tr><tr><td><code>003.mp3</code></td><td>Chapter 3</td></tr><tr><td><code>chapters.json</code></td><td>Track filenames mapped to section titles</td></tr></tbody></table></div>
+<h2 id="extract">Extract before building a playlist</h2>
+<ol><li>Save the ZIP from your browser’s download link.</li><li>Use your device’s file manager or archive utility to extract all files into one folder.</li><li>Open that folder in an audio player that can play MP3 files. Sort by filename and start with <code>001.mp3</code>.</li><li>If the player imports a library, select the extracted MP3s, not the ZIP itself.</li></ol>
+<p>Menu names and playlist behavior depend on your device and player. This page describes the file workflow; it does not claim that every mobile app has been tested. If a player cannot read inside an archive, extracting it first avoids that dependency.</p>
+<h2>Read the chapter list</h2>
+<p>The sample’s <code>chapters.json</code> describes the same order:</p>
+<pre>[
+  {"file": "001.mp3", "title": "Chapter 1"},
+  {"file": "002.mp3", "title": "Chapter 2"},
+  {"file": "003.mp3", "title": "Chapter 3"}
+]</pre>
+<p>This JSON file is an index for reference, not an audio track or a player playlist. In a PDF export the titles are page labels, such as <code>Page 1</code>. In an EPUB they come from the readable book sections.</p>
+<h2>If a section seems missing</h2>
+<p>Compare the MP3 count with the sections you selected before generating. Only checked sections are exported. Filenames are numbered by the selected output order: selecting source sections 1 and 3 produces <code>001.mp3</code> and <code>002.mp3</code>, not a gap in the numbers. Check their titles in <code>chapters.json</code>.</p>
+<p>If the ZIP is ready but you cannot find it, use your browser’s downloads list. If extraction fails, download the complete ZIP again before retrying. If no ZIP was generated, see <a href="/faq#troubleshooting">conversion troubleshooting</a>.</p>
+<h2>Is this an M4B audiobook?</h2>
+<p>A chapter ZIP contains MP3 files and a JSON index. In Audio settings you can instead choose a single MP3 or M4B with embedded chapter markers and an available cover. M4B uses local AAC encoding and may depend on browser capabilities. Publishing-platform acceptance is not guaranteed.</p>
+<p><a href="/#convert">Convert an EPUB or TXT</a> · <a href="/pdf-to-audiobook">Convert selected PDF pages</a></p>
+<section class="reading-path"><h2>Next steps</h2><div><a href="/"><strong>Audiobook converter</strong></a><a href="/pdf-to-audiobook"><strong>PDF to audiobook</strong></a><a href="/faq"><strong>Converter FAQ</strong></a></div></section><section><h2>More ways to prepare and save your audiobook</h2><p>The free five-step workbench supports EPUB, text-based PDF, TXT, DOCX, Markdown and supported .ABM review archives. Chapter selection includes full titles when available, batch selection, editable text and approximate listening length. Audio settings offer a reading preview from your own text and optional bracket removal.</p><p>Choose chapter MP3 ZIP, one continuous MP3, or M4B with chapter markers and an available cover. Podcast ZIP includes MP3 files and RSS XML for your own HTTPS hosting folder; downloading it does not host a feed. Review archives preserve extracted text for editing and reimport. The result stays on the open page; there is no server retention, email delivery or cloud library.</p></section></main>
+
+<nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/guide/m4b-format">M4B format guide</a></nav><footer class="site-footer"><div class="site-bar">
+<span>Make an Audiobook</span>
+<nav aria-label="Site information"><a href="/pricing" data-pricing-entry="footer" target="_blank" rel="noopener">Pricing preview</a><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms of use</a><a href="/third-party">Third-party software and source</a><a href="mailto:support@makeanaudiobook.com">Contact</a></nav>
+</div>
+<div class="site-bar" data-analytics-config="{&quot;clarityMask&quot;:[&quot;[data-google-account]&quot;,&quot;#book-title&quot;,&quot;#book-author&quot;,&quot;#book-cover&quot;,&quot;.chapter-name&quot;,&quot;#chapter-editor&quot;,&quot;#preview-excerpt&quot;,&quot;#file-name&quot;,&quot;#status&quot;,&quot;#preview-status&quot;,&quot;#export-status&quot;,&quot;#generation-summary h3&quot;,&quot;#result-summary h3&quot;,&quot;#export-link&quot;,&quot;#result-player&quot;,&quot;#book-preview&quot;,&quot;#cast-script&quot;,&quot;#cast-passages&quot;,&quot;#cast-status&quot;,&quot;#cast-chapter&quot;,&quot;#cast-download&quot;],&quot;providers&quot;:{&quot;ahrefs&quot;:{&quot;dataKey&quot;:&quot;B5tOfrMIz2fReHPvuG92Bg&quot;},&quot;clarity&quot;:{&quot;projectId&quot;:&quot;zm8wcencvl&quot;,&quot;runtime&quot;:{&quot;sdkUrl&quot;:&quot;https://scripts.clarity.ms/0.8.77/clarity.js&quot;,&quot;sha256&quot;:&quot;3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40&quot;,&quot;uploadUrl&quot;:&quot;https://s.clarity.ms/collect&quot;}},&quot;ga4&quot;:{&quot;measurementId&quot;:&quot;G-KDK06TB5K8&quot;},&quot;plausible&quot;:{&quot;apiEndpoint&quot;:&quot;https://plausible.shipsolo.io/api/event&quot;,&quot;domain&quot;:&quot;makeanaudiobook.com&quot;}}}">
+  <button type="button" data-consent="analytics" aria-pressed="false">Allow analytics</button>
+  <a href="/privacy#optional-analytics">About analytics</a>
+</div>
+<script src="/analytics.js?v=20594fd207e2" defer></script>
+</footer>
+
+</body>
+</html>

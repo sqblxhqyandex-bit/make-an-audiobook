@@ -1,0 +1,49 @@
+# Make an Audiobook
+
+> Free local English audiobook workbench for EPUB, readable PDF, TXT, DOCX, Markdown and supported ABM review archives. Outputs: chapter MP3 ZIP, single MP3, locally encoded M4B with chapters/available cover, and podcast ZIP requiring the user’s HTTPS host. No email delivery or hosted audio. https://makeanaudiobook.com/
+
+Files are processed on the user's device. Software and voice resources download over the network. No account is required for conversion. Fast is the default: about 9 MB of model weights plus runtime resources; four English voices share the download. Enhanced is optional, downloads about 92 MB and generates much more slowly. Performance depends on the device and connection; long-book performance is not validated.
+
+## Tools
+
+- [Audiobook converter](https://makeanaudiobook.com/): Choose or drop a DRM-free EPUB, a text-based PDF or a TXT file. Select sections, an English voice and a speed; download numbered MP3s and chapters.json in a ZIP. PDF sections follow readable page order. Scanned PDFs need OCR elsewhere; password-protected PDFs are not supported.
+- [TXT to MP3](https://makeanaudiobook.com/txt-to-mp3): Text-focused entry to the same browser converter.
+- [Multi-voice audiobook cast editor](https://makeanaudiobook.com/guide/multi-voice-audiobook): Import a whole book, then review and correct narrator, male and female dialogue assignments line by line before generating. Browser rules use explicit speaker cues; uncertain dialogue stays with the narrator. Assignments can be exported as a .cast text file and reopened. No unique voice for every character, no voice cloning and no acting controls. The one-click converter does not require this review step.
+
+- [PDF to audiobook](https://makeanaudiobook.com/pdf-to-audiobook): Text-based PDFs, page selection, extracted-text preview, and an original sample. No OCR.
+
+## Guides
+
+- [Book to audiobook worked example](https://makeanaudiobook.com/guide/turn-book-into-audiobook): Original three-chapter CC0 EPUB, actual Fast Heart narration, source/result downloads and optional one-line dialogue correction. A short local demonstration, not a full-length novel benchmark.
+
+- [Conversion guide](https://makeanaudiobook.com/guide)
+- [English audiobook voices](https://makeanaudiobook.com/guide/audiobook-voices)
+- [Prepare text](https://makeanaudiobook.com/guide/text-to-audiobook)
+- [Play an MP3 ZIP](https://makeanaudiobook.com/guide/play-audiobook-zip)
+- [Free ebooks](https://makeanaudiobook.com/guide/free-ebooks)
+- [Frequently asked questions](https://makeanaudiobook.com/faq)
+
+- [Download and generation time](https://makeanaudiobook.com/guide/audiobook-generation-time): Dated single-device measurements; first use versus cached use. Not a universal time estimate.
+- [About](https://makeanaudiobook.com/about): Tool scope, browser processing, testing and support.
+
+## Conversion progress and recovery
+
+The progress panel shows measured text completion and an estimated time range after sufficient generation samples. Same-tab navigation is guarded; other pages may be opened in a separate tab. Browser/OS background suspension can still interrupt work. Completed MP3 sections may be cached locally in IndexedDB for up to 7 days, with expired records cleaned when the converter is used. No original file, filename or text is stored in recovery records. Reselect the same content, voice and speed to reuse saved audio. Unfinished sections restart. Users can clear recovery audio in the converter.
+
+## Additional converter and format pages
+
+- [Word to audiobook](https://makeanaudiobook.com/word-to-audiobook)
+- [Markdown to audiobook](https://makeanaudiobook.com/markdown-to-audiobook)
+- [M4B audiobook creator](https://makeanaudiobook.com/m4b-audiobook-creator)
+- [EPUB to M4B](https://makeanaudiobook.com/epub-to-m4b)
+- [M4B format guide](https://makeanaudiobook.com/guide/m4b-format)
+
+These tools generate new English narration from readable writing, not existing audio. M4B uses AAC and chpl chapter metadata; playback navigation depends on the player. No universal device support, email delivery or cloud task is promised.
+
+## Policies
+
+- [Privacy](https://makeanaudiobook.com/privacy)
+- [Terms](https://makeanaudiobook.com/terms)
+- [Third-party software and source](https://makeanaudiobook.com/third-party)
+
+Users must have permission to convert their input. Support: support@makeanaudiobook.com.

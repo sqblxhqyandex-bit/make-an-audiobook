@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<meta name="description" content="Prepare TXT chapters with working examples, fix missed or accidental splits, and download a ready-to-try chaptered text sample.">
+<link rel="canonical" href="https://makeanaudiobook.com/guide/text-to-audiobook">
+<title>Prepare Text for an Audiobook: Chapter Examples | Make an Audiobook</title>
+<link rel="stylesheet" href="/site.css?guides=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/seo-pages.css?v=1">
+<meta property="og:type" content="website"><meta property="og:title" content="Prepare Text for an Audiobook: Chapter Examples | Make an Audiobook"><meta property="og:description" content="Prepare TXT chapters with working examples, fix missed or accidental splits, and download a ready-to-try chaptered text sample."><meta property="og:url" content="https://makeanaudiobook.com/guide/text-to-audiobook"><meta property="og:image" content="https://makeanaudiobook.com/share-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:site_name" content="Make an Audiobook"><meta name="twitter:card" content="summary_large_image"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://makeanaudiobook.com/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://makeanaudiobook.com/guide"}, {"@type": "ListItem", "position": 3, "name": "Prepare text", "item": "https://makeanaudiobook.com/guide/text-to-audiobook"}]}</script>
+<link rel="stylesheet" href="/seo-completion.css?v=1"><link rel="stylesheet" href="/page-layout.css?v=28f091b13bdf"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header quick-header"><div class="site-bar">
+<a class="brand" href="/">Make an Audiobook</a>
+<nav aria-label="Main navigation"><a href="/">Home</a> <a href="/#convert">Convert</a> <a href="/guide">Guide</a> <a href="/pdf-to-audiobook">PDF</a> <a href="/txt-to-mp3">TXT to MP3</a> <a href="/faq">FAQ</a></nav>
+</div></header>
+<main id="main" class="narrow reading-guide"><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/guide">Guide</a></li><li><span aria-current="page">Prepare text</span></li></ol></nav>
+<h1>Prepare text for an audiobook</h1>
+<p class="lead">Use clear numbered headings to split a short English TXT file into MP3 sections. Preview the detected list before generating.</p>
+<h2>A working two-chapter example</h2>
+<p>Copy this original example, or <a href="/samples/chaptered-text.txt" download>download the TXT file</a> and open it in the <a href="/txt-to-mp3">TXT to MP3 converter</a>.</p>
+<pre id="prepared-text">Chapter 1
+The last train left at midnight.
+
+Chapter 2
+By morning the platform was quiet.</pre>
+<p>Choose Detect chapters. You should see two entries, Chapter 1 and Chapter 2, in that order. With both checked, the ZIP contains <code>001.mp3</code>, <code>002.mp3</code> and <code>chapters.json</code>.</p>
+<h2>If the whole text becomes one section</h2>
+<p>The current splitter looks for <code>Chapter</code> followed by a number or Roman numeral on its own line. A heading such as <code>Chapter 1: Arrival</code> can include a title. Spelled-out numbers and arbitrary section labels do not trigger that rule.</p>
+<div class="table-scroll"><table><caption>Heading examples for the current TXT splitter</caption><thead><tr><th>Input</th><th>Expected behavior</th><th>Fix if needed</th></tr></thead><tbody><tr><td><code>Chapter 1</code></td><td>Starts a section</td><td>No change</td></tr><tr><td><code>Chapter II</code></td><td>Starts a section</td><td>No change</td></tr><tr><td><code>Chapter One</code></td><td>Treated as ordinary text</td><td>Use <code>Chapter 1</code></td></tr><tr><td><code>Chapter 1 The last train left.</code></td><td>Heading and prose may stay together</td><td>Put the heading on its own line</td></tr></tbody></table></div>
+<h2>If a chapter is split accidentally</h2>
+<p>A standalone line like <code>Chapter 2</code> inside quoted material also matches the heading rule. Join that reference into the surrounding sentence if you do not want a split. The rule does not understand a book’s meaning, so review the detected sections.</p>
+<h2>Clean up copied text</h2>
+<ul><li>Remove repeated page headers, page numbers and navigation text you do not want spoken.</li><li>Keep paragraph boundaries, but repair line-wrap breaks inside a sentence when they interrupt the intended reading.</li><li>Save a text file as UTF-8 if punctuation appears garbled, or paste the correctly displayed passage directly.</li><li>Keep only the sections you want in the audio. The converter exports selected sections in their original order.</li></ul>
+<h2>Choose the right starting point</h2>
+<p>For an EPUB, use the <a href="/#epub-to-audiobook">EPUB to audiobook converter</a>; it reads the book’s stored spine order rather than applying this TXT heading rule. For a <a href="/pdf-to-audiobook">text-based PDF</a>, readable pages become sections. If a PDF has no selectable text, it needs OCR elsewhere first.</p>
+<p><a class="button" href="/txt-to-mp3">Open the TXT converter</a> · <a href="/guide/play-audiobook-zip">Understand the downloaded files</a></p>
+<section class="reading-path"><h2>Next steps</h2><div><a href="/txt-to-mp3"><strong>TXT to MP3</strong></a><a href="/pdf-to-audiobook"><strong>PDF to audiobook</strong></a><a href="/guide/play-audiobook-zip"><strong>Play an MP3 ZIP</strong></a></div></section></main>
+
+<nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/guide/m4b-format">M4B format guide</a></nav><footer class="site-footer"><div class="site-bar">
+<span>Make an Audiobook</span>
+<nav aria-label="Site information"><a href="/pricing" data-pricing-entry="footer" target="_blank" rel="noopener">Pricing preview</a><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms of use</a><a href="/third-party">Third-party software and source</a><a href="mailto:support@makeanaudiobook.com">Contact</a></nav>
+</div>
+<div class="site-bar" data-analytics-config="{&quot;clarityMask&quot;:[&quot;[data-google-account]&quot;,&quot;#book-title&quot;,&quot;#book-author&quot;,&quot;#book-cover&quot;,&quot;.chapter-name&quot;,&quot;#chapter-editor&quot;,&quot;#preview-excerpt&quot;,&quot;#file-name&quot;,&quot;#status&quot;,&quot;#preview-status&quot;,&quot;#export-status&quot;,&quot;#generation-summary h3&quot;,&quot;#result-summary h3&quot;,&quot;#export-link&quot;,&quot;#result-player&quot;,&quot;#book-preview&quot;,&quot;#cast-script&quot;,&quot;#cast-passages&quot;,&quot;#cast-status&quot;,&quot;#cast-chapter&quot;,&quot;#cast-download&quot;],&quot;providers&quot;:{&quot;ahrefs&quot;:{&quot;dataKey&quot;:&quot;B5tOfrMIz2fReHPvuG92Bg&quot;},&quot;clarity&quot;:{&quot;projectId&quot;:&quot;zm8wcencvl&quot;,&quot;runtime&quot;:{&quot;sdkUrl&quot;:&quot;https://scripts.clarity.ms/0.8.77/clarity.js&quot;,&quot;sha256&quot;:&quot;3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40&quot;,&quot;uploadUrl&quot;:&quot;https://s.clarity.ms/collect&quot;}},&quot;ga4&quot;:{&quot;measurementId&quot;:&quot;G-KDK06TB5K8&quot;},&quot;plausible&quot;:{&quot;apiEndpoint&quot;:&quot;https://plausible.shipsolo.io/api/event&quot;,&quot;domain&quot;:&quot;makeanaudiobook.com&quot;}}}">
+  <button type="button" data-consent="analytics" aria-pressed="false">Allow analytics</button>
+  <a href="/privacy#optional-analytics">About analytics</a>
+</div>
+<script src="/analytics.js?v=20594fd207e2" defer></script>
+</footer>
+
+</body>
+</html>

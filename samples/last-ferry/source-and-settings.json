@@ -1,0 +1,81 @@
+{
+  "source": {
+    "title": "The Last Ferry Home",
+    "author": "Make an Audiobook",
+    "date": "2026-12-03",
+    "license": "CC0-1.0 (original demonstration material)",
+    "sha256": "6740d292ae2afbf4b3c4feccda6a7d05b343c968d36fbf893ce82e59b5b0d6ba",
+    "chapters": [
+      {
+        "title": "The Empty Pier",
+        "words": 193
+      },
+      {
+        "title": "A Light in the Window",
+        "words": 203
+      },
+      {
+        "title": "Across the Water",
+        "words": 199
+      }
+    ],
+    "totalStoryWords": 595
+  },
+  "settings": {
+    "engine": "fast",
+    "voice": "af_heart",
+    "speed": 1,
+    "multiVoice": false
+  },
+  "chapter1AudioSeconds": 69.408,
+  "wholeMp3AudioSeconds": 214.248,
+  "observedWarmGenerationUiMs": 10334,
+  "hardware": {
+    "cpu": "AMD Ryzen 9 8945HX",
+    "logicalProcessors": 32,
+    "browser": "Chrome headless on Windows"
+  },
+  "correction": {
+    "text": "We can still get home,",
+    "before": "Narrator",
+    "after": "Female dialogue"
+  },
+  "files": {
+    "the-last-ferry-home.epub": {
+      "sha256": "6740d292ae2afbf4b3c4feccda6a7d05b343c968d36fbf893ce82e59b5b0d6ba"
+    },
+    "the-last-ferry-home.mp3": {
+      "sha256": "7259a50a1a7c3c94fdfb42512e064373749fce78995b3de13f93a6316f3bebbe"
+    },
+    "the-last-ferry-home.zip": {
+      "sha256": "0e892c0e62d034a9f9957dbfc6113a60170a09153b69e4195a6a046fb00cdfa5"
+    },
+    "the-last-ferry-home.m4b": {
+      "sha256": "e9e2d176ac1b50db332d33d63ce6a87ac451a2b37c0a59dbb46149ac823e9d7d"
+    },
+    "chapter-1-single.mp3": {
+      "sha256": "b452e531de29ec510afd8fe7a7a45db64ad30d44ccd8c6b53e608f272d30d0ae"
+    },
+    "chapter-1-dialogue.mp3": {
+      "sha256": "0164edb667406911247ee6acf4c5f7088535ec1cbdb72bd3d411b4ada6178e74"
+    },
+    "chapter-1-dialogue.zip": {
+      "sha256": "54cb16c6c508145a2c0a183f81ff7f192784d8359f01f233ee6b19e16191001c"
+    },
+    "chapters.png": {
+      "sha256": "9e6ba55a5cbe05aa899f7349152df00922a445f001425f07e53ff05ba9afd368"
+    },
+    "audio-preview.png": {
+      "sha256": "31d5b48fc010549b20e3e03df0cddccd7250560da36d8d5736b8931bd83bd4db"
+    },
+    "generation-progress.png": {
+      "sha256": "cef4c4d0aec1a6e933d5d3758a79c8efc2d0116152639bd21d79ad48f1c30148"
+    },
+    "complete.png": {
+      "sha256": "1e0b983d24953596739e2b844a75e417a2011b25c9de106527c95361b2b4b8c3"
+    },
+    "cast-correction.png": {
+      "sha256": "55f05b49a5c07a36f5072d2ca431722c45cae06aeaa726361709cf37322bb209"
+    }
+  }
+}

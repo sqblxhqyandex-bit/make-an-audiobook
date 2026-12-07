@@ -1,0 +1,22 @@
+{
+  "mediabunny": "1.66.5",
+  "aacEncoder": "1.66.5",
+  "license": "MPL-2.0; FFmpeg LGPL-2.1-or-later",
+  "ffmpegCommit": "60a2818f76dcd1fee3155b1791304af104a0fc1b",
+  "emscripten": "4.0.21",
+  "upstreamBuildInstructions": "aac-build/README.md",
+  "bundleChanges": "none",
+  "files": {
+    "vendor/mediabunny/mediabunny.mjs": "10d057e8c1083f9bcdbf7e7bd3a4bc48f71484c199574aabf8eaa60d9efd6b66",
+    "vendor/mediabunny/LICENSE": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+    "vendor/mediabunny/source.tgz": "5ff58a9c422550422e75def409bf69e6f722eb49b4135b3d8a352d073547c198",
+    "vendor/mediabunny/mediabunny-aac-encoder.mjs": "be5333c258f26199815f2abe9b64e511531414fe224b76745894a47ae2db1628",
+    "vendor/mediabunny/LICENSE.md": "e6dc72d5665a1ebd6dcc841de59278dad4ca77ecc47b03f1064a55c3e9ea8bb8",
+    "vendor/mediabunny/COPYING.LGPLv2.1": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30",
+    "vendor/mediabunny/aac-source.tgz": "7c6c8afa5a0533257cb9f0d92a6dffebd549fe35a8042fb3a6c98ce4f7e3dcbb",
+    "vendor/mediabunny/aac-build/README.md": "49823a585466da1cac64783ab2638694878144e8f5a46dda8654d7e6d4c28b8a",
+    "vendor/mediabunny/aac-build/src/bridge.c": "fcc0fddf1cb32c384d7807f18902c8d5f2dd5fd2708fa212c27e7688edab23ed",
+    "vendor/mediabunny/aac-build/build/aac.js": "5e2b2ca9bdccbe7d35259f536cef33f10932a4f2521d8c0dc88f05879e5dde1b",
+    "vendor/mediabunny/ffmpeg-source.tgz": "50cac4cd224ec15e613b2180e654466a2ee25f86dde77c88228b80cda69f7351"
+  }
+}

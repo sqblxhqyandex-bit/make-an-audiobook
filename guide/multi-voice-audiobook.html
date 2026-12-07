@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<meta name="description" content="Create an audiobook with narrator, male and female dialogue voices. Preview automatic assignments, correct any mistakes, and generate audio locally for free.">
+<link rel="canonical" href="https://makeanaudiobook.com/guide/multi-voice-audiobook">
+<title>Multi-Voice Audiobook Maker: Narrator &amp; Dialogue Voices</title>
+<link rel="stylesheet" href="/site.css?guides=1">
+<link rel="stylesheet" href="/upload-modes.css?v=1">
+
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/seo-pages.css?v=1">
+<meta property="og:type" content="website"><meta property="og:title" content="Multi-Voice Audiobook Maker: Narrator &amp; Dialogue Voices"><meta property="og:description" content="Create an audiobook with narrator, male and female dialogue voices. Preview automatic assignments, correct any mistakes, and generate audio locally for free."><meta property="og:url" content="https://makeanaudiobook.com/guide/multi-voice-audiobook"><meta property="og:image" content="https://makeanaudiobook.com/share-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:site_name" content="Make an Audiobook"><meta name="twitter:card" content="summary_large_image"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Multi-voice audiobook cast editor", "url": "https://makeanaudiobook.com/guide/multi-voice-audiobook", "applicationCategory": "MultimediaApplication", "operatingSystem": "Web browser", "inLanguage": "en", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://makeanaudiobook.com/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://makeanaudiobook.com/guide"}, {"@type": "ListItem", "position": 3, "name": "Multi-voice audiobook cast editor", "item": "https://makeanaudiobook.com/guide/multi-voice-audiobook"}]}</script>
+<link rel="stylesheet" href="/generation-progress.css?v=1">
+<link rel="stylesheet" href="/seo-completion.css?v=1"><link rel="stylesheet" href="/cast-editor.css?v=763f763c601e"><meta name="twitter:title" content="Multi-Voice Audiobook Maker: Narrator &amp; Dialogue Voices"><meta name="twitter:description" content="Create an audiobook with narrator, male and female dialogue voices. Preview automatic assignments, correct any mistakes, and generate audio locally for free."><link rel="stylesheet" href="/page-layout.css?v=28f091b13bdf"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header quick-header"><div class="site-bar">
+<a class="brand" href="/">Make an Audiobook</a>
+<nav aria-label="Main navigation"><a href="/">Home</a> <a href="/#convert">Convert</a> <a href="/guide">Guide</a> <a href="/pdf-to-audiobook">PDF</a> <a href="/txt-to-mp3">TXT to MP3</a> <a href="/faq">FAQ</a></nav>
+</div></header>
+<main id="main" class="cast-page"><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/guide">Guide</a></li><li><span aria-current="page">Multi-voice editor</span></li></ol></nav>
+  <p class="eyebrow">Cast editor · free · runs in your browser</p>
+  <h1>Multi-voice audiobook</h1>
+  <p class="lead">Give the narrator, male dialogue and female dialogue their own voices — then correct every line the automatic rules got wrong. The whole book is generated on your device.</p>
+
+  <div class="cast-note" id="cast-handoff-note" hidden></div>
+
+  <section class="cast-editor" id="cast-editor" aria-label="Cast editor">
+    <div class="cast-import" id="cast-import">
+      <h2>Choose a book</h2>
+      <button id="cast-choose" class="cast-drop" type="button">
+        <strong>Choose EPUB, PDF, TXT, DOCX or Markdown</strong>
+        <span>or drop a file here</span>
+        <small>Up to 50 MB · English narration · text is read on this device only</small>
+      </button>
+      <input id="cast-file" type="file" accept=".epub,.pdf,.txt,.docx,.md,.markdown" hidden>
+      <div class="cast-import-extras">
+        <details class="cast-paste-block"><summary>Paste text instead</summary>
+          <label for="cast-paste-text">English text</label>
+          <textarea id="cast-paste-text" rows="5" data-clarity-mask="true" placeholder="Paste a chapter, a short story or your own writing…"></textarea>
+          <button id="cast-use-paste" class="secondary" type="button">Use this text</button>
+        </details>
+        <details id="cast-open-details"><summary>Open an edited .cast script</summary>
+          <p>Continue from a script you exported and edited. Open the book first if you want its section titles kept; otherwise the script is used as it is.</p>
+          <input id="cast-open-file" type="file" accept=".cast,.txt" aria-label="Open an edited cast script">
+        </details>
+      </div>
+      <p class="cast-change-row" id="cast-change-row" hidden><button id="cast-change" class="text-button" type="button">Choose a different book</button></p>
+      <p id="cast-import-status" role="status"></p>
+    </div>
+
+    <div id="cast-book" hidden>
+      <div class="cast-book-head">
+        <div><h2 id="cast-book-title" data-clarity-mask="true"></h2><p id="cast-book-author" class="work-hint" data-clarity-mask="true"></p></div>
+        <p id="cast-book-meta" class="work-hint"></p>
+      </div>
+      <div class="cast-toolbar">
+        <strong id="cast-selection" role="status"></strong>
+        <div><button id="cast-select-all" class="text-button" type="button">Select all</button><button id="cast-select-none" class="text-button" type="button">Deselect all</button></div>
+      </div>
+      <ol id="cast-chapter-list" class="cast-chapter-list"></ol>
+
+      <div class="cast-review" id="cast-review" hidden>
+        <div class="cast-review-head">
+          <div><h3 id="cast-chapter-title" data-clarity-mask="true"></h3><p id="cast-stats" class="work-hint"></p></div>
+          <div class="cast-review-tools">
+            <label for="cast-filter">Show</label>
+            <select id="cast-filter"><option value="all">All passages</option><option value="dialogue">Dialogue only</option><option value="uncertain">Needs a decision</option><option value="edited">Edited only</option></select>
+            <button id="cast-undo" class="text-button" type="button" disabled>Undo</button>
+            <button id="cast-redo" class="text-button" type="button" disabled>Redo</button>
+          </div>
+        </div>
+        <p class="work-hint">Focus a line and press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd> for narrator, male or female. Every change can be undone.</p>
+        <p id="cast-row-status" class="work-hint" role="status"></p>
+        <audio id="cast-line-audio" controls preload="none" hidden aria-label="Preview of one passage"></audio>
+        <ol id="cast-rows" class="cast-rows" data-clarity-mask="true"></ol>
+        <p id="cast-more" hidden><button class="secondary" type="button" id="cast-show-more">Show more passages</button></p>
+
+        <details class="cast-speakers" id="cast-speakers-wrap">
+          <summary>Voices by character name</summary>
+          <p class="work-hint">One choice applies to every line with that name that you have not edited yourself. There are three voice types, so every male character shares the male voice.</p>
+          <div id="cast-speakers"></div>
+        </details>
+      </div>
+
+      <div class="cast-output" id="cast-output">
+        <h3>Generate</h3>
+        <div class="cast-voices">
+          <div><label for="cast-engine">Narration mode</label><select id="cast-engine"><option value="fast" selected>Fast (default) · 4 voices</option><option value="enhanced">Enhanced · Kokoro · 7 voices, much slower</option></select></div>
+          <div><label for="cast-voice-narrator">Narrator</label><select id="cast-voice-narrator"></select></div>
+          <div><label for="cast-voice-male">Male dialogue</label><select id="cast-voice-male"></select></div>
+          <div><label for="cast-voice-female">Female dialogue</label><select id="cast-voice-female"></select></div>
+          <div><label for="cast-speed">Reading speed</label><select id="cast-speed"><option value="0.75">0.75× · Slower</option><option value="0.9">0.9×</option><option value="1" selected>1× · Normal</option><option value="1.15">1.15×</option><option value="1.25">1.25×</option><option value="1.5">1.5× · Faster</option></select></div>
+          <div><label for="cast-format">Download format</label><select id="cast-format"><option value="zip" selected>ZIP with MP3 sections and cover</option><option value="mp3">Single MP3 file</option><option value="m4b">M4B with sections and cover</option><option value="podcast">ZIP with MP3 sections and Podcast RSS</option></select></div>
+        </div>
+        <div id="cast-podcast-options" hidden><label for="cast-podcast-base">Your public HTTPS hosting folder</label><input id="cast-podcast-base" type="url" placeholder="https://your-host.example/my-audiobook/"><p class="work-hint">We export the files; you host them. Upload the extracted MP3s and podcast.xml to this folder before subscribing. A local ZIP is not a hosted podcast.</p></div>
+        <p id="cast-m4b-note" class="work-hint"></p>
+        <div data-inline-progress hidden></div>
+        <div class="cast-actions">
+          <button id="cast-generate" type="button" disabled>Generate audiobook</button>
+          <button id="cast-cancel" class="secondary" type="button" hidden>Cancel</button>
+          <button id="cast-export-cast" class="secondary" type="button" disabled>Export .cast script</button>
+          <button id="cast-open-cast" class="secondary" type="button" disabled>Open edited .cast</button>
+        </div>
+        <p id="cast-status" role="status" data-clarity-mask="true"></p>
+        <div id="cast-result" hidden>
+          <audio id="cast-player" controls data-clarity-mask="true" aria-label="Preview of your audiobook"></audio>
+          <a id="cast-download" class="button" download hidden>Download audiobook</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="convert" hidden></div>
+
+  <section class="cast-guide">
+    <h2>How voice assignment works</h2>
+    <p>Dialogue in quotation marks is split from the narration around it. When the text names the speaker with a clear cue such as “he said”, “she asked” or “the boy replied”, that line can take the male or female voice. Everything else stays with the narrator, so a wrong guess never leaves a sentence silent.</p>
+    <ol>
+      <li><strong>Import the book.</strong> EPUB keeps the book's reading order and section titles. PDF, TXT, DOCX and Markdown work too.</li>
+      <li><strong>Check each section.</strong> The line list shows the voice type, the speaker name the rules found, and the text. Change any line, or set a whole character name at once.</li>
+      <li><strong>Generate.</strong> Choose the three voices, speed and download format. Audio is created in your browser; nothing is uploaded.</li>
+    </ol>
+    <p>Checked by hand once, the result can be saved. <strong>Export .cast</strong> writes a plain text file: one spoken passage per line, tagged <code>[N]</code> narrator, <code>[M]</code> male dialogue, <code>[F]</code> female dialogue.</p>
+    <pre>#cast v1
+#chapter: 1. Arrival
+[N] The station clock struck six.
+[M] “The train is here,”
+[N] the man said. Anna checked her ticket.
+[F] “We still have time,”</pre>
+    <p>Edit the tags in any text editor, keep the order, and open the file here again. Tags in the file are final: the rules do not run over a script you have already corrected. Lines without a tag are read as the narrator and reported when the file is opened.</p>
+
+    <h2>What the rules can and cannot tell</h2>
+    <p>Three states are shown, and each one comes from the text itself:</p>
+    <ul>
+      <li><strong>Clearly assigned</strong> — a quotation with a cue that names a male or female speaker.</li>
+      <li><strong>Gender not stated</strong> — a quotation with a speaker name, but nothing that says male or female. “Anna said” lands here. Set the name once and every one of her lines follows.</li>
+      <li><strong>No cue</strong> — a quotation with no attribution nearby, or a pronoun such as “they”. It stays with the narrator until you change it.</li>
+    </ul>
+    <p>Names alone, ambiguous pronouns and conflicting cues are not treated as proof. There is no confidence score, because the rules cannot produce an honest one.</p>
+
+    <h2>Multi-voice questions</h2>
+    <h3>Do I have to review every line?</h3>
+    <p>No. Import a book, keep the automatic assignments and generate. The editor is there for the lines that sound wrong, and for books where you want the casting to be right the first time.</p>
+    <h3>Does every character get a different voice?</h3>
+    <p>No. There are three voice types — narrator, male dialogue, female dialogue — and every character shares the one that matches. Voice cloning and per-character voices are not offered.</p>
+    <h3>How long can the book be?</h3>
+    <p>A file up to 50 MB, with the same limits as the main converter. Generation time depends on your device and on how much text you select, so export one section first if you want to judge the speed before converting a whole book.</p>
+    <h3>Is my book uploaded?</h3>
+    <p>No. Import, assignment and audio generation all run in this browser. On first use your browser downloads the Fast voice model, about 9 MB, plus the speech runtime, and normally reuses it. <a href="/privacy">Read about file processing</a>.</p>
+    <h3>Where does this fit with the main converter?</h3>
+    <p>The <a href="/#convert">main converter</a> generates straight away with the automatic assignment. Use this editor when you want to correct that assignment, or when you want the same casting every time you come back to a book.</p>
+  </section>
+
+  <section class="reading-path"><h2>Next steps</h2><div><a href="/guide/audiobook-voices"><strong>Compare English voices</strong></a><a href="/guide/audiobook-generation-time"><strong>Download and generation time</strong></a><a href="/"><strong>Audiobook converter</strong></a></div></section>
+  <p><a href="/#convert">Back to the one-click audiobook converter</a> · <a href="/guide">Conversion guide</a> · <a href="/txt-to-mp3">TXT to MP3</a></p>
+</main>
+<script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script defer src="/pdf-import.js?v=1"></script>
+<script defer src="/generation-checkpoints.js?v=c051a43e506b"></script>
+<script defer src="/narration-math.js?v=c50879855929"></script>
+<script defer src="/book-import.js?v=1"></script>
+<script defer src="/audio-packaging.js?v=1"></script>
+<script defer src="/workbench-progress.js?v=251533da6d36"></script>
+<script defer src="/dialogue-rules.js?v=9fb771fb776f"></script>
+<script defer src="/narration-modes.js?v=d02090dbcbfc"></script>
+<script defer src="/cast-script.js?v=e67d123d71b0"></script>
+<script defer src="/cast-editor.js?v=cc0ceea5c68e"></script>
+
+<nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/guide/m4b-format">M4B format guide</a></nav><footer class="site-footer"><div class="site-bar">
+<span>Make an Audiobook</span>
+<nav aria-label="Site information"><a href="/pricing" data-pricing-entry="footer" target="_blank" rel="noopener">Pricing preview</a><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms of use</a><a href="/third-party">Third-party software and source</a><a href="mailto:support@makeanaudiobook.com">Contact</a></nav>
+</div>
+<div class="site-bar" data-analytics-config="{&quot;clarityMask&quot;:[&quot;[data-google-account]&quot;,&quot;#book-title&quot;,&quot;#book-author&quot;,&quot;#book-cover&quot;,&quot;.chapter-name&quot;,&quot;#chapter-editor&quot;,&quot;#preview-excerpt&quot;,&quot;#file-name&quot;,&quot;#status&quot;,&quot;#preview-status&quot;,&quot;#export-status&quot;,&quot;#generation-summary h3&quot;,&quot;#result-summary h3&quot;,&quot;#export-link&quot;,&quot;#result-player&quot;,&quot;#book-preview&quot;,&quot;#cast-script&quot;,&quot;#cast-passages&quot;,&quot;#cast-status&quot;,&quot;#cast-chapter&quot;,&quot;#cast-download&quot;],&quot;providers&quot;:{&quot;ahrefs&quot;:{&quot;dataKey&quot;:&quot;B5tOfrMIz2fReHPvuG92Bg&quot;},&quot;clarity&quot;:{&quot;projectId&quot;:&quot;zm8wcencvl&quot;,&quot;runtime&quot;:{&quot;sdkUrl&quot;:&quot;https://scripts.clarity.ms/0.8.77/clarity.js&quot;,&quot;sha256&quot;:&quot;3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40&quot;,&quot;uploadUrl&quot;:&quot;https://s.clarity.ms/collect&quot;}},&quot;ga4&quot;:{&quot;measurementId&quot;:&quot;G-KDK06TB5K8&quot;},&quot;plausible&quot;:{&quot;apiEndpoint&quot;:&quot;https://plausible.shipsolo.io/api/event&quot;,&quot;domain&quot;:&quot;makeanaudiobook.com&quot;}}}">
+  <button type="button" data-consent="analytics" aria-pressed="false">Allow analytics</button>
+  <a href="/privacy#optional-analytics">About analytics</a>
+</div>
+<script src="/analytics.js?v=20594fd207e2" defer></script>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<meta name="description" content="See real browser audiobook timings, why the first model download takes longer, and when your browser can reuse its cache.">
+<link rel="canonical" href="https://makeanaudiobook.com/guide/audiobook-generation-time">
+<title>Audiobook Generation Time: First Use &amp; Cached Runs | Make an Audiobook</title>
+<link rel="stylesheet" href="/site.css?guides=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/seo-pages.css?v=1">
+<meta property="og:type" content="website"><meta property="og:title" content="Audiobook Generation Time: First Use &amp; Cached Runs | Make an Audiobook"><meta property="og:description" content="See real browser audiobook timings, why the first model download takes longer, and when your browser can reuse its cache."><meta property="og:url" content="https://makeanaudiobook.com/guide/audiobook-generation-time"><meta property="og:image" content="https://makeanaudiobook.com/share-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:site_name" content="Make an Audiobook"><meta name="twitter:card" content="summary_large_image"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://makeanaudiobook.com/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://makeanaudiobook.com/guide"}, {"@type": "ListItem", "position": 3, "name": "Download and generation time", "item": "https://makeanaudiobook.com/guide/audiobook-generation-time"}]}</script>
+<link rel="stylesheet" href="/seo-completion.css?v=1"><link rel="stylesheet" href="/page-layout.css?v=28f091b13bdf"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header quick-header"><div class="site-bar">
+<a class="brand" href="/">Make an Audiobook</a>
+<nav aria-label="Main navigation"><a href="/">Home</a> <a href="/#convert">Convert</a> <a href="/guide">Guide</a> <a href="/pdf-to-audiobook">PDF</a> <a href="/txt-to-mp3">TXT to MP3</a> <a href="/faq">FAQ</a></nav>
+</div></header>
+<main id="main" class="narrow reading-guide"><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/guide">Guide</a></li><li><span aria-current="page">Download and generation time</span></li></ol></nav>
+<h1>How long does it take to make an audiobook?</h1>
+<p class="lead">The first conversion includes a model download. Later conversions can reuse that download, but the browser still has to generate the speech.</p>
+<p>Make an Audiobook runs the voice model in your browser. Your connection affects the initial voice-model download: about 9 MB for default Fast or about 92 MB for Enhanced, which also generates much more slowly; your device and passage affect generation. Start with a short section in the <a href="/#convert">converter</a> before selecting more material.</p>
+<h2>What happens after you choose Generate?</h2>
+<ol><li><strong>Download resources.</strong> The browser retrieves the voice model and software it does not already have. Keep the tab open and watch the percentage.</li><li><strong>Initialize the model.</strong> The browser prepares the downloaded model to run on your device.</li><li><strong>Generate and encode speech.</strong> Text is read and encoded as MP3. Multiple voices can split a passage into more synthesis segments.</li><li><strong>Package the result.</strong> The MP3 files and chapter list are placed in a ZIP for download.</li></ol>
+<h2>One short PDF: first use versus cached use</h2>
+<p>These are observations from one Windows desktop using Chrome 158 on November 27, 2026. The selected PDF page produced 2.016 seconds of audio. Time was measured from starting generation until the ZIP became ready; it includes download and initialization, not just speech computation.</p>
+<div class="table-scroll"><table><caption>Same PDF input, different cache state</caption><thead><tr><th>Test</th><th>ZIP ready after</th><th>Audio length</th></tr></thead><tbody><tr><td>New test browser, first model download</td><td>169.2 seconds</td><td>2.0 seconds</td></tr><tr><td>Same test browser, model cached</td><td>5.3 seconds</td><td>2.0 seconds</td></tr></tbody></table></div>
+<p>The second run did not need to download the complete model again. This is one device and connection, not a speed guarantee or a prediction for a book.</p>
+<h2>Does using multiple voices take longer?</h2>
+<p>In the same public-site session, a 290-character original scene was generated with one narrator and with three voice types. The model had already been downloaded. This comparison includes initialization and any additional voice-resource loading.</p>
+<div class="table-scroll"><table><caption>One 290-character passage, model already downloaded</caption><thead><tr><th>Mode</th><th>ZIP ready after</th><th>Audio length</th></tr></thead><tbody><tr><td>Single narrator</td><td>35.4 seconds</td><td>19.8 seconds</td></tr><tr><td>Narrator, male and female dialogue</td><td>46.4 seconds</td><td>22.0 seconds</td></tr></tbody></table></div>
+<p>A separate repeated scene of 874 characters took 105.2 seconds and produced 65.8 seconds of three-voice audio. These are small test passages, not an independent long-book benchmark. The <a href="/guide/multi-voice-audiobook">multi-voice cast editor</a> is optional, uses the same three voice types and accepts the same files as the main converter.</p>
+<h2>Do I download the model every time?</h2>
+<p>Normally, the same browser can reuse its cached model. Clearing browser data, using a private session, changing browser or device, or browser storage cleanup may require another download. Caching depends on your browser; it is not permanent storage we can guarantee.</p>
+<h2>If generation seems slow</h2>
+<ul><li>Check whether the status is still downloading or already generating. A changing percentage means the download is progressing.</li><li>Keep the tab open. Try one short chapter or PDF page before committing to more material.</li><li>Use Cancel and retry with fewer selected sections if the device struggles. Closing the page interrupts the run; it is not a background server job.</li><li>If a PDF contains no selectable text, more waiting will not add OCR. Check the <a href="/pdf-to-audiobook#pdf-limits">PDF requirements</a>.</li></ul>
+<p>Actual phones, whole books and complex PDFs have not completed our device acceptance matrix. We do not promise a fixed conversion time or uninterrupted background generation. <a href="/about#testing">Read how the tool is tested</a>.</p>
+<p><a class="button" href="/#convert">Try a short passage</a></p>
+<section class="reading-path"><h2>Next steps</h2><div><a href="/"><strong>Audiobook converter</strong></a><a href="/pdf-to-audiobook"><strong>PDF to audiobook</strong></a><a href="/guide/multi-voice-audiobook"><strong>Multi-voice editor</strong></a></div></section><section><h2>What if I leave during conversion?</h2><p>The progress panel can be minimized. If you follow a link, choose to keep converting, open the page in another tab, or stop and leave. The original tab needs to remain open for its current run; a background tab may be paused by your browser.</p><p>Completed section audio is saved on this device when browser storage is available. If interrupted, select the same content and voice settings again to reuse completed sections. Unfinished sections restart. Recovery audio can be cleared in the converter and expires after 7 days, with cleanup when the converter is used. <a href="/privacy#saved-conversion">Read about local recovery storage</a>.</p></section><p>The timing examples above were measured on November 27, before completed-section recovery was added. Reused recovery audio can now skip synthesis; the numbers are historical test observations, not current speed guarantees.</p></main>
+
+<nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/guide/m4b-format">M4B format guide</a></nav><footer class="site-footer"><div class="site-bar">
+<span>Make an Audiobook</span>
+<nav aria-label="Site information"><a href="/pricing" data-pricing-entry="footer" target="_blank" rel="noopener">Pricing preview</a><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms of use</a><a href="/third-party">Third-party software and source</a><a href="mailto:support@makeanaudiobook.com">Contact</a></nav>
+</div>
+<div class="site-bar" data-analytics-config="{&quot;clarityMask&quot;:[&quot;[data-google-account]&quot;,&quot;#book-title&quot;,&quot;#book-author&quot;,&quot;#book-cover&quot;,&quot;.chapter-name&quot;,&quot;#chapter-editor&quot;,&quot;#preview-excerpt&quot;,&quot;#file-name&quot;,&quot;#status&quot;,&quot;#preview-status&quot;,&quot;#export-status&quot;,&quot;#generation-summary h3&quot;,&quot;#result-summary h3&quot;,&quot;#export-link&quot;,&quot;#result-player&quot;,&quot;#book-preview&quot;,&quot;#cast-script&quot;,&quot;#cast-passages&quot;,&quot;#cast-status&quot;,&quot;#cast-chapter&quot;,&quot;#cast-download&quot;],&quot;providers&quot;:{&quot;ahrefs&quot;:{&quot;dataKey&quot;:&quot;B5tOfrMIz2fReHPvuG92Bg&quot;},&quot;clarity&quot;:{&quot;projectId&quot;:&quot;zm8wcencvl&quot;,&quot;runtime&quot;:{&quot;sdkUrl&quot;:&quot;https://scripts.clarity.ms/0.8.77/clarity.js&quot;,&quot;sha256&quot;:&quot;3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40&quot;,&quot;uploadUrl&quot;:&quot;https://s.clarity.ms/collect&quot;}},&quot;ga4&quot;:{&quot;measurementId&quot;:&quot;G-KDK06TB5K8&quot;},&quot;plausible&quot;:{&quot;apiEndpoint&quot;:&quot;https://plausible.shipsolo.io/api/event&quot;,&quot;domain&quot;:&quot;makeanaudiobook.com&quot;}}}">
+  <button type="button" data-consent="analytics" aria-pressed="false">Allow analytics</button>
+  <a href="/privacy#optional-analytics">About analytics</a>
+</div>
+<script src="/analytics.js?v=20594fd207e2" defer></script>
+</footer>
+
+</body>
+</html>

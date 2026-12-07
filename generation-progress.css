@@ -1,0 +1,16 @@
+#generation-dialog,#generation-leave-dialog { width: min(560px,calc(100% - 28px)); max-height: 90dvh; overflow: auto; border: 1px solid var(--line); border-radius: 16px; padding: 24px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 60px #0004; }
+#generation-dialog::backdrop,#generation-leave-dialog::backdrop { background: #15221977; }
+.generation-view h2,#generation-leave-dialog h2 { margin: 0 0 14px; font-size: 1.35rem; }
+.generation-view p { margin: 10px 0; overflow-wrap: anywhere; }
+.generation-view progress { width: 100%; height: 18px; accent-color: var(--green); }
+.generation-view [data-generation=eta] { font-weight: 650; }
+.generation-hint,.generation-storage { font-size: .86rem; color: var(--muted); }
+.generation-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; position: sticky; bottom: -24px; padding-block: 10px; background: var(--surface); border-top: 1px solid var(--line); }
+.generation-actions a { display: inline-flex; align-items: center; padding: 10px; }
+.generation-actions button:first-child { background: #e8eddf; color: var(--green); }
+#generation-dock { position: fixed; z-index: 20; right: 14px; bottom: 14px; width: min(340px,calc(100% - 28px)); padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 28px #0003; }
+#generation-dock button { width: 100%; }
+#generation-dock span { display: block; font-size: .82rem; margin-top: 6px; }
+.generation-saved { margin: 20px 0; max-width: 820px; font-size: .85rem; }
+.generation-saved button { font-size: .85rem; }
+@media(max-width:720px) { #generation-dialog,#generation-leave-dialog { padding: 18px; font-size: .94rem; line-height: 1.45; } .generation-actions { gap: 8px; bottom: -18px; } .generation-actions button { font-size: .9rem; } }

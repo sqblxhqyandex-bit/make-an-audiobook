@@ -1,0 +1,27 @@
+{
+  "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+  "common": "1.31.1",
+  "webRuntime": "1.22.0-dev.20250409-89f8206ba4",
+  "upstream": {
+    "kokoro": [
+      "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm",
+      "221994b746f5be90de2afd7914a293c859d5e0424529d2ac3ef39bd24049698b"
+    ],
+    "transformers": [
+      "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/+esm",
+      "887c3e1f3b7a1f662fca5d434b1cc3b9491c24f41397d3bf119e1598145847ad"
+    ]
+  },
+  "spellophone": "0.2.1",
+  "candidateFiles": {
+    "wasm/espeak-ng.wasm": "9c7c358cfdd4efcaa35f79f6de2c01332ad60cb9b04ace51672e1ad94ac3d6ec",
+    "espeak-ng-data/manifest.json": "072a3ba08574d527287410fba09d3ae8e4f9664a816c82e8569e985f3fcae053"
+  },
+  "patchedModules": {
+    "free-export-worker.js": "ad3962d22e2c8110ff1b58192e73aa706faa13b8803970caf036a8b4c653d5e4",
+    "kokoro-candidate.js": "890adbd104c1f437117880ab47c6d64b787f79524c78dd8fb0cdb7fe64accfd3",
+    "transformers-candidate.js": "ba81f3cbe227ab9ea9bc625e92185c58df18a6c86ec7b43d7cb34906fe20f7b1",
+    "phonemizer-candidate.js": "3e25d56e3b0543c431e032c6adabc74c6ff04a57835fd05442e307c289439de4"
+  },
+  "sitePatchManifest": "/release-manifest.json"
+}
