@@ -134,3 +134,41 @@ li{margin:.4em 0}
 .auth-avatar-fallback { align-items: center; background: #175c48; color: #fff; display: inline-flex; font-weight: 700; justify-content: center; }
 .auth-copy { display: grid; line-height: 1.15; }
 .auth-copy small { color: #53605a; font-size: 0.75rem; }
+
+/* Optional analytics consent: shown as a bottom banner until a choice is made, revocable from the footer */
+.consent-bar{position:fixed;left:0;right:0;bottom:0;z-index:90;display:flex;align-items:center;justify-content:space-between;gap:12px 22px;flex-wrap:wrap;margin:0;padding:14px 24px;background:var(--surface);border-top:2px solid var(--green);box-shadow:0 -8px 28px rgba(34,43,35,.16)}
+.consent-bar[hidden]{display:none}
+.consent-bar p{margin:0;max-width:62ch;font-size:.94rem;line-height:1.5;color:var(--muted)}
+.consent-bar strong{color:var(--ink)}
+.consent-bar .consent-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.consent-bar button{min-height:44px;white-space:nowrap}
+.consent-bar .consent-decline{background:transparent;color:var(--green);border:1px solid #a5aa9c;font-weight:620}
+.consent-bar .consent-decline:hover{background:#efece3}
+body.consent-open{padding-bottom:104px}
+button.link-button{background:none;border:0;padding:5px 0;color:var(--green);font:inherit;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
+@media(max-width:640px){
+  .consent-bar{padding:12px 16px;gap:10px}
+  .consent-bar p{font-size:.9rem;line-height:1.45}
+  .consent-bar .consent-actions{width:100%}
+  .consent-bar .consent-actions button{flex:1 1 0}
+  body.consent-open{padding-bottom:204px}
+}
+
+/* Voluntary support prompt, shown once after a successful generation */
+.support-prompt{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(34,43,35,.55)}
+.support-prompt-box{position:relative;width:min(100%,520px);max-height:calc(100vh - 40px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:clamp(20px,4vw,30px);box-shadow:0 18px 60px rgba(20,28,22,.32)}
+.support-prompt-box:focus,.support-prompt-box:focus-visible{outline:none}
+.support-prompt-box h2{margin:.15em 0 .5em;font-size:clamp(1.4rem,4vw,1.85rem);line-height:1.2}
+.support-prompt-box p{margin:.5em 0;max-width:none}
+.support-prompt-note{color:var(--muted);font-size:.94rem;border-left:3px solid var(--line);padding-left:12px}
+.support-prompt-close{position:absolute;top:8px;right:10px;width:40px;min-height:40px;padding:0;background:transparent;color:var(--muted);font-size:1.5rem;line-height:1;border-radius:8px}
+.support-prompt-close:hover{background:#efece3;color:var(--ink)}
+.support-prompt-actions{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-top:18px}
+.support-prompt-actions .button{min-height:44px;display:inline-flex;align-items:center}
+.support-prompt-dismiss{background:none;border:0;padding:10px 2px;min-height:44px;color:var(--muted);font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+.support-prompt-dismiss:hover{color:var(--ink)}
+@media(max-width:520px){
+  .support-prompt-actions{flex-direction:column;align-items:stretch;gap:6px}
+  .support-prompt-actions .button{justify-content:center;text-align:center}
+  .support-prompt-dismiss{text-align:center}
+}

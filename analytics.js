@@ -3,7 +3,7 @@
   'use strict';
   const settings=document.querySelector('[data-analytics-config]');if(!settings)return;
   let config;try{config=JSON.parse(settings.dataset.analyticsConfig);}catch{return;}
-  const providers=config.providers||{},button=settings.querySelector('[data-consent="analytics"]');
+  const providers=config.providers||{},button=settings.querySelector('[data-consent="analytics"]'),decline=settings.querySelector('[data-consent="decline"]'),isBanner=settings.classList.contains('consent-bar');
   const key='audiobook-analytics-consent',route=location.origin+location.pathname;
   const actions=new Set(['import_succeeded','import_failed','text_paste_succeeded','text_paste_failed','chapters_confirmed','voice_preview_played','text_preview_played','generation_started','generation_succeeded','generation_failed','generation_canceled','download_clicked','sample_download_clicked',"pp_v1_view","pp_v1_entry_done","pp_v1_entry_footer","pp_v1_voice_seen","pp_v1_voice_open","pp_v1_voice_p1","pp_v1_voice_p2","pp_v1_voice_p3","pp_v1_voice_none","pp_v1_cast_seen","pp_v1_cast_open","pp_v1_cast_p1","pp_v1_cast_p2","pp_v1_cast_p3","pp_v1_cast_none","pp_v1_bundle_seen","pp_v1_bundle_open","pp_v1_bundle_p1","pp_v1_bundle_p2","pp_v1_bundle_p3","pp_v1_bundle_none","pp_v1_cloud_seen","pp_v1_cloud_open","pp_v1_cloud_p1","pp_v1_cloud_p2","pp_v1_cloud_p3","pp_v1_cloud_none","pp_v1_text_seen","pp_v1_text_open","pp_v1_text_p1","pp_v1_text_p2","pp_v1_text_p3","pp_v1_text_none","pp_v1_translate_seen","pp_v1_translate_open","pp_v1_translate_p1","pp_v1_translate_p2","pp_v1_translate_p3","pp_v1_translate_none"]);
   const safe=fn=>{try{return fn();}catch{}};
@@ -82,6 +82,11 @@
       window.clarity('consentv2',{ad_Storage:'denied',analytics_Storage:'granted'});clarityStarted=true;
     }catch(error){if(error.name==='AbortError'&&allowed&&epoch===clarityEpoch)void startClarity();}
   }
+  function setBar(open){
+    if(!isBanner)return;
+    settings.hidden=!open;
+    document.body.classList.toggle('consent-open',open);
+  }
   function update(value){
     allowed=value;
     if(button){button.textContent=allowed?'Turn off analytics':'Allow analytics';button.setAttribute('aria-pressed',String(allowed));}
@@ -94,7 +99,9 @@
     safe(()=>plausible(name));safe(()=>frameEvent(name));
     if(clarityStarted)safe(()=>window.clarity('event',name));
   };
-  button?.addEventListener('click',()=>{safe(()=>localStorage.setItem(key,allowed?'no':'yes'));update(!allowed);});
+  button?.addEventListener('click',()=>{safe(()=>localStorage.setItem(key,allowed?'no':'yes'));update(!allowed);setBar(false);});
+  decline?.addEventListener('click',()=>{safe(()=>localStorage.setItem(key,'no'));update(false);setBar(false);});
+  for(const opener of document.querySelectorAll('[data-consent-open]'))opener.addEventListener('click',event=>{event.preventDefault();setBar(true);safe(()=>button?.focus());});
   window.addEventListener('storage',event=>{if(event.key===key||event.key===null)update(read());});
   // Stop before the SDK history observer can schedule its own ungated restart.
   // Restart only after this stack completes, through our current consent epoch.
@@ -109,6 +116,7 @@
   document.addEventListener('play',event=>{const id=event.target instanceof HTMLElement?event.target.id:'';if(id==='voice-preview')safe(()=>window.trackAudiobookEvent('voice_preview_played'));if(id==='book-preview')safe(()=>window.trackAudiobookEvent('text_preview_played'));},true);
   window.AudiobookAnalytics={state:()=>({allowed,frameMounted:!!frame,frameReady,clarityStarted,clarityReady,clarityPending:!!clarityPromise})};
   update(read());
+  if(isBanner&&safe(()=>localStorage.getItem(key))===null)setBar(true);
 })();
 
 // Fixed, optional pricing-preview entry events; never interrupt a conversion.

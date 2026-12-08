@@ -154,7 +154,7 @@
       lastOutput=result;lastTracks=tracks;outputUrl=URL.createObjectURL(result.blob);$('export-link').href=outputUrl;$('export-link').download='audiobook.'+result.extension;const downloadLabel=document.createElement('span');downloadLabel.setAttribute('data-clarity-unmask','true');downloadLabel.textContent='Download audiobook ('+result.label+')';$('export-link').replaceChildren(downloadLabel);$('export-link').hidden=false;
       if(result.preview){resultAudioUrl=URL.createObjectURL(result.preview);$('result-player').src=resultAudioUrl;$('result-player').hidden=false;$('result-player-label').textContent=['zip','podcast'].includes($('output-format').value)?'Listen to the first selected chapter. The ZIP contains all selected chapters.':'Listen to your audiobook.';$('result-player-label').hidden=false;}
       summary($('result-summary'),Math.floor(result.duration/60)+' min '+Math.round(result.duration%60)+' sec');
-      $('export-status').textContent='Audiobook ready.';__track('generation_succeeded');AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);
+      $('export-status').textContent='Audiobook ready.';__track('generation_succeeded');AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);setTimeout(supportPrompt,700);
     }catch(e){if(e.name!=='AbortError')$('generate').textContent='Retry generation';__track(e.name==='AbortError'?'generation_canceled':'generation_failed');worker?.terminate();worker=undefined;AudiobookGeneration.end(e.name==='AbortError'?'canceled':'failed',e.name==='AbortError'?'Conversion canceled. Completed sections can be reused.':'Conversion failed. Completed sections can be reused.');$('export-status').textContent=e.name==='AbortError'?'Generation canceled. You can retry.':'Generation failed: '+e.message;}
     finally{$('cancel').hidden=true;$('generate').hidden=false;setBusy(false);}
   };
@@ -163,5 +163,37 @@
   const storage=document.querySelector('.generation-saved');if(storage)$('storage-container').append(storage);
   AudiobookOutput.supportedM4b().then(supported=>{const el=$('output-format').querySelector('[value=m4b]');el.disabled=!supported;el.dataset.supported=supported?'yes':'';el.textContent=supported?'M4B with chapters and cover':'M4B — unavailable in this browser';$('m4b-support').textContent=supported?'M4B embeds chapter names and an available cover. An extra local AAC encoder loads only if needed.':'M4B packaging is unavailable in this browser. MP3 downloads work without it.';});
   $('export-link').addEventListener('click',event=>{if(!lastOutput)return;event.preventDefault();const link=document.createElement('a');link.href=$('export-link').href;link.download=fileStem()+'.'+lastOutput.extension;link.click();});
+  // Voluntary support prompt: shown once per page life, after a successful generation only.
+  let supportShown=false;
+  function supportPrompt(){
+    if(supportShown)return;supportShown=true;
+    const previous=document.activeElement;
+    const wrap=document.createElement('div');wrap.className='support-prompt';wrap.id='support-prompt';
+    wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.setAttribute('aria-labelledby','support-prompt-title');
+    wrap.innerHTML='<div class="support-prompt-box" tabindex="-1">'+
+      '<button type="button" class="support-prompt-close" data-support-close aria-label="Close">&times;</button>'+
+      '<p class="eyebrow">One small ask</p>'+
+      '<h2 id="support-prompt-title">Your audiobook is ready</h2>'+
+      '<p>This converter is free and runs entirely in your browser. If it saved you time, you can support its upkeep with a one-time payment.</p>'+
+      '<p class="support-prompt-note">A US$3 support payment is voluntary. You are charged once, it never renews, and it unlocks nothing — the free converter keeps working exactly the same.</p>'+
+      '<div class="support-prompt-actions">'+
+        '<a class="button" href="/account#support-project" target="_blank" rel="noopener" data-support-link>Support this project — US$3</a>'+
+        '<button type="button" class="support-prompt-dismiss" data-support-close>Continue without supporting</button>'+
+      '</div></div>';
+    const box=wrap.firstElementChild;
+    const close=()=>{wrap.remove();document.removeEventListener('keydown',onKey);try{previous&&previous.focus&&previous.focus();}catch{}};
+    const onKey=e=>{
+      if(e.key==='Escape'){e.preventDefault();close();return;}
+      if(e.key!=='Tab')return;
+      const items=[...wrap.querySelectorAll('a[href],button:not([disabled])')];if(!items.length)return;
+      const first=items[0],last=items[items.length-1];
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    };
+    wrap.addEventListener('click',e=>{if(e.target===wrap)close();});
+    for(const el of wrap.querySelectorAll('[data-support-close]'))el.addEventListener('click',close);
+    document.addEventListener('keydown',onKey);
+    document.body.append(wrap);box.focus();
+  }
   window.AudiobookWorkbench={getBook:()=>book,getStep:()=>step};
 })();
