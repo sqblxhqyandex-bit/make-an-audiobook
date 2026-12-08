@@ -1,0 +1,15 @@
+{
+  "name": "account-payments",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "description": "",
+  "dependencies": {
+    "@waffo/pancake-ts": "0.29.0"
+  }
+}
