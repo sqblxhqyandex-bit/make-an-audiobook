@@ -1,6 +1,6 @@
 {
   "private": true,
   "scripts": {
-    "build": "NODE_OPTIONS=--max-old-space-size=4096 node scripts/build-snapshot.mjs"
+    "build": "NODE_OPTIONS=--max-old-space-size=8192 node scripts/build-snapshot.mjs"
   }
 }
