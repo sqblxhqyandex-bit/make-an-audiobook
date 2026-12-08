@@ -122,6 +122,24 @@
   });
   function validatePodcast(){if($('output-format').value==='podcast')AudiobookOutput.podcastBase($('podcast-base').value);}
   function setBusy(value){busy=value;document.querySelectorAll('#workbench button,#workbench input,#workbench select,#workbench textarea,#workbench summary').forEach(el=>{if(el.tagName==='SUMMARY')return;el.disabled=value;});if(!value){document.querySelectorAll('.work-steps [data-go]').forEach(el=>el.disabled=Number(el.dataset.go)>1&&!book||Number(el.dataset.go)>2&&!selected().length||Number(el.dataset.go)===5&&!lastOutput);$('chapters-next').disabled=!selected().length;const m=$('output-format').querySelector('[value=m4b]');m.disabled=!m.dataset.supported;}}
+  function showSupportPrompt(){
+    if(typeof HTMLDialogElement==='undefined' || !HTMLDialogElement.prototype.showModal)return;
+    const dialog=document.createElement('dialog');
+    dialog.className='support-prompt';
+    dialog.setAttribute('aria-labelledby','support-prompt-title');
+    dialog.setAttribute('aria-describedby','support-prompt-description');
+    dialog.innerHTML='<h2 id="support-prompt-title">Enjoying your audiobook?</h2><p id="support-prompt-description">Support this project with a voluntary $3 one-time payment. It will not renew automatically. Conversion and downloads remain free.</p><div class="support-prompt-actions"><button type="button">Not now</button><a class="button" href="/account#support-project" target="_blank" rel="noopener">Visit the support page (opens in a new tab)</a></div>';
+    const close=dialog.querySelector('button'),link=dialog.querySelector('a'),returnFocus=$('complete-title');
+    close.onclick=()=>dialog.close();
+    dialog.addEventListener('keydown',event=>{
+      if(event.key!=='Tab')return;
+      if(event.shiftKey && document.activeElement===close){event.preventDefault();link.focus();}
+      else if(!event.shiftKey && document.activeElement===link){event.preventDefault();close.focus();}
+    });
+    dialog.addEventListener('close',()=>{dialog.remove();returnFocus.focus({preventScroll:true});},{once:true});
+    document.body.append(dialog);
+    try{dialog.showModal();close.focus();}catch{dialog.remove();returnFocus.focus({preventScroll:true});}
+  }
   async function synthesize(items,onMessage,cancelId){
     worker??=new Worker('/narration-worker.js?v=15faf2eff509');
     return new Promise((resolve,reject)=>{
@@ -154,7 +172,7 @@
       lastOutput=result;lastTracks=tracks;outputUrl=URL.createObjectURL(result.blob);$('export-link').href=outputUrl;$('export-link').download='audiobook.'+result.extension;const downloadLabel=document.createElement('span');downloadLabel.setAttribute('data-clarity-unmask','true');downloadLabel.textContent='Download audiobook ('+result.label+')';$('export-link').replaceChildren(downloadLabel);$('export-link').hidden=false;
       if(result.preview){resultAudioUrl=URL.createObjectURL(result.preview);$('result-player').src=resultAudioUrl;$('result-player').hidden=false;$('result-player-label').textContent=['zip','podcast'].includes($('output-format').value)?'Listen to the first selected chapter. The ZIP contains all selected chapters.':'Listen to your audiobook.';$('result-player-label').hidden=false;}
       summary($('result-summary'),Math.floor(result.duration/60)+' min '+Math.round(result.duration%60)+' sec');
-      $('export-status').textContent='Audiobook ready.';__track('generation_succeeded');AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);
+      $('export-status').textContent='Audiobook ready.';__track('generation_succeeded');AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);try{showSupportPrompt();}catch{}
     }catch(e){if(e.name!=='AbortError')$('generate').textContent='Retry generation';__track(e.name==='AbortError'?'generation_canceled':'generation_failed');worker?.terminate();worker=undefined;AudiobookGeneration.end(e.name==='AbortError'?'canceled':'failed',e.name==='AbortError'?'Conversion canceled. Completed sections can be reused.':'Conversion failed. Completed sections can be reused.');$('export-status').textContent=e.name==='AbortError'?'Generation canceled. You can retry.':'Generation failed: '+e.message;}
     finally{$('cancel').hidden=true;$('generate').hidden=false;setBusy(false);}
   };
