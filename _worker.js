@@ -2279,6 +2279,94 @@ async function receiveWebhook(request, env, mode, verifier) {
   return response({ received: true });
 }
 
+// HTML delivery is the shared layout for this static Pages deployment.
+async function readAnalyticsTags(env, origin) {
+  try {
+    const asset = await env.ASSETS.fetch(new Request(origin + '/lib/site-config.json'));
+    if (!asset.ok) { await asset.body?.cancel(); return {}; }
+    const siteConfig = await asset.json();
+    const source = siteConfig.analyticsTags || {};
+    const tags = {};
+    for (const key of ['ga4','gtm','clarity','cloudflare']) {
+      if (typeof source[key] === 'string' && source[key].trim()) tags[key] = source[key];
+    }
+    const p = source.plausible;
+    if (typeof p?.domain === 'string' && p.domain && typeof p.src === 'string') {
+      try {
+        const url = new URL(p.src);
+        if (url.protocol === 'https:' && !url.username && !url.password && /^[a-z0-9.-]+$/i.test(url.hostname)) tags.plausible = {src:p.src, domain:p.domain};
+      } catch { /* Invalid optional provider, leave other tags intact. */ }
+    }
+    return tags;
+  } catch { return {}; }
+}
+
+function analyticsPolicy(policy, tags) {
+  const scripts = [], connections = [], images = [];
+  if (tags.ga4 || tags.gtm) scripts.push('https://www.googletagmanager.com');
+  if (tags.ga4 || tags.gtm) {
+    connections.push('https://www.googletagmanager.com', 'https://*.google-analytics.com');
+    images.push('https://*.google-analytics.com');
+  }
+  if (tags.clarity) {
+    scripts.push('https://*.clarity.ms'); connections.push('https://*.clarity.ms'); images.push('https://*.clarity.ms');
+  }
+  if (tags.cloudflare) { scripts.push('https://static.cloudflareinsights.com'); connections.push('https://cloudflareinsights.com'); }
+  if (tags.plausible) { const origin = new URL(tags.plausible.src).origin; scripts.push(origin); connections.push(origin); }
+  // Amend each enforced policy independently. Materialize inherited source lists
+  // rather than extending default-src (which would also affect unrelated loads).
+  return policy.split(',').map(part => {
+    const directives = part.split(';').map(d => d.trim().split(/\s+/)).filter(d => d[0]);
+    function extend(name, fallbacks, additions) {
+      if (!additions.length) return;
+      const find = key => directives.find(d => d[0].toLowerCase() === key);
+      const own = find(name), inherited = own || fallbacks.map(find).find(Boolean);
+      if (!inherited) return;
+      const next = [name, ...new Set([...inherited.slice(1).filter(v => v !== "'none'"), ...additions])];
+      if (own) directives[directives.indexOf(own)] = next; else directives.push(next);
+    }
+    extend('script-src-elem', ['script-src','default-src'], scripts);
+    extend('connect-src', ['default-src'], connections);
+    extend('img-src', ['default-src'], images);
+    return directives.map(d => d.join(' ')).join('; ');
+  }).join(', ');
+}
+
+async function sitePage(request, env, url, asset) {
+  if (request.method !== 'GET' || !asset.body || !/^text\/html\b/i.test(asset.headers.get('Content-Type') || '') || /^\/analytics-frame(?:\.html)?\/?$/.test(url.pathname)) return asset;
+  const live = env.NEXT_PUBLIC_BUILD_ENV === 'production' && ['https://makeanaudiobook.com','https://www.makeanaudiobook.com'].includes(url.origin);
+  const tags = live ? await readAnalyticsTags(env, url.origin) : {};
+  const enabled = Object.keys(tags).length !== 0;
+  const rewrite = new HTMLRewriter()
+    .on('script[src]', {element(el) {
+      const src = new URL(el.getAttribute('src'), url);
+      if (src.origin === url.origin && src.pathname === '/analytics.js') el.remove();
+    }})
+    .on('[data-analytics-config]', {element(el) {
+      el.removeAttribute('data-analytics-config');
+      el.setAttribute('data-analytics-settings', '');
+    }})
+    .on('[data-consent-open]', {element(el) { if (!enabled) el.setAttribute('hidden', ''); }});
+  const response = new Response(asset.body, asset);
+  response.headers.delete('etag');
+  response.headers.delete('content-length');
+  response.headers.set('Cache-Control', 'no-store');
+  if (enabled) {
+    const payload = encodeURIComponent(JSON.stringify({analyticsTags:tags}));
+    rewrite.on('head', {element(el) { el.append(`<script defer src="/analytics.js?v=owner-tags-1" data-site-config="${payload}"></script>`, {html:true}); }});
+    if (tags.clarity) {
+      const mask = /^\/(?:admin|account)(?:\.html)?\/?$/.test(url.pathname) ? 'body' : '#workbench, #cast-editor, [data-google-account]';
+      for (const selector of mask.split(', ')) rewrite.on(selector, {element(el) { el.setAttribute('data-clarity-mask','true'); }});
+    }
+    const header = response.headers.get('Content-Security-Policy');
+    if (header) response.headers.set('Content-Security-Policy', analyticsPolicy(header, tags));
+    rewrite.on('meta[http-equiv]', {element(el) {
+      if (el.getAttribute('http-equiv').toLowerCase() === 'content-security-policy' && el.hasAttribute('content')) el.setAttribute('content', analyticsPolicy(el.getAttribute('content'), tags));
+    }});
+  }
+  return rewrite.transform(response);
+}
+
 // worker.mjs
 var worker_default = {
   async fetch(request, env) {
@@ -2305,6 +2393,7 @@ var worker_default = {
       }
       return handleAccountRequest(request, env, account);
     }
+    if (!url.pathname.startsWith('/api/')) return sitePage(request, env, url, await env.ASSETS.fetch(request));
     const result = await auth_default.fetch(request, env);
     if (url.pathname === "/api/auth/callback" && env.ACCOUNTS_DB && env.AUTH_SESSION_SECRET) {
       const cookie2 = result.headers.get("Set-Cookie") || "";

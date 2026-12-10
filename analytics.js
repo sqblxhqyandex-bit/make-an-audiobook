@@ -1,128 +1,126 @@
-/* Optional analytics: fixed events, revocable SDK lifetimes, no book data. */
+/* The Worker supplies public settings on this script on the live site only. */
 (() => {
   'use strict';
-  const settings=document.querySelector('[data-analytics-config]');if(!settings)return;
-  let config;try{config=JSON.parse(settings.dataset.analyticsConfig);}catch{return;}
-  const providers=config.providers||{},button=settings.querySelector('[data-consent="analytics"]'),decline=settings.querySelector('[data-consent="decline"]'),isBanner=settings.classList.contains('consent-bar');
-  const key='audiobook-analytics-consent',route=location.origin+location.pathname;
-  const actions=new Set(['import_succeeded','import_failed','text_paste_succeeded','text_paste_failed','chapters_confirmed','voice_preview_played','text_preview_played','generation_started','generation_succeeded','generation_failed','generation_canceled','download_clicked','sample_download_clicked',"pp_v1_view","pp_v1_entry_done","pp_v1_entry_footer","pp_v1_voice_seen","pp_v1_voice_open","pp_v1_voice_p1","pp_v1_voice_p2","pp_v1_voice_p3","pp_v1_voice_none","pp_v1_cast_seen","pp_v1_cast_open","pp_v1_cast_p1","pp_v1_cast_p2","pp_v1_cast_p3","pp_v1_cast_none","pp_v1_bundle_seen","pp_v1_bundle_open","pp_v1_bundle_p1","pp_v1_bundle_p2","pp_v1_bundle_p3","pp_v1_bundle_none","pp_v1_cloud_seen","pp_v1_cloud_open","pp_v1_cloud_p1","pp_v1_cloud_p2","pp_v1_cloud_p3","pp_v1_cloud_none","pp_v1_text_seen","pp_v1_text_open","pp_v1_text_p1","pp_v1_text_p2","pp_v1_text_p3","pp_v1_text_none","pp_v1_translate_seen","pp_v1_translate_open","pp_v1_translate_p1","pp_v1_translate_p2","pp_v1_translate_p3","pp_v1_translate_none"]);
-  const safe=fn=>{try{return fn();}catch{}};
-  const read=()=>safe(()=>localStorage.getItem(key))==='yes';
-  let allowed=false,pageviewSent=false,frame=null,frameReady=false,frameEvents=[],frameNonce='';
-  let clarityStarted=false,clarityReady=false,clarityEpoch=0,clarityPending=null,clarityPromise=null;
-  function plausible(name){
-    if(!allowed||!providers.plausible)return;
-    const event={name,domain:providers.plausible.domain,url:route};
-    safe(()=>{const r=new URL(document.referrer);if(r.origin!==location.origin&&['http:','https:'].includes(r.protocol))event.referrer=r.origin;});
-    safe(()=>fetch(providers.plausible.apiEndpoint||'https://plausible.io/api/event',{method:'POST',mode:'no-cors',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify(event)}).catch(()=>{}));
-  }
-  function mountFrame(){
-    if(frame||(!providers.ga4&&!providers.ahrefs))return;
-    const node=document.createElement('iframe');frame=node;frameReady=false;
-    frameNonce=crypto.randomUUID();const nonce=frameNonce;
-    node.hidden=true;node.title='Optional analytics';node.tabIndex=-1;
-    node.setAttribute('aria-hidden','true');node.setAttribute('sandbox','allow-scripts allow-same-origin');
-    node.referrerPolicy='no-referrer';node.src='/analytics-frame.html?v=310b094386d9';
-    node.addEventListener('load',()=>{
-      if(!allowed||frame!==node)return;
-      node.contentWindow.postMessage({type:'audiobook-analytics-init',nonce,route,providers:{ga4:providers.ga4,ahrefs:providers.ahrefs}},location.origin);
-      frameReady=true;for(const name of frameEvents.splice(0))frameEvent(name);
-    });
-    document.body.append(node);
-  }
-  function frameEvent(name){
-    if(!allowed||!frame)return;
-    if(!frameReady){frameEvents.push(name);return;}
-    safe(()=>frame.contentWindow.postMessage({type:'audiobook-analytics-event',nonce:frameNonce,name},location.origin));
-  }
-  function unmountFrame(){
-    const old=frame;frame=null;frameReady=false;frameEvents=[];
-    safe(()=>old?.contentWindow.AudiobookFrameControl?.stop());safe(()=>old?.remove());
-  }
-  function claritySafeUrl(){
-    if(location.search||location.hash)return false;
-    if(document.referrer){try{const r=new URL(document.referrer);if(r.search||r.hash)return false;}catch{return false;}}
-    return true;
-  }
-  function stopClarity(){
-    ++clarityEpoch;clarityPending?.abort();clarityPending=null;
-    if(clarityReady){safe(()=>window.clarity('consentv2',{ad_Storage:'denied',analytics_Storage:'denied'}));safe(()=>window.clarity('consent',false));safe(()=>window.clarity('stop'));}
-    clarityStarted=false;
-  }
-  async function loadClarity(){
-    if(clarityReady)return;
-    if(clarityPromise)return clarityPromise;
-    const runtime=providers.clarity?.runtime;if(!runtime)throw Error('Missing approved Clarity runtime');
-    const epoch=clarityEpoch,controller=new AbortController();clarityPending=controller;
-    clarityPromise=(async()=>{
-      const r=await fetch(runtime.sdkUrl,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
-      if(!r.ok)throw Error('Optional recording script unavailable');
-      const text=await r.text(),digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
-      const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
-      if(hash!==runtime.sha256)throw Error('Optional recording script changed');
-      if(!allowed||epoch!==clarityEpoch||!claritySafeUrl())return;
-      window.clarity=window.clarity||function(){(window.clarity.q=window.clarity.q||[]).push(arguments);};
-      await new Promise((resolve,reject)=>{
-        const src=URL.createObjectURL(new Blob([text],{type:'text/javascript'})),node=document.createElement('script');node.src=src;
-        node.onload=()=>{URL.revokeObjectURL(src);node.remove();clarityReady=true;resolve();};
-        node.onerror=()=>{URL.revokeObjectURL(src);node.remove();reject(Error('Optional recording script blocked'));};
-        document.head.append(node);
-      });
-    })().finally(()=>{clarityPending=null;clarityPromise=null;});
-    return clarityPromise;
-  }
-  async function startClarity(){
-    if(!providers.clarity||clarityStarted||!allowed||!claritySafeUrl())return;
-    const epoch=clarityEpoch;
-    try{
-      await loadClarity();if(!allowed||epoch!==clarityEpoch||!claritySafeUrl()||clarityStarted)return;
-      if(!clarityReady){void startClarity();return;}
-      const runtime=providers.clarity.runtime;
-      window.clarity('start',{projectId:providers.clarity.projectId,upload:runtime.uploadUrl,track:true,content:true,cookies:[],lean:false,delay:1000,mask:config.clarityMask||[]});
-      window.clarity('consentv2',{ad_Storage:'denied',analytics_Storage:'granted'});clarityStarted=true;
-    }catch(error){if(error.name==='AbortError'&&allowed&&epoch===clarityEpoch)void startClarity();}
-  }
-  function setBar(open){
-    if(!isBanner)return;
-    settings.hidden=!open;
-    document.body.classList.toggle('consent-open',open);
-  }
-  function update(value){
-    allowed=value;
-    if(button){button.textContent=allowed?'Turn off analytics':'Allow analytics';button.setAttribute('aria-pressed',String(allowed));}
-    if(!allowed){unmountFrame();stopClarity();return;}
-    if(!pageviewSent){plausible('pageview');pageviewSent=true;}
-    safe(mountFrame);void startClarity();
-  }
-  window.trackAudiobookEvent=name=>{
-    if(!allowed||!actions.has(name))return;
-    safe(()=>plausible(name));safe(()=>frameEvent(name));
-    if(clarityStarted)safe(()=>window.clarity('event',name));
-  };
-  button?.addEventListener('click',()=>{safe(()=>localStorage.setItem(key,allowed?'no':'yes'));update(!allowed);setBar(false);});
-  decline?.addEventListener('click',()=>{safe(()=>localStorage.setItem(key,'no'));update(false);setBar(false);});
-  for(const opener of document.querySelectorAll('[data-consent-open]'))opener.addEventListener('click',event=>{event.preventDefault();setBar(true);safe(()=>button?.focus());});
-  window.addEventListener('storage',event=>{if(event.key===key||event.key===null)update(read());});
-  // Stop before the SDK history observer can schedule its own ungated restart.
-  // Restart only after this stack completes, through our current consent epoch.
-  const resumeClarity=()=>queueMicrotask(()=>{if(allowed&&claritySafeUrl())void startClarity();});
-  for(const name of ['hashchange','popstate'])window.addEventListener(name,()=>{stopClarity();resumeClarity();},true);
-  for(const name of ['pushState','replaceState']){const original=history[name];history[name]=function(...args){if(args[2]!=null){const next=safe(()=>new URL(args[2],location.href));if(next&&next.href!==location.href){stopClarity();try{return original.apply(this,args);}finally{resumeClarity();}}}return original.apply(this,args);};}
-  document.addEventListener('click',event=>{
-    const target=event.target instanceof Element?event.target:null;if(!target)return;
-    if(target.closest('a#export-link'))safe(()=>window.trackAudiobookEvent('download_clicked'));
-    if(target.closest('a[href="/samples/epub-audiobook.zip"]'))safe(()=>window.trackAudiobookEvent('sample_download_clicked'));
-  },true);
-  document.addEventListener('play',event=>{const id=event.target instanceof HTMLElement?event.target.id:'';if(id==='voice-preview')safe(()=>window.trackAudiobookEvent('voice_preview_played'));if(id==='book-preview')safe(()=>window.trackAudiobookEvent('text_preview_played'));},true);
-  window.AudiobookAnalytics={state:()=>({allowed,frameMounted:!!frame,frameReady,clarityStarted,clarityReady,clarityPending:!!clarityPromise})};
-  update(read());
-  if(isBanner&&safe(()=>localStorage.getItem(key))===null)setBar(true);
-})();
+  const payload = document.currentScript?.dataset.siteConfig;
+  if (!payload || window.AudiobookAnalytics) return;
+  let siteConfig;
+  try { siteConfig = JSON.parse(decodeURIComponent(payload)); } catch { return; }
+  const tags = siteConfig.analyticsTags;
+  if (!tags) return;
 
-// Fixed, optional pricing-preview entry events; never interrupt a conversion.
-document.addEventListener('click', event => {
-  const link = event.target.closest?.('[data-pricing-entry]');
-  if (!link) return;
-  const name = link.dataset.pricingEntry === 'done' ? 'pp_v1_entry_done' : link.dataset.pricingEntry === 'footer' ? 'pp_v1_entry_footer' : '';
-  if (name) { try { window.trackAudiobookEvent?.(name); } catch {} }
-});
+  const key = 'audiobook-analytics-consent';
+  const safe = fn => { try { return fn(); } catch {} };
+  const preference = () => safe(() => localStorage.getItem(key));
+  const settings = document.querySelector('[data-analytics-settings]');
+  const toggle = settings?.querySelector('[data-consent="analytics"]');
+  const decline = settings?.querySelector('[data-consent="decline"]');
+  const banner = settings?.classList.contains('consent-bar');
+  let allowed = false;
+  const loaded = new Set();
+  const fixedEvents = new Set(['import_succeeded','import_failed','text_paste_succeeded','text_paste_failed','chapters_confirmed','voice_preview_played','text_preview_played','generation_started','generation_succeeded','generation_failed','generation_canceled','download_clicked','sample_download_clicked','pp_v1_view','pp_v1_entry_done','pp_v1_entry_footer']);
+  for (const offer of ['voice','cast','bundle','cloud','text','translate']) {
+    for (const choice of ['seen','open','p1','p2','p3','none']) fixedEvents.add(`pp_v1_${offer}_${choice}`);
+  }
+
+  function script(src, attributes = {}) {
+    const node = document.createElement('script');
+    node.async = true;
+    node.src = src;
+    node.referrerPolicy = 'no-referrer';
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    document.head.appendChild(node);
+  }
+  function once(name, start) {
+    if (!tags[name] || loaded.has(name)) return;
+    loaded.add(name);
+    start(tags[name]);
+  }
+  function safeRecordingUrl() {
+    if (location.search || location.hash) return false;
+    if (!document.referrer) return true;
+    const ref = safe(() => new URL(document.referrer));
+    return ref && !ref.search && !ref.hash;
+  }
+  function start() {
+    once('ga4', ga4 => {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('consent', 'default', {analytics_storage:'granted', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'});
+      window.gtag('js', new Date());
+      window.gtag('config', ga4, {page_location:location.origin + location.pathname, page_referrer:'', allow_google_signals:false, allow_ad_personalization_signals:false});
+      script('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(ga4));
+    });
+    if (safeRecordingUrl()) once('clarity', clarity => {
+      window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
+      window.clarity('consentv2', {ad_Storage:'denied', analytics_Storage:'granted'});
+      script('https://www.clarity.ms/tag/' + encodeURIComponent(clarity));
+    });
+    once('gtm', gtm => {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({'gtm.start':Date.now(), event:'gtm.js'});
+      script('https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(gtm));
+    });
+    once('cloudflare', token => script('https://static.cloudflareinsights.com/beacon.min.js', {'data-cf-beacon':JSON.stringify({ token })}));
+    once('plausible', plausible => {
+      window.plausible = window.plausible || function () { (window.plausible.q = window.plausible.q || []).push(arguments); };
+      script(plausible.src, {'data-domain':plausible.domain});
+    });
+  }
+  function setBar(open) {
+    if (!banner) return;
+    settings.hidden = !open;
+    document.body.classList.toggle('consent-open', open);
+  }
+  function update(value) {
+    allowed = value;
+    if (toggle) {
+      toggle.textContent = allowed ? 'Turn off analytics' : 'Allow analytics';
+      toggle.setAttribute('aria-pressed', String(allowed));
+    }
+    if (allowed) start();
+    else if (loaded.size) {
+      if (tags.ga4) window['ga-disable-' + tags.ga4] = true;
+      safe(() => window.gtag?.('consent','update',{analytics_storage:'denied'}));
+      safe(() => window.clarity?.('consent', false));
+      safe(() => window.clarity?.('stop'));
+      for (const part of document.cookie.split(';')) {
+        const name = part.split('=')[0].trim();
+        if (!/^(?:_ga(?:_|$)|_clck$|_clsk$)/.test(name)) continue;
+        for (const domain of ['', location.hostname, location.hostname.replace(/^www\./,'')]) document.cookie = name + '=; Max-Age=0; Path=/' + (domain ? '; Domain=' + domain : '');
+      }
+      // Removing a script element does not remove SDK listeners. Start a clean document.
+      location.reload();
+    }
+  }
+  function choose(value) {
+    if (!value && loaded.size && !window.confirm('Turning off analytics reloads this page. Save any conversion result before continuing. Reload now?')) return;
+    safe(() => localStorage.setItem(key, value ? 'yes' : 'no'));
+    setBar(false);
+    update(value);
+  }
+  window.AudiobookAnalytics = {state:() => ({allowed, frameMounted:false, frameReady:false, clarityStarted:allowed && loaded.has('clarity')})};
+  window.trackAudiobookEvent = name => {
+    if (!allowed || !fixedEvents.has(name)) return;
+    safe(() => window.gtag?.('event', name));
+    safe(() => window.plausible?.(name));
+    safe(() => window.clarity?.('event', name));
+    safe(() => window.clarity?.('set', 'funnel_step', name));
+  };
+  toggle?.addEventListener('click', () => choose(!allowed));
+  decline?.addEventListener('click', () => choose(false));
+  for (const opener of document.querySelectorAll('[data-consent-open]')) opener.addEventListener('click', event => { event.preventDefault(); setBar(true); toggle?.focus(); });
+  window.addEventListener('storage', event => { if (event.key === null || event.key === key) update(preference() === 'yes'); });
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a');
+    if (!link) return;
+    if (link.id === 'export-link') window.trackAudiobookEvent('download_clicked');
+    if (link.getAttribute('href') === '/samples/epub-audiobook.zip') window.trackAudiobookEvent('sample_download_clicked');
+    if (['done','footer'].includes(link.dataset.pricingEntry)) window.trackAudiobookEvent('pp_v1_entry_' + link.dataset.pricingEntry);
+  }, true);
+  document.addEventListener('play', event => {
+    if (event.target.id === 'voice-preview') window.trackAudiobookEvent('voice_preview_played');
+    if (event.target.id === 'book-preview') window.trackAudiobookEvent('text_preview_played');
+  }, true);
+  update(preference() === 'yes');
+  if (preference() == null) setBar(true);
+})();
