@@ -94,9 +94,18 @@
     if(!pageviewSent){plausible('pageview');pageviewSent=true;}
     safe(mountFrame);void startClarity();
   }
+  // Anonymous event record: one POST per real interaction, best effort, never on load.
+  const siteEventId=()=>'evt_'+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
+  function siteEvent(name,props){
+    if(!allowed)return;
+    safe(()=>{
+      const body={id:siteEventId(),name,path:location.pathname,props:props&&typeof props==='object'?props:{},occurred_at:new Date().toISOString(),sid:''};
+      fetch('/api/_site/events',{method:'POST',mode:'same-origin',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(response=>{response.body?.cancel().catch(()=>{});}).catch(()=>{});
+    });
+  }
   window.trackAudiobookEvent=name=>{
     if(!allowed||!actions.has(name))return;
-    safe(()=>plausible(name));safe(()=>frameEvent(name));
+    safe(()=>siteEvent(name));safe(()=>plausible(name));safe(()=>frameEvent(name));
     if(clarityStarted)safe(()=>window.clarity('event',name));
   };
   button?.addEventListener('click',()=>{safe(()=>localStorage.setItem(key,allowed?'no':'yes'));update(!allowed);setBar(false);});
