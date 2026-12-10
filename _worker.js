@@ -2352,6 +2352,118 @@ async function receiveSiteEvent(request, env) {
   return siteEventJson({ received: true, id }, 202);
 }
 
+// site-analytics.mjs
+var ANALYTICS_CONFIG_PATH = '/lib/site-config.json';
+var ANALYTICS_LOADER_SRC = '/analytics.js?v=20261208a';
+var ANALYTICS_VENDOR_ORIGINS = [
+  'https://www.googletagmanager.com',
+  'https://*.google-analytics.com',
+  'https://*.clarity.ms',
+  'https://static.cloudflareinsights.com',
+  'https://cloudflareinsights.com'
+];
+var analyticsTagsCache = null;
+function httpsOrigin(value) {
+  if (typeof value !== 'string' || !value) return '';
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password) return '';
+    return url.origin;
+  } catch {
+    return '';
+  }
+}
+function plainToken(value, limit) {
+  return typeof value === 'string' && value.length <= limit && /^[A-Za-z0-9._:-]+$/.test(value) ? value : '';
+}
+function publicAnalyticsTags(config) {
+  const tags = config && typeof config === 'object' ? config.analyticsTags : null;
+  if (!tags || typeof tags !== 'object') return null;
+  const kept = {};
+  const ga4 = plainToken(tags.ga4, 64);
+  const gtm = plainToken(tags.gtm, 64);
+  const clarity = plainToken(tags.clarity, 64);
+  const cloudflare = plainToken(tags.cloudflare, 128);
+  if (ga4) kept.ga4 = ga4;
+  if (gtm) kept.gtm = gtm;
+  if (clarity) kept.clarity = clarity;
+  if (cloudflare) kept.cloudflare = cloudflare;
+  const plausible = tags.plausible;
+  if (plausible && typeof plausible === 'object') {
+    const src = httpsOrigin(plausible.src) ? plausible.src : '';
+    const domain = plainToken(plausible.domain, 253);
+    if (src && domain) kept.plausible = { src, domain };
+  }
+  return Object.keys(kept).length ? kept : null;
+}
+async function ownerAnalyticsTags(request, env) {
+  if (analyticsTagsCache) return analyticsTagsCache;
+  try {
+    const response = await env.ASSETS.fetch(new Request(new URL(ANALYTICS_CONFIG_PATH, request.url).href, { headers: { Accept: 'application/json' } }));
+    if (!response.ok) return null;
+    const tags = publicAnalyticsTags(await response.json());
+    if (!tags) return null;
+    analyticsTagsCache = tags;
+    return tags;
+  } catch {
+    return null;
+  }
+}
+function isPreviewHost(host) {
+  if (!host) return true;
+  if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost')) return true;
+  if (host.endsWith('.pages.dev')) return host.split('.').length > 3;
+  if (host.endsWith('.workers.dev')) return true;
+  return false;
+}
+function productionDelivery(env, url) {
+  if (env.NEXT_PUBLIC_BUILD_ENV !== 'production') return false;
+  return !isPreviewHost(url.hostname.toLowerCase());
+}
+function analyticsMarkup(tags) {
+  const serialized = JSON.stringify(tags).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return '<script src="' + ANALYTICS_LOADER_SRC + '" data-analytics-tags="' + serialized + '" defer></script>';
+}
+function allowPolicyOrigins(policy, origins) {
+  const directives = String(policy).split(';').map((part) => part.trim()).filter(Boolean);
+  for (const name of ['script-src', 'connect-src']) {
+    const index = directives.findIndex((directive) => directive.split(/\s+/)[0] === name);
+    if (index === -1) continue;
+    const values = directives[index].split(/\s+/);
+    for (const origin of origins) {
+      if (!values.includes(origin)) values.push(origin);
+    }
+    directives[index] = values.join(' ');
+  }
+  return directives.join('; ');
+}
+async function deliverHtmlWithAnalytics(request, env, url, response) {
+  if (!response || response.status !== 200 || request.method !== 'GET') return response;
+  if (!productionDelivery(env, url)) return response;
+  const type = response.headers.get('Content-Type') || '';
+  if (!type.toLowerCase().includes('text/html')) return response;
+  const tags = await ownerAnalyticsTags(request, env);
+  if (!tags) return response;
+  let html;
+  try {
+    html = await response.text();
+  } catch {
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  headers.delete('Content-Length');
+  headers.delete('Content-Encoding');
+  const policy = headers.get('Content-Security-Policy');
+  if (policy) {
+    const plausibleOrigin = tags.plausible && tags.plausible.src ? httpsOrigin(tags.plausible.src) : '';
+    headers.set('Content-Security-Policy', allowPolicyOrigins(policy, plausibleOrigin ? ANALYTICS_VENDOR_ORIGINS.concat(plausibleOrigin) : ANALYTICS_VENDOR_ORIGINS));
+  }
+  if (!html.includes('</head>')) return new Response(html, { status: response.status, statusText: response.statusText, headers });
+  const cleaned = html.split('<script src="/analytics-tags.js" defer></script>').join('');
+  const delivered = cleaned.replace('</head>', analyticsMarkup(tags) + '</head>');
+  return new Response(delivered, { status: response.status, statusText: response.statusText, headers });
+}
+
 // worker.mjs
 var worker_default = {
   async fetch(request, env) {
@@ -2395,7 +2507,7 @@ var worker_default = {
         }
       }
     }
-    return result;
+    return deliverHtmlWithAnalytics(request, env, url, result);
   }
 };
 export {
