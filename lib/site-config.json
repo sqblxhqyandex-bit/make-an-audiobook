@@ -1,0 +1,11 @@
+{
+  "analyticsTags": {
+    "ga4": "G-KDK06TB5K8",
+    "clarity": "zm8wcencvl",
+    "cloudflare": "f4ee235dbb17405db9e843cbb932bb20",
+    "plausible": {
+      "src": "https://plausible.shipsolo.io/js/script.js",
+      "domain": "makeanaudiobook.com"
+    }
+  }
+}
