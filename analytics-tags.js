@@ -1,30 +1,27 @@
 /* The site's single analytics loader.
  *
- * Every tracker id is read from lib/site-config.json at runtime, so an id the
- * owner changes in the config needs no code change here. Tags load only on the
- * production deployment: preview hosts, localhost and every other host get
+ * Every tracker id comes from the owner's settings in lib/site-config.json: the
+ * page reads that file and hands the parsed siteConfig to window.initAnalytics,
+ * so this file names no address but the vendor URLs it appends, and an id the
+ * owner changes in the config needs no code change here. Tags load on the
+ * production deployment only: preview hosts, localhost and every other host get
  * nothing. Each vendor's bootstrap below is ordinary code in this file, never
- * injected script text, and the only network addresses this file names are the
- * vendor URLs it appends, the config fetch and the Plausible src from config.
+ * injected script text.
  */
 (function () {
   'use strict';
 
   var PRODUCTION_HOST = 'makeanaudiobook.com';
-  var CONFIG_PATH = '/lib/site-config.json';
   var GA4_SRC = 'https://www.googletagmanager.com/gtag/js';
   var GTM_SRC = 'https://www.googletagmanager.com/gtm.js';
   var CLARITY_SRC = 'https://www.clarity.ms/tag/';
   var CLOUDFLARE_SRC = 'https://static.cloudflareinsights.com/beacon.min.js';
 
-  var started = false; // the config is read once per page load
-  var loaded = {};     // one script element per vendor, however often we are called
+  var installed = false; // the configured tags are appended once per page load
+  var loaded = {};       // one script element per vendor, however often we are called
 
   function canLoadAnalytics() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-    // A build that marks itself as anything but production loads no analytics.
-    var buildEnv = typeof window.__SITE_BUILD_ENV === 'string' ? window.__SITE_BUILD_ENV : '';
-    if (buildEnv && buildEnv !== 'production') return false;
     var host = String(window.location.hostname || '').toLowerCase();
     if (!host) return false;
     // Previews, local servers, tunnels and every other host load no tags at all.
@@ -88,39 +85,41 @@
     inject('plausible', plausible.src, attributes, true);
   }
 
-  function install(analyticsTags) {
-    if (!analyticsTags || typeof analyticsTags !== 'object') return;
+  // Appends each tag the settings name, and only those.
+  function install(siteConfig) {
+    if (installed) return null;
+    if (!siteConfig || typeof siteConfig !== 'object') return null;
+    var analyticsTags = siteConfig.analyticsTags;
+    if (!analyticsTags || typeof analyticsTags !== 'object') return null;
+    installed = true;
     if (analyticsTags.ga4) loadGa4(String(analyticsTags.ga4));
     if (analyticsTags.clarity) loadClarity(String(analyticsTags.clarity));
     if (analyticsTags.gtm) loadGtm(String(analyticsTags.gtm));
     if (analyticsTags.cloudflare) loadCloudflare(String(analyticsTags.cloudflare));
     loadPlausible(analyticsTags.plausible);
+    return null;
   }
 
-  // Idempotent: safe to call from the layout, from a page script or twice by
-  // accident. It renders nothing; every tag goes to document.head.script
-  function initAnalytics() {
-    if (started) return null;
-    started = true;
+  // Renders nothing: every tag goes to document.head. It takes the site's
+  // settings either from the caller or from the config the page published
+  // before this script ran, and is safe to call twice by accident.
+  function initAnalytics(siteConfig) {
+    if (installed) return null;
     if (!canLoadAnalytics()) return null;
-    var configUrl = CONFIG_PATH + '?ts=' + Date.now();
-    fetch(configUrl, { credentials: 'omit', cache: 'no-store' })
-      .then(function (response) {
-        if (!response.ok) throw new Error('site config unavailable');
-        return response.json();
-      })
-      .then(function (siteConfig) {
-        if (siteConfig) install(siteConfig.analyticsTags);
-      })
-      .catch(function () { /* analytics is optional and never blocks the page */ });
-    return null;
+    var config = siteConfig || window.__SITE_CONFIG;
+    if (!config) return null;
+    return install(config);
   }
 
   window.initAnalytics = initAnalytics;
 
+  function autoInit() {
+    if (window.__SITE_CONFIG) initAnalytics(window.__SITE_CONFIG);
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { initAnalytics(); }, { once: true });
+    document.addEventListener('DOMContentLoaded', autoInit, { once: true });
   } else {
-    initAnalytics();
+    autoInit();
   }
 })();
