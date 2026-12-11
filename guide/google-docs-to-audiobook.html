@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<meta name="description" content="Turn a Google Doc into an audiobook: export the Doc as .docx, clean up headings and comments, convert in the Word to audiobook tool, preview a voice, then save MP3 ZIP or M4B.">
+<link rel="canonical" href="https://makeanaudiobook.com/guide/google-docs-to-audiobook">
+<title>Google Docs to audiobook: export, convert and listen</title>
+<link rel="stylesheet" href="/site.css?v=20261208a">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/seo-pages.css?v=1">
+<meta property="og:type" content="article"><meta property="og:title" content="Google Docs to audiobook: export, convert and listen"><meta property="og:description" content="Export a Google Doc as .docx, clean up headings and comments, then turn it into narrated MP3 or M4B audio in the browser."><meta property="og:url" content="https://makeanaudiobook.com/guide/google-docs-to-audiobook"><meta property="og:image" content="https://makeanaudiobook.com/share-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:site_name" content="Make an Audiobook"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Google Docs to audiobook: export, convert and listen"><meta name="twitter:description" content="Export a Google Doc as .docx, clean up headings and comments, then turn it into narrated MP3 or M4B audio in the browser.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "@id": "https://makeanaudiobook.com/guide/google-docs-to-audiobook#page", "url": "https://makeanaudiobook.com/guide/google-docs-to-audiobook", "name": "Google Docs to audiobook", "inLanguage": "en", "isPartOf": {"@id": "https://makeanaudiobook.com/#website"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://makeanaudiobook.com/"}, {"@type": "ListItem", "position": 2, "name": "Conversion guide", "item": "https://makeanaudiobook.com/guide"}, {"@type": "ListItem", "position": 3, "name": "Google Docs to audiobook", "item": "https://makeanaudiobook.com/guide/google-docs-to-audiobook"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can I upload a Google Doc directly instead of exporting it?", "acceptedAnswer": {"@type": "Answer", "text": "No. The converter reads .docx files, so export the Doc first with File, then Download, then Microsoft Word (.docx). Google Docs' own download options for .epub and .pdf produce a different structure and are not the recommended route for a manuscript you still want to edit."}}, {"@type": "Question", "name": "Why does my document arrive as one long section?", "acceptedAnswer": {"@type": "Answer", "text": "Section detection looks at paragraph styles. If the chapter titles in the Doc are only bold or larger text, the export carries them as plain body paragraphs and nothing splits. Re-apply the real Heading 1 or Heading 2 style in Google Docs, export again and reopen the file."}}, {"@type": "Question", "name": "Are comments, suggestions and speaker notes read aloud?", "acceptedAnswer": {"@type": "Answer", "text": "No. Comments and suggested edits are review markup, not narration text, and Google Docs does not put them into the exported .docx body in a way the converter reads. Speaker notes in a presentation are not exported at all. Text you actually typed into the document body, including bracketed asides, is read unless you turn off bracket reading in the audio settings."}}]}</script>
+<link rel="stylesheet" href="/seo-completion.css?v=1"><link rel="stylesheet" href="/page-layout.css?v=28f091b13bdf"></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header quick-header"><div class="site-bar">
+<a class="brand" href="/">Make an Audiobook</a>
+<nav aria-label="Main navigation"><a href="/">Home</a> <a href="/#convert">Convert</a> <a href="/guide">Guide</a> <a href="/pdf-to-audiobook">PDF</a> <a href="/txt-to-mp3">TXT to MP3</a> <a href="/faq">FAQ</a></nav>
+</div></header>
+<main id="main" class="narrow reading-guide">
+<nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/guide">Conversion guide</a></li><li><span aria-current="page">Google Docs to audiobook</span></li></ol></nav>
+<h1>Google Docs to audiobook</h1>
+<p class="lead">Most drafts start in a browser tab, not in Word. This walkthrough takes a Google Doc, exports it as a .docx, cleans up the parts that narrate badly, and hands it to the Word to audiobook converter for MP3 or M4B output. The conversion itself happens on the <a href="/word-to-audiobook">Word to audiobook converter page</a>; this page is about the Google Docs half of the job.</p>
+
+<section>
+<h2 id="export">Step 1: export the Doc as .docx</h2>
+<p>The workbench reads DOCX files, so the export is the bridge between Google Docs and narration. Do it from the document you are editing, not from a shared copy someone else owns.</p>
+<ol>
+<li>Open the document in Google Docs and confirm the tab you are looking at is the version you want narrated.</li>
+<li>Choose <strong>File</strong> &rarr; <strong>Download</strong> &rarr; <strong>Microsoft Word (.docx)</strong>.</li>
+<li>The browser saves the file with the document title. Rename it if the title is vague, for example <code>my-book-v3.docx</code>, so later exports do not overwrite each other.</li>
+</ol>
+<p>Downloading as PDF or EPUB is possible in Google Docs, but it produces a layout-first file that is harder to edit and, for a manuscript, generally narrates worse than the DOCX export. Stay with .docx while you are still changing the text.</p>
+</section>
+
+<section>
+<h2 id="cleanup">Step 2: clean up the Doc before you export</h2>
+<p>Everything here is cheaper to fix inside Google Docs than to repair after extraction, because the exported file inherits whatever structure the Doc has.</p>
+<h3>Use real heading styles</h3>
+<p>Chapter and section titles should carry the <strong>Heading 1</strong> and <strong>Heading 2</strong> paragraph styles, applied from the style menu rather than faked with bold text or a bigger font size. Those styles are what the converter reads to build the section list. A manuscript where every chapter title is merely bold arrives as a single wall of paragraphs with one section.</p>
+<h3>Clear comments and suggestions out of the way</h3>
+<p>Resolve or delete comments, and accept or reject suggested edits, before exporting. Review markup is not narration text, so it will not be read aloud, but an unresolved suggestion can leave a sentence in a state you did not intend, and a comment hanging off a paragraph is a reminder that the line still needs work.</p>
+<h3>Know what will not be spoken</h3>
+<p>Narration is text-only. Images, drawings, charts and embedded objects are not described or read, so any information that exists only in a picture is missing from the audio. Tables are the other trap: cell text can be picked up in document order rather than as a table, which sounds like a list of fragments. If a table carries meaning you want heard, rewrite it as short sentences or split it into a bullet list before exporting.</p>
+<h3>Strip the word-processor furniture</h3>
+<p>Repeated headers and footers, page numbers written into the text, and decorative separators become noise. Delete them here rather than editing them out later. Footnotes and endnotes are also worth checking: their behaviour varies, so read the first few in the review step instead of assuming.</p>
+</section>
+
+<section>
+<h2 id="convert">Step 3: open the exported file in the Word to audiobook converter</h2>
+<p>Go to <a href="/word-to-audiobook">Word to audiobook</a> and drop the .docx into the upload step, or use the file picker. The file is parsed in your browser; it is not uploaded to a server for processing. Keep the original Doc open in another tab so you can fix anything the review step exposes and export again.</p>
+<p>The first run downloads a small voice model (roughly 9 MB in the default Fast mode) and later runs normally reuse the browser cache. That download is why the very first generation feels slower than the ones after it.</p>
+</section>
+
+<section>
+<h2 id="sections">Step 4: review the detected sections</h2>
+<p>The chapter list is built from the heading styles you fixed in step 2. Check it before you generate anything long:</p>
+<ul>
+<li>Are the chapters in reading order and named the way you expect? A misspelled or merged title means the style was applied inconsistently in the Doc.</li>
+<li>Is anything huge? One section containing half the book is a sign the chapter headings were not styled. Go back, style them, re-export.</li>
+<li>Do you want the front matter? Title pages, copyright blocks and dedication pages are usually dull to listen to. Uncheck them.</li>
+</ul>
+<p>Open a section or two and skim the extracted text. Look for paragraph breaks that landed in the wrong place, table fragments and leftover page numbers.</p>
+</section>
+
+<section>
+<h2 id="voice">Step 5: preview a voice on your own words</h2>
+<p>Pick a narrator and a reading speed, then generate a short reading preview. It reads an excerpt from your selected text with the current settings, so you hear your own chapter names and punctuation rather than a stock sample.</p>
+<p>Names, invented terminology and abbreviations are worth listening for specifically. If a character name is consistently wrong, change the spelling in the Doc, or add the pronunciation you want in the narration text, and export again, because the local voices read what is written.</p>
+</section>
+
+<section>
+<h2 id="export-audio">Step 6: generate and export MP3 ZIP or M4B</h2>
+<p>Choose the download format before you start:</p>
+<ul>
+<li><strong>MP3 ZIP</strong> gives one numbered file per section plus a chapter index. It plays anywhere and is the safest choice if you are not sure what will open the file.</li>
+<li><strong>M4B</strong> gives a single file with chapter markers and a cover, which is what most audiobook players expect. The option only becomes available when your browser supports the encoding, so the converter checks first.</li>
+</ul>
+<p>Then generate, keep the tab open while it works, and save the download before closing the page. There is no server-side copy and no email delivery, so the file that lands in your downloads folder is the only one.</p>
+<p>Free local conversion covers the whole workflow above. Optional paid upgrades, such as premium voices or background cloud generation, are described as research proposals on the <a href="/pricing">pricing preview</a>; nothing there is on sale and the current tools stay free.</p>
+</section>
+
+<section>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<h3>A very long Doc stalls or takes forever</h3>
+<p>Generation runs on your device, so a 90,000-word manuscript is a genuine workload, not a bug. Split the Doc into parts and convert the chapters you actually want to hear first, or reduce the selection to a few sections and come back for the rest. Closing or leaving the tab stops processing; completed sections can be reused from the same device.</p>
+<h3>Speaker notes and script-style Docs</h3>
+<p>If the Doc was written as a talk track, stage directions and speaker labels sit in the body text and will be narrated verbatim. Delete them, or move them into comments so they stay out of the export. Speaker notes that live in a Google Slides presentation are never exported into the .docx, so anything only in the notes has to be copied into the document body if you want it heard.</p>
+<h3>Google Docs pagination is not chapter splitting</h3>
+<p>Page breaks and the page count Google Docs shows are a print layout. They have no effect on narration: the converter splits on headings, not on pages. Adding a page break before each chapter will change where the printed pages fall and nothing else. If you want a break in the audio, style the title as a heading.</p>
+<h3>The section list is empty or has one item</h3>
+<p>Almost always heading styles. Re-apply Heading 1 to chapter titles in Google Docs, export a fresh .docx and reopen it. If the Doc genuinely has no chapters, that is fine: a single section still converts, it just will not have chapter markers in M4B.</p>
+</section>
+
+<section>
+<h2>Frequently asked questions</h2>
+<div class="home-answers">
+<article class="card"><h3>Can I upload a Google Doc directly instead of exporting it?</h3><p>No. The converter reads .docx files, so export the Doc first with File, then Download, then Microsoft Word (.docx). Google Docs' own .epub and .pdf downloads produce a different structure and are not the recommended route for a manuscript you still want to edit.</p></article>
+<article class="card"><h3>Why does my document arrive as one long section?</h3><p>Section detection looks at paragraph styles. If the chapter titles are only bold or larger text, the export carries them as plain body paragraphs and nothing splits. Re-apply the real Heading 1 or Heading 2 style, export again and reopen the file.</p></article>
+<article class="card"><h3>Are comments, suggestions and speaker notes read aloud?</h3><p>No. Comments and suggested edits are review markup, not narration text, and they do not reach the exported .docx body. Speaker notes in a presentation are not exported at all. Text you typed into the document body, including bracketed asides, is read unless you turn off bracket reading in the audio settings.</p></article>
+<article class="card"><h3>Do I need Word installed to do this?</h3><p>No. Google Docs produces the .docx and the converter opens it in your browser. Word is never involved unless you prefer to edit there.</p></article>
+</div>
+</section>
+
+<section class="reading-path"><h2>Where to go next</h2><div><a href="/guide"><strong>Conversion guide</strong><span>All the formats and voices in one place</span></a><a href="/word-to-audiobook"><strong>Word to audiobook converter</strong><span>Open the exported DOCX and generate</span></a><a href="/pricing"><strong>Pricing preview</strong><span>The optional paid upgrades being researched</span></a></div></section>
+<p class="note">Only convert documents you wrote or have permission to narrate.</p>
+</main>
+<nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/guide/m4b-format">M4B format guide</a><a href="/free-audiobooks">Free audiobooks</a></nav><footer class="site-footer"><div class="site-bar">
+<span>Make an Audiobook</span>
+<nav aria-label="Site information"><a href="/pricing" data-pricing-entry="footer" target="_blank" rel="noopener">Pricing preview</a><a href="/about">About</a><a href="/privacy">Privacy</a><button type="button" class="link-button" data-consent-open>Analytics settings</button><a href="/terms">Terms of use</a><a href="/third-party">Third-party software and source</a><a href="mailto:support@makeanaudiobook.com">Contact</a></nav>
+</div>
+<div class="consent-bar" data-analytics-config="{&quot;clarityMask&quot;:[&quot;[data-google-account]&quot;,&quot;#book-title&quot;,&quot;#book-author&quot;,&quot;#book-cover&quot;,&quot;.chapter-name&quot;,&quot;#chapter-editor&quot;,&quot;#preview-excerpt&quot;,&quot;#file-name&quot;,&quot;#status&quot;,&quot;#preview-status&quot;,&quot;#export-status&quot;,&quot;#generation-summary h3&quot;,&quot;#result-summary h3&quot;,&quot;#export-link&quot;,&quot;#result-player&quot;,&quot;#book-preview&quot;,&quot;#cast-script&quot;,&quot;#cast-passages&quot;,&quot;#cast-status&quot;,&quot;#cast-chapter&quot;,&quot;#cast-download&quot;],&quot;providers&quot;:{&quot;ahrefs&quot;:{&quot;dataKey&quot;:&quot;B5tOfrMIz2fReHPvuG92Bg&quot;},&quot;clarity&quot;:{&quot;projectId&quot;:&quot;zm8wcencvl&quot;,&quot;runtime&quot;:{&quot;sdkUrl&quot;:&quot;https://scripts.clarity.ms/0.8.77/clarity.js&quot;,&quot;sha256&quot;:&quot;3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40&quot;,&quot;uploadUrl&quot;:&quot;https://s.clarity.ms/collect&quot;}},&quot;ga4&quot;:{&quot;measurementId&quot;:&quot;G-KDK06TB5K8&quot;},&quot;plausible&quot;:{&quot;apiEndpoint&quot;:&quot;https://plausible.shipsolo.io/api/event&quot;,&quot;domain&quot;:&quot;makeanaudiobook.com&quot;}}}" role="region" aria-label="Analytics consent" hidden>
+  <p><strong>Help us find and fix problems faster.</strong> With your permission we record anonymised usage, including session replays, to see where the tool breaks. Your book text, titles and file names are never sent. <a href="/privacy#optional-analytics">Details</a></p>
+  <div class="consent-actions">
+    <button type="button" data-consent="analytics" aria-pressed="false">Allow analytics</button>
+    <button type="button" class="consent-decline" data-consent="decline">No thanks</button>
+  </div>
+</div>
+<script src="/analytics.js?v=20261208a" defer></script>
+</footer>
+
+</body>
+</html>
