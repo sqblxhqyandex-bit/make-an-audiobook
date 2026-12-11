@@ -1,0 +1,12 @@
+{
+  "name": "make-an-audiobook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static site snapshot of makeanaudiobook.com. The build copies the published file set into dist/.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  }
+}
