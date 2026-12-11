@@ -1,5 +1,12 @@
 {
   "version": 1,
-  "include": ["/*"],
-  "exclude": ["/samples/*", "/vendor/*", "/runtime/*", "/sources/*", "/fast/*", "/wasm/*", "/espeak-ng-data/*"]
+  "include": [
+    "/api/auth/*",
+    "/api/account/*",
+    "/api/admin/*",
+    "/api/test/waffo/*",
+    "/api/waffo/*",
+    "/api/tts/*"
+  ],
+  "exclude": []
 }

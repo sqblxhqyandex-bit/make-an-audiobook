@@ -263,7 +263,7 @@ button.onclick = async () => {
   AudiobookGeneration.start({cancel: () => cancelButton.click(), download: () => link.click()});
   try {
     exportStatus.textContent = 'Loading local voice model…';
-    worker ??= new Worker('/free-export-worker.js?settings=progress-1');
+    worker ??= new Worker('/free-export-worker.js?v=20261209b&settings=progress-1');
     const zip = await new Promise((resolve, reject) => {
       cancelButton.onclick = () => reject(new DOMException('Canceled', 'AbortError'));
       worker.onmessage = ({data}) => {

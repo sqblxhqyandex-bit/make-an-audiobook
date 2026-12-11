@@ -37,9 +37,6 @@ The progress panel shows measured text completion and an estimated time range af
 - [M4B audiobook creator](https://makeanaudiobook.com/m4b-audiobook-creator)
 - [EPUB to M4B](https://makeanaudiobook.com/epub-to-m4b)
 - [M4B format guide](https://makeanaudiobook.com/guide/m4b-format)
-- [Audiobook maker](https://makeanaudiobook.com/audiobook-maker)
-- [Audiobook converter](https://makeanaudiobook.com/audiobook-converter)
-- [Turn PDF into audiobook](https://makeanaudiobook.com/turn-pdf-into-audiobook)
 
 These tools generate new English narration from readable writing, not existing audio. M4B uses AAC and chpl chapter metadata; playback navigation depends on the player. No universal device support, email delivery or cloud task is promised.
 

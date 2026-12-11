@@ -5,7 +5,7 @@
   const ROLES = CAST.ROLES;
   const ROLE_LABEL = Object.fromEntries(ROLES.map(role => [role.id, role.label]));
   const ROW_CHUNK = 120;
-  const WORKER_SRC = '/narration-worker.js?v=15faf2eff509';
+  const WORKER_SRC = '/narration-worker.js?v=20261211a';
 
   let book = null;
   const casts = new Map();

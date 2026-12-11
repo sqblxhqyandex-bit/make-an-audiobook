@@ -1,0 +1,74 @@
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-production
+  cancel-in-progress: false
+
+env:
+  PROJECT: audiobook-studio
+  WRANGLER: npx --yes wrangler@4.171.1
+  PREVIEW_URL: https://ci-preview.audiobook-studio-4v0.pages.dev
+
+jobs:
+  preview:
+    name: Deploy to preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the upload folder
+        run: rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
+      - name: Upload the preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: dist
+        run: $WRANGLER pages deploy . --project-name "$PROJECT" --branch ci-preview --commit-dirty=true
+
+  smoke:
+    name: Check the preview
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every key page must answer
+        run: |
+          failed=0
+          for path in / /pdf-to-audiobook /m4b-audiobook-creator /privacy /cloud-speech.js /cloud-voice.js /cloud-voices.json; do
+            code=000
+            for attempt in 1 2 3 4 5; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$PREVIEW_URL$path" || echo 000)
+              if [ "$code" = "200" ]; then break; fi
+              sleep 10
+            done
+            echo "$path -> $code"
+            if [ "$code" != "200" ]; then failed=1; fi
+          done
+          if [ "$failed" = "1" ]; then
+            echo "::error::The preview did not answer on every key path; production was not touched."
+            exit 1
+          fi
+
+  production:
+    name: Deploy to production
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the upload folder
+        run: rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
+      - name: Upload to makeanaudiobook.com
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: dist
+        run: $WRANGLER pages deploy . --project-name "$PROJECT" --branch main --commit-dirty=true

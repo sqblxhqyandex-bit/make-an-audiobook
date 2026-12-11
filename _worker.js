@@ -2279,197 +2279,153 @@ async function receiveWebhook(request, env, mode, verifier) {
   return response({ received: true });
 }
 
-// site-events.mjs
-var SITE_EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
-var SITE_EVENT_ID = /^evt_[a-f0-9]{16}$/;
-var SITE_EVENT_SID = /^[a-f0-9]{16}$/;
-var SITE_EVENT_PROPS_KEY = /^[a-z][a-z0-9_]{0,39}$/;
-var SITE_EVENT_WORKER_ONLY = /* @__PURE__ */ new Set(["purchase", "refund", "checkout_started", "checkout_completed"]);
-var SITE_EVENT_BODY_LIMIT = 8192;
-var SITE_EVENT_PROPS_LIMIT = 2048;
-function siteEventJson(value, status = 200) {
-  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+// cloud-voice.mjs
+// Free cloud narration proxy. Text leaves the device only when the visitor explicitly picks a
+// cloud voice; the browser never sees the upstream endpoint or its client token.
+var CLOUD_TTS = {
+  // Microsoft returns no audio to Cloudflare's egress while the same request works from a
+  // residential IP, so this free proxy is switched off rather than shipped half-broken.
+  // Flip to true only after a provider is verified working from the Worker.
+  enabled: false,
+  socket: "wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1",
+  token: "6A5AA1D4EAFF4E9FB37E23D68491D6F4",
+  version: "1-155.0.4283.45",
+  format: "audio-24khz-48kbitrate-mono-mp3",
+  maxChars: 1200,
+  timeoutMs: 25e3
+};
+var cloudVoiceIndex = null;
+async function cloudVoiceCatalog(env, origin) {
+  if (cloudVoiceIndex) return cloudVoiceIndex;
+  const response = await env.ASSETS.fetch(new Request(new URL("/cloud-voices.json", origin)));
+  if (!response.ok) return null;
+  const list = await response.json();
+  cloudVoiceIndex = new Map(Array.isArray(list) ? list.map((entry) => [entry.id, entry]) : []);
+  return cloudVoiceIndex;
 }
-function siteEventId() {
-  return "evt_" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+async function cloudSignature() {
+  const ticks = Math.floor(Date.now() / 1e3) + 11644473600;
+  const rounded = ticks - ticks % 300;
+  const stamp = String(rounded * 1e7);
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(stamp + CLOUD_TTS.token));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
 }
-function siteEventProps(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return "{}";
-  const kept = {};
-  let count = 0;
-  for (const [key, item] of Object.entries(value)) {
-    if (count >= 12 || !SITE_EVENT_PROPS_KEY.test(key)) continue;
-    if (typeof item === "string") {
-      if (item.length > 200) continue;
-      kept[key] = item;
-      count += 1;
-    } else if (typeof item === "number" && Number.isFinite(item)) {
-      kept[key] = item;
-      count += 1;
-    } else if (typeof item === "boolean") {
-      kept[key] = item;
-      count += 1;
+function cloudEscape(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+function cloudRate(value) {
+  const percent = Number(value);
+  if (!Number.isFinite(percent)) return "+0%";
+  return (percent >= 0 ? "+" : "") + Math.max(-50, Math.min(100, Math.round(percent))) + "%";
+}
+async function cloudSpeak(text, voice, rate) {
+  const signature = await cloudSignature();
+  const target = CLOUD_TTS.socket + "?Ocp-Apim-Subscription-Key=" + CLOUD_TTS.token + "&Sec-MS-GEC=" + signature + "&Sec-MS-GEC-Version=" + CLOUD_TTS.version + "&ConnectionId=" + crypto.randomUUID();
+  return await new Promise((resolve, reject) => {
+    let socket;
+    try {
+      socket = new WebSocket(target);
+    } catch (error) {
+      reject(error);
+      return;
     }
+    const parts = [];
+    let settled = false;
+    const finish = (error, audio) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        socket.close();
+      } catch {}
+      if (error) reject(error);
+      else resolve(audio);
+    };
+    const timer = setTimeout(() => finish(Error("cloud_voice_timeout")), CLOUD_TTS.timeoutMs);
+    const collect = () => {
+      const size = parts.reduce((total, part) => total + part.length, 0);
+      if (!size) return finish(Error("cloud_voice_empty"));
+      const audio = new Uint8Array(size);
+      let offset = 0;
+      for (const part of parts) {
+        audio.set(part, offset);
+        offset += part.length;
+      }
+      finish(null, audio);
+    };
+    socket.addEventListener("open", () => {
+      socket.send("X-Timestamp:" + (/* @__PURE__ */ new Date()).toISOString() + "\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" + JSON.stringify({ context: { synthesis: { audio: { metadataoptions: { sentenceBoundaryEnabled: "false", wordBoundaryEnabled: "false" }, outputFormat: CLOUD_TTS.format } } } }));
+      const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><voice name="${voice}"><prosody rate="${rate}">${cloudEscape(text)}</prosody></voice></speak>`;
+      socket.send("X-RequestId:" + crypto.randomUUID() + "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + (/* @__PURE__ */ new Date()).toISOString() + "\r\nPath:ssml\r\n\r\n" + ssml);
+    });
+    socket.addEventListener("message", (event) => {
+      const data = event.data;
+      if (typeof data === "string") {
+        if (data.includes("Path:turn.end")) collect();
+        return;
+      }
+      const bytes = new Uint8Array(data);
+      if (bytes.length < 2) return;
+      const headerLength = bytes[0] << 8 | bytes[1];
+      if (bytes.length < 2 + headerLength) return;
+      if (decoder.decode(bytes.subarray(2, 2 + headerLength)).includes("Path:audio")) parts.push(bytes.slice(2 + headerLength));
+    });
+    socket.addEventListener("error", () => finish(Error("cloud_voice_unavailable")));
+    socket.addEventListener("close", () => finish(Error("cloud_voice_closed")));
+  });
+}
+var cloudCalls = /* @__PURE__ */ new Map();
+function cloudAllowed(key) {
+  const now = Date.now();
+  if (cloudCalls.size > 5e3) cloudCalls.clear();
+  const slot = cloudCalls.get(key);
+  if (!slot || now - slot.start > 6e4) {
+    cloudCalls.set(key, { start: now, count: 1 });
+    return true;
   }
-  const text = JSON.stringify(kept);
-  return text.length <= SITE_EVENT_PROPS_LIMIT ? text : "{}";
+  slot.count += 1;
+  return slot.count <= 300;
 }
-function siteEventPath(value) {
-  return typeof value === "string" && value.startsWith("/") ? value.slice(0, 512) : "/";
-}
-function siteEventTime(value) {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(value) ? value : (/* @__PURE__ */ new Date()).toISOString();
-}
-async function receiveSiteEvent(request, env) {
-  if (request.method !== "POST") return siteEventJson({ error: "Method not allowed" }, 405);
-  const url = new URL(request.url);
-  const origin = request.headers.get("Origin");
-  if (origin && origin !== url.origin) return siteEventJson({ error: "Forbidden" }, 403);
-  const body = await request.text();
-  if (body.length > SITE_EVENT_BODY_LIMIT) return siteEventJson({ error: "Payload too large" }, 413);
-  let payload;
+async function handleCloudVoice(request, url, env) {
+  const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+  if (!CLOUD_TTS.enabled) return Response.json({ error: "cloud_voice_disabled" }, { status: 503, headers });
+  if (request.method !== "POST") return new Response(null, { status: 405, headers });
+  if (request.headers.get("Origin") !== url.origin) return Response.json({ error: "cross_site" }, { status: 403, headers });
+  let body;
   try {
-    payload = JSON.parse(body);
+    body = await request.json();
   } catch {
-    return siteEventJson({ error: "Invalid request" }, 400);
+    return Response.json({ error: "bad_body" }, { status: 400, headers });
   }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return siteEventJson({ error: "Invalid request" }, 400);
-  const name = typeof payload.name === "string" ? payload.name : "";
-  if (!SITE_EVENT_NAME.test(name)) return siteEventJson({ error: "Invalid event name" }, 400);
-  if (SITE_EVENT_WORKER_ONLY.has(name)) return siteEventJson({ error: "Event is written by the payment Worker" }, 400);
-  const db = env.DB || env.ACCOUNTS_DB;
-  if (!db) return siteEventJson({ error: "Event record unavailable" }, 503);
-  const id = typeof payload.id === "string" && SITE_EVENT_ID.test(payload.id) ? payload.id : siteEventId();
-  const sid = typeof payload.sid === "string" && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null;
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  const voice = typeof body?.voice === "string" ? body.voice : "";
+  if (!text) return Response.json({ error: "empty_text" }, { status: 400, headers });
+  if (text.length > CLOUD_TTS.maxChars) return Response.json({ error: "text_too_long", max: CLOUD_TTS.maxChars }, { status: 413, headers });
+  const catalog = await cloudVoiceCatalog(env, url.origin);
+  if (!catalog || !catalog.has(voice)) return Response.json({ error: "unknown_voice" }, { status: 400, headers });
+  if (!cloudAllowed(request.headers.get("CF-Connecting-IP") || "anonymous")) return Response.json({ error: "rate_limited" }, { status: 429, headers });
   try {
-    await db.prepare(
-      "INSERT OR IGNORE INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)"
-    ).bind(id, name, siteEventPath(payload.path), siteEventProps(payload.props), siteEventTime(payload.occurred_at), sid).run();
+    const audio = await cloudSpeak(text, voice, cloudRate(body?.rate));
+    return new Response(audio, { headers: { ...headers, "Content-Type": "audio/mpeg", "Content-Length": String(audio.length) } });
   } catch (error) {
-    console.error("Unable to record site event", error);
-    return siteEventJson({ error: "Event record unavailable" }, 503);
-  }
-  return siteEventJson({ received: true, id }, 202);
-}
-
-// site-analytics.mjs
-var ANALYTICS_CONFIG_PATH = '/lib/site-config.json';
-var ANALYTICS_LOADER_SRC = '/analytics.js?v=20261208a';
-var ANALYTICS_VENDOR_ORIGINS = [
-  'https://www.googletagmanager.com',
-  'https://*.google-analytics.com',
-  'https://*.clarity.ms',
-  'https://static.cloudflareinsights.com',
-  'https://cloudflareinsights.com'
-];
-var analyticsTagsCache = null;
-function httpsOrigin(value) {
-  if (typeof value !== 'string' || !value) return '';
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:' || url.username || url.password) return '';
-    return url.origin;
-  } catch {
-    return '';
+    console.error("Cloud voice failed", error && error.message);
+    return Response.json({ error: "cloud_voice_unavailable" }, { status: 502, headers });
   }
 }
-function plainToken(value, limit) {
-  return typeof value === 'string' && value.length <= limit && /^[A-Za-z0-9._:-]+$/.test(value) ? value : '';
-}
-function publicAnalyticsTags(config) {
-  const tags = config && typeof config === 'object' ? config.analyticsTags : null;
-  if (!tags || typeof tags !== 'object') return null;
-  const kept = {};
-  const ga4 = plainToken(tags.ga4, 64);
-  const gtm = plainToken(tags.gtm, 64);
-  const clarity = plainToken(tags.clarity, 64);
-  const cloudflare = plainToken(tags.cloudflare, 128);
-  if (ga4) kept.ga4 = ga4;
-  if (gtm) kept.gtm = gtm;
-  if (clarity) kept.clarity = clarity;
-  if (cloudflare) kept.cloudflare = cloudflare;
-  const plausible = tags.plausible;
-  if (plausible && typeof plausible === 'object') {
-    const src = httpsOrigin(plausible.src) ? plausible.src : '';
-    const domain = plainToken(plausible.domain, 253);
-    if (src && domain) kept.plausible = { src, domain };
-  }
-  return Object.keys(kept).length ? kept : null;
-}
-async function ownerAnalyticsTags(request, env) {
-  if (analyticsTagsCache) return analyticsTagsCache;
-  try {
-    const response = await env.ASSETS.fetch(new Request(new URL(ANALYTICS_CONFIG_PATH, request.url).href, { headers: { Accept: 'application/json' } }));
-    if (!response.ok) return null;
-    const tags = publicAnalyticsTags(await response.json());
-    if (!tags) return null;
-    analyticsTagsCache = tags;
-    return tags;
-  } catch {
-    return null;
-  }
-}
-function isPreviewHost(host) {
-  if (!host) return true;
-  if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost')) return true;
-  if (host.endsWith('.pages.dev')) return host.split('.').length > 3;
-  if (host.endsWith('.workers.dev')) return true;
-  return false;
-}
-function productionDelivery(env, url) {
-  if (env.NEXT_PUBLIC_BUILD_ENV !== 'production') return false;
-  return !isPreviewHost(url.hostname.toLowerCase());
-}
-function analyticsMarkup(tags) {
-  const serialized = JSON.stringify(tags).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  return '<script src="' + ANALYTICS_LOADER_SRC + '" data-analytics-tags="' + serialized + '" defer></script>';
-}
-function allowPolicyOrigins(policy, origins) {
-  const directives = String(policy).split(';').map((part) => part.trim()).filter(Boolean);
-  for (const name of ['script-src', 'connect-src']) {
-    const index = directives.findIndex((directive) => directive.split(/\s+/)[0] === name);
-    if (index === -1) continue;
-    const values = directives[index].split(/\s+/);
-    for (const origin of origins) {
-      if (!values.includes(origin)) values.push(origin);
-    }
-    directives[index] = values.join(' ');
-  }
-  return directives.join('; ');
-}
-async function deliverHtmlWithAnalytics(request, env, url, response) {
-  if (!response || response.status !== 200 || request.method !== 'GET') return response;
-  if (!productionDelivery(env, url)) return response;
-  const type = response.headers.get('Content-Type') || '';
-  if (!type.toLowerCase().includes('text/html')) return response;
-  const tags = await ownerAnalyticsTags(request, env);
-  if (!tags) return response;
-  let html;
-  try {
-    html = await response.text();
-  } catch {
-    return response;
-  }
-  const headers = new Headers(response.headers);
-  headers.delete('Content-Length');
-  headers.delete('Content-Encoding');
-  const policy = headers.get('Content-Security-Policy');
-  if (policy) {
-    const plausibleOrigin = tags.plausible && tags.plausible.src ? httpsOrigin(tags.plausible.src) : '';
-    headers.set('Content-Security-Policy', allowPolicyOrigins(policy, plausibleOrigin ? ANALYTICS_VENDOR_ORIGINS.concat(plausibleOrigin) : ANALYTICS_VENDOR_ORIGINS));
-  }
-  if (!html.includes('</head>')) return new Response(html, { status: response.status, statusText: response.statusText, headers });
-  const cleaned = html.split('<script src="/analytics-tags.js" defer></script>').join('');
-  const delivered = cleaned.replace('</head>', analyticsMarkup(tags) + '</head>');
-  return new Response(delivered, { status: response.status, statusText: response.statusText, headers });
+async function handleCloudVoiceCatalog(url, env) {
+  if (!CLOUD_TTS.enabled) return Response.json({ error: "cloud_voice_disabled" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  const catalog = await cloudVoiceCatalog(env, url.origin);
+  if (!catalog) return Response.json({ error: "catalog_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  return Response.json([...catalog.values()], { headers: { "Cache-Control": "public, max-age=86400" } });
 }
 
 // worker.mjs
 var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/tts/edge") return handleCloudVoice(request, url, env);
+    if (url.pathname === "/api/tts/voices") return handleCloudVoiceCatalog(url, env);
     if (url.pathname === "/api/test/waffo/webhook") return receiveTestWebhook(request, env);
-    if (url.pathname === "/api/_site/events") return receiveSiteEvent(request, env);
     if (url.pathname === "/api/waffo/webhook") return url.origin === env.AUTH_ORIGIN ? receiveLiveWebhook(request, env) : Response.json({ error: "Webhook unavailable" }, { status: 503 });
     if (url.pathname.startsWith("/api/account/") || url.pathname.startsWith("/api/admin/") || url.pathname === "/api/test/waffo/checkout" || url.pathname === "/api/waffo/checkout") {
       if (url.origin !== env.AUTH_ORIGIN || !env.AUTH_SESSION_SECRET || !env.ACCOUNTS_DB) {
@@ -2507,7 +2463,7 @@ var worker_default = {
         }
       }
     }
-    return deliverHtmlWithAnalytics(request, env, url, result);
+    return result;
   }
 };
 export {

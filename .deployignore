@@ -1,0 +1,19 @@
+# Paths in this repository that must never reach the published site.
+# Used by .github/workflows/deploy.yml (rsync --exclude-from).
+.git
+.github
+.deployignore
+.wrangler
+dist
+README.md
+
+# Backend source for _worker.js: kept in git, not served.
+server-source
+lib
+analytics-tags.js
+
+# Pages Shipsite built that have never been live. Remove a line to publish one.
+audiobook-converter.html
+audiobook-maker.html
+turn-pdf-into-audiobook.html
+.gitattributes

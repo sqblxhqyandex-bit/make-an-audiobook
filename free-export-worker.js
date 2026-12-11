@@ -39,7 +39,8 @@ self.onmessage = async ({data}) => {
       cacheAvailable = false;
     };
     try { await AudiobookCheckpoints.prune(); } catch { cacheError(); }
-    if (!self.JSZip || !self.lamejs) importScripts('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', './vendor/lame.min.js');
+    if (!self.JSZip) importScripts('/vendor/jszip.min.js?v=20261209a');
+    if (!self.lamejs) importScripts('/vendor/lame.min.js');
     const zip = new JSZip();
     const tracks = [];
     let library;

@@ -1,5 +1,6 @@
 importScripts('/dialogue-rules.js?v=9fb771fb776f');
 importScripts('/model-delivery.js', '/generation-checkpoints.js?v=c051a43e506b');
+importScripts('/cloud-speech.js?v=20261211a');
 let model;
 const fastVoices=new Set(['af_heart','am_puck','bf_isabella','bm_fable']);
 let reportedPercent = -1;
@@ -24,11 +25,43 @@ function encode(encoder, samples, parts) {
 }
 const englishVoices = new Set(['af_heart','af_bella','am_michael','af_sarah','am_fenrir','bf_emma','bm_george']);
 const narrationSpeeds = new Set([0.75,0.9,1,1.15,1.25,1.5]);
+function cloudCheck() {
+  if (!self.AudiobookCloudSpeech) throw Error('The free cloud voice did not load. Reload the page and try again.');
+  return self.AudiobookCloudSpeech;
+}
+async function cloudNarrate(passages, voiceName, speed, advance) {
+  const cloud = cloudCheck();
+  const parts = [];
+  const rate = Math.max(-50, Math.min(100, Math.round((Number(speed) - 1) * 100)));
+  const lang = await cloud.localeFor(voiceName);
+  for (const passage of passages) {
+    const chunks = cloud.split(passage.text);
+    let spoken = 0;
+    for (const chunk of chunks) {
+      let audio;
+      try {
+        audio = await cloud.speak(chunk, voiceName, lang, rate);
+      } catch (error) {
+        throw Error(cloud.messageFor(error));
+      }
+      for (const part of audio) parts.push(part);
+      spoken += chunk.length;
+      advance(chunk.length);
+    }
+    if (passage.text.length > spoken) advance(passage.text.length - spoken);
+  }
+  if (!parts.length) throw Error('No audio for the selected section.');
+  return parts;
+}
 self.onmessage = async ({data}) => {
-  const engine=data.engine==='enhanced'?'enhanced':'fast',availableVoices=engine==='fast'?fastVoices:englishVoices;
+  const cloud = data.engine === 'cloud';
+  const engine = cloud ? 'cloud' : data.engine === 'enhanced' ? 'enhanced' : 'fast',availableVoices=engine==='fast'?fastVoices:englishVoices;
+  const cloudVoice = cloud ? String(data.cloudVoice || '') : '';
   const selected = Array.isArray(data) ? data : data.chapters;
-  const voice = availableVoices.has(data.voice) ? data.voice : 'af_heart';
+  const voice = cloud ? cloudVoice : availableVoices.has(data.voice) ? data.voice : 'af_heart';
   const speed = narrationSpeeds.has(data.speed) ? data.speed : 1;
+  if (cloud && !cloudVoice) { postMessage({error:'Choose a cloud voice, or turn cloud narration off in Audio settings.'}); return; }
+  const cloudKey = 'cloud-v1:' + cloudVoice + ':' + Math.round((speed - 1) * 100);
   try {
     if(data.multiVoice)postMessage({status:'Assigning experimental dialogue voices locally…'});
     const casting={dialogue:0,switched:0,narrated:0};
@@ -49,19 +82,33 @@ self.onmessage = async ({data}) => {
       cacheAvailable = false;
     };
     try { await AudiobookCheckpoints.prune(); } catch { cacheError(); }
-    if (!self.JSZip || !self.lamejs) importScripts('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', './vendor/lame.min.js');
+    if (!self.JSZip) importScripts('/vendor/jszip.min.js?v=20261209a');
+    if (!self.lamejs) importScripts('/vendor/lame.min.js');
     const zip = new JSZip();
     const tracks = [];
     let library;
     for (const [index, chapter] of selected.entries()) {
       const passages = inputs[index];
-      const key = await AudiobookCheckpoints.key(passages, speed, engine==='fast'?"paradee-1.3-b569f5e-f68ed875-e2m9b15f691cec3-spellophone0.2.1-ed86c28d848c-8a8e35e21895-mp3-v1":undefined);
+      const key = await AudiobookCheckpoints.key(passages, speed, engine==='cloud'?cloudKey:engine==='fast'?"paradee-1.3-b569f5e-f68ed875-e2m9b15f691cec3-spellophone0.2.1-ed86c28d848c-8a8e35e21895-mp3-v1":undefined);
       let audioBlob;
       if (cacheAvailable) try { audioBlob = await AudiobookCheckpoints.get(key); } catch { cacheError(); }
       if (audioBlob) {
         completedChars += lengths[index]; completedSections++; reusedSections++;
         postMessage({status: 'Reusing saved section ' + (index + 1) + ' of ' + selected.length + '…'});
         progress('generating', index);
+      } else if (engine === 'cloud') {
+        synthesisStarted ??= performance.now();
+        postMessage({status: 'Generating section ' + (index + 1) + ' of ' + selected.length + ' with the free cloud voice…'});
+        progress('generating', index);
+        const parts = await cloudNarrate(passages, cloudVoice, speed, advanced => {
+          completedChars += advanced; newChars += advanced; segments++;
+          progress('generating', index);
+        });
+        audioBlob = new Blob(parts, {type:'audio/mpeg'});
+        if (cacheAvailable) try { await AudiobookCheckpoints.put(key,audioBlob); } catch { cacheError(); }
+        completedSections++;
+        postMessage({checkpoint:{available:cacheAvailable,completedSections,reusedSections}});
+        progress('generating',index);
       } else {
         if(engine==='fast'){
           library=await import('/fast-engine.js?v=8a8e35e21895');
