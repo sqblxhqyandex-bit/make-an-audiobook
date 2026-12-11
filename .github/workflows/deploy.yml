@@ -16,6 +16,8 @@ env:
   PROJECT: audiobook-studio
   WRANGLER: npx --yes wrangler@4.171.1
   PREVIEW_URL: https://ci-preview.audiobook-studio-4v0.pages.dev
+  # The site's D1 database, migrated from server-source/migrations before each deploy.
+  D1_DATABASE: audiobook-studio
 
 jobs:
   preview:
@@ -26,6 +28,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the upload folder
         run: rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
+      - name: Apply the D1 migrations to preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find server-source/migrations -maxdepth 1 -name '*.sql' -print | LC_ALL=C sort)
+          for file in "${files[@]}"; do
+            echo "Applying $file"
+            $WRANGLER d1 execute "$D1_DATABASE" --remote --yes --file="$file"
+          done
       - name: Upload the preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -66,6 +79,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the upload folder
         run: rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
+      - name: Apply the D1 migrations to production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find server-source/migrations -maxdepth 1 -name '*.sql' -print | LC_ALL=C sort)
+          for file in "${files[@]}"; do
+            echo "Applying $file"
+            $WRANGLER d1 execute "$D1_DATABASE" --remote --yes --file="$file"
+          done
       - name: Upload to makeanaudiobook.com
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
