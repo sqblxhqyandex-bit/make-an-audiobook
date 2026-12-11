@@ -9,8 +9,15 @@ README.md
 
 # Backend source for _worker.js: kept in git, not served.
 server-source
-lib
-analytics-tags.js
+
+# Build tooling: read from the repository root to produce dist/, never served.
+package.json
+package-lock.json
+build.mjs
+node_modules
+
+# Served on purpose: lib/site-config.json carries the owner's analytics ids and
+# analytics-tags.js is the single loader that reads them at runtime.
 
 # Pages Shipsite built that have never been live. Remove a line to publish one.
 audiobook-converter.html
