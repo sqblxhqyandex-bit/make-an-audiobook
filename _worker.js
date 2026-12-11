@@ -2419,12 +2419,109 @@ async function handleCloudVoiceCatalog(url, env) {
   return Response.json([...catalog.values()], { headers: { "Cache-Control": "public, max-age=86400" } });
 }
 
+// site-events.mjs
+var SITE_EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
+var SITE_EVENT_SID = /^[a-f0-9]{16}$/;
+var SITE_EVENT_PROPS_KEY = /^[a-z][a-z0-9_]{0,39}$/;
+var SITE_EVENT_WORKER_ONLY = new Set(["purchase", "refund", "checkout_started", "checkout_completed"]);
+var SITE_EVENT_BODY_LIMIT = 8192;
+var SITE_EVENT_PROPS_LIMIT = 2048;
+var SITE_EVENT_PATH_LIMIT = 512;
+var SITE_EVENT_RETENTION_MS = 90 * 24 * 60 * 60 * 1e3;
+var SITE_EVENT_SCHEMA = "CREATE TABLE IF NOT EXISTS shipsite_events (id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, props TEXT, occurred_at TEXT NOT NULL, sid TEXT)";
+function siteEventId() {
+  return `evt_${Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+// props is a JSON text of a few short scalars: never long text, never a nested object.
+function siteEventProps(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const kept = {};
+  let count = 0;
+  for (const [key, item] of Object.entries(value)) {
+    if (count >= 12 || !SITE_EVENT_PROPS_KEY.test(key)) continue;
+    if (typeof item === "string") {
+      if (item.length > 200) continue;
+      kept[key] = item;
+      count += 1;
+    } else if (typeof item === "number" && Number.isFinite(item)) {
+      kept[key] = item;
+      count += 1;
+    } else if (typeof item === "boolean") {
+      kept[key] = item;
+      count += 1;
+    }
+  }
+  if (!count) return null;
+  const text = JSON.stringify(kept);
+  return text.length <= SITE_EVENT_PROPS_LIMIT ? text : null;
+}
+function siteEventEmpty(status, extra) {
+  return new Response(null, { status, headers: { "Cache-Control": "no-store", ...extra } });
+}
+function siteEventInsert(db, row) {
+  return db.prepare(
+    "INSERT INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(row.id, row.name, row.path, row.props, row.occurred_at, row.sid).run();
+}
+// One browser event in, one contract row out; this route never answers 404.
+async function receiveSiteEvent(request, env) {
+  if (request.method !== "POST") return siteEventEmpty(405, {"Allow": "POST"});
+  let body;
+  try {
+    body = await request.text();
+  } catch {
+    return siteEventEmpty(400);
+  }
+  if (body.length > SITE_EVENT_BODY_LIMIT) return siteEventEmpty(413);
+  let payload;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    return siteEventEmpty(400);
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return siteEventEmpty(400);
+  const name = payload.name;
+  const page = payload.path;
+  if (typeof name !== "string" || !SITE_EVENT_NAME.test(name)) return siteEventEmpty(400);
+  if (typeof page !== "string" || !page.trim()) return siteEventEmpty(400);
+  if (SITE_EVENT_WORKER_ONLY.has(name)) return siteEventEmpty(400);
+  const db = env.ACCOUNTS_DB || env.DB;
+  if (!db) return siteEventEmpty(503);
+  const row = {
+    id: siteEventId(),
+    name,
+    path: page.trim().slice(0, SITE_EVENT_PATH_LIMIT),
+    props: siteEventProps(payload.props),
+    occurred_at: new Date().toISOString(),
+    sid: typeof payload.sid === "string" && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null
+  };
+  try {
+    await siteEventInsert(db, row);
+  } catch (error) {
+    // The migration creates the table; a fresh database may still be waiting for it.
+    try {
+      await db.prepare(SITE_EVENT_SCHEMA).run();
+      await siteEventInsert(db, row);
+    } catch (retryError) {
+      console.error("Unable to record site event", retryError && retryError.message);
+      return siteEventEmpty(503);
+    }
+  }
+  if (Math.random() < 0.01) {
+    try {
+      await db.prepare("DELETE FROM shipsite_events WHERE occurred_at < ?").bind(new Date(Date.now() - SITE_EVENT_RETENTION_MS).toISOString()).run();
+    } catch {}
+  }
+  return siteEventEmpty(204);
+}
+
 // worker.mjs
 var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/tts/edge") return handleCloudVoice(request, url, env);
     if (url.pathname === "/api/tts/voices") return handleCloudVoiceCatalog(url, env);
+    if (url.pathname === "/api/_site/events") return receiveSiteEvent(request, env);
     if (url.pathname === "/api/test/waffo/webhook") return receiveTestWebhook(request, env);
     if (url.pathname === "/api/waffo/webhook") return url.origin === env.AUTH_ORIGIN ? receiveLiveWebhook(request, env) : Response.json({ error: "Webhook unavailable" }, { status: 503 });
     if (url.pathname.startsWith("/api/account/") || url.pathname.startsWith("/api/admin/") || url.pathname === "/api/test/waffo/checkout" || url.pathname === "/api/waffo/checkout") {

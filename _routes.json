@@ -6,7 +6,8 @@
     "/api/admin/*",
     "/api/test/waffo/*",
     "/api/waffo/*",
-    "/api/tts/*"
+    "/api/tts/*",
+    "/api/_site/events"
   ],
   "exclude": []
 }
