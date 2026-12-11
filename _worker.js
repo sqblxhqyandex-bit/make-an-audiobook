@@ -213,8 +213,6 @@ async function saveSignedInUser(db, account) {
 }
 
 // node_modules/@waffo/pancake-ts/dist/index.js
-import { createHash, createPrivateKey, createPublicKey, createSign } from "crypto";
-import { createVerify } from "crypto";
 var WaffoPancakeError = class extends Error {
   status;
   errors;
@@ -309,11 +307,6 @@ ${footer}`;
 ${wrapped}
 ${PKCS8_FOOTER}`;
   }
-  try {
-    createPrivateKey(pem);
-  } catch {
-    throw new Error("Private key could not be parsed. Ensure it is a valid RSA private key in PKCS#8 or PKCS#1 (PEM) format.");
-  }
   return pem;
 }
 function normalizePublicKey(raw) {
@@ -346,22 +339,67 @@ ${footer}`;
 ${wrapped}
 ${SPKI_FOOTER}`;
   }
-  try {
-    createPublicKey(pem);
-  } catch {
-    throw new Error("Public key could not be parsed. Ensure it is a valid RSA public key in SPKI or PKCS#1 (PEM) format.");
-  }
   return pem;
 }
-function signRequest(method, path, timestamp, body, privateKey) {
-  const bodyHash = createHash("sha256").update(body).digest("base64");
+function pemBody(pem) {
+  return String(pem).replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\s+/g, "");
+}
+function pemBytes(pem) {
+  const binary = atob(pemBody(pem));
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+function base64Of(bytes) {
+  const view = new Uint8Array(bytes);
+  let binary = "";
+  for (let index = 0; index < view.length; index += 1) binary += String.fromCharCode(view[index]);
+  return btoa(binary);
+}
+// A PKCS#1 private key (BEGIN RSA PRIVATE KEY) wrapped as PKCS#8, the shape
+// Web Crypto imports. A PKCS#8 key is used as it is.
+function pkcs8FromPkcs1(der) {
+  const length = der.length;
+  const header = [
+    0x30, 0x82, (length + 22) >> 8 & 255, (length + 22) & 255,
+    0x02, 0x01, 0x00,
+    0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00,
+    0x04, 0x82, length >> 8 & 255, length & 255
+  ];
+  const out = new Uint8Array(header.length + length);
+  out.set(header, 0);
+  out.set(der, header.length);
+  return out;
+}
+// The matching wrap for BEGIN RSA PUBLIC KEY, into an SPKI key.
+function spkiFromPkcs1(der) {
+  const length = der.length;
+  const header = [
+    0x30, 0x82, (length + 20) >> 8 & 255, (length + 20) & 255,
+    0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00,
+    0x03, 0x82, length + 1 >> 8 & 255, (length + 1) & 255, 0x00
+  ];
+  const out = new Uint8Array(header.length + length);
+  out.set(header, 0);
+  out.set(der, header.length);
+  return out;
+}
+function rsaPrivateKeyBytes(pem) {
+  const der = pemBytes(pem);
+  return /BEGIN RSA PRIVATE KEY/.test(String(pem)) ? pkcs8FromPkcs1(der) : der;
+}
+function rsaPublicKeyBytes(pem) {
+  const der = pemBytes(pem);
+  return /BEGIN RSA PUBLIC KEY/.test(String(pem)) ? spkiFromPkcs1(der) : der;
+}
+var RSA_ALGORITHM = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+// Web Crypto signs the same canonical request the Node helper did.
+async function signRequest(method, path, timestamp, body, privateKey) {
+  const bodyHash = base64Of(await crypto.subtle.digest("SHA-256", encoder.encode(body)));
   const canonicalRequest = `${method}
 ${path}
 ${timestamp}
 ${bodyHash}`;
-  const sign = createSign("sha256");
-  sign.update(canonicalRequest);
-  return sign.sign(privateKey, "base64");
+  const key = await crypto.subtle.importKey("pkcs8", rsaPrivateKeyBytes(privateKey), RSA_ALGORITHM, false, ["sign"]);
+  return base64Of(await crypto.subtle.sign(RSA_ALGORITHM, key, encoder.encode(canonicalRequest)));
 }
 var DEFAULT_BASE_URL2 = "https://api.waffo.ai";
 var HttpClient = class {
@@ -395,7 +433,7 @@ var HttpClient = class {
   async post(path, body, options) {
     const bodyStr = JSON.stringify(body);
     const timestamp = Math.floor(Date.now() / 1e3).toString();
-    const signature = signRequest("POST", path, timestamp, bodyStr, this.privateKey);
+    const signature = await signRequest("POST", path, timestamp, bodyStr, this.privateKey);
     const headers = {
       "Content-Type": "application/json",
       "X-Merchant-Id": this.merchantId,
@@ -1876,10 +1914,10 @@ function parseSignatureHeader(header) {
   }
   return { t, v1 };
 }
-function rsaVerify(signatureInput, v1, publicKey) {
-  const verifier = createVerify("RSA-SHA256");
-  verifier.update(signatureInput);
-  return verifier.verify(publicKey, v1, "base64");
+async function rsaVerify(signatureInput, v1, publicKey) {
+  const key = await crypto.subtle.importKey("spki", rsaPublicKeyBytes(publicKey), RSA_ALGORITHM, false, ["verify"]);
+  const signature = Uint8Array.from(atob(v1), (character) => character.charCodeAt(0));
+  return crypto.subtle.verify(RSA_ALGORITHM, key, signature, encoder.encode(signatureInput));
 }
 function resolveKeyForEnv(env, configKeys) {
   if (typeof configKeys === "string") {
@@ -1888,17 +1926,18 @@ function resolveKeyForEnv(env, configKeys) {
   if (configKeys?.[env]) {
     return normalizePublicKey(configKeys[env]);
   }
-  const envSpecific = env === "test" ? process.env.WAFFO_WEBHOOK_TEST_PUBLIC_KEY : process.env.WAFFO_WEBHOOK_PROD_PUBLIC_KEY;
+  const variables = typeof process !== "undefined" && process.env ? process.env : {};
+  const envSpecific = env === "test" ? variables.WAFFO_WEBHOOK_TEST_PUBLIC_KEY : variables.WAFFO_WEBHOOK_PROD_PUBLIC_KEY;
   if (envSpecific) {
     return normalizePublicKey(envSpecific);
   }
-  const generic = process.env.WAFFO_WEBHOOK_PUBLIC_KEY;
+  const generic = variables.WAFFO_WEBHOOK_PUBLIC_KEY;
   if (generic) {
     return normalizePublicKey(generic);
   }
   return env === "test" ? TEST_PUBLIC_KEY : PROD_PUBLIC_KEY;
 }
-function verifyWebhook(payload, signatureHeader, options) {
+async function verifyWebhook(payload, signatureHeader, options) {
   if (!signatureHeader) {
     throw new Error("Missing X-Waffo-Signature header");
   }
@@ -1922,7 +1961,7 @@ function verifyWebhook(payload, signatureHeader, options) {
   const directKey = options?.publicKey;
   if (directKey) {
     const normalizedKey = normalizePublicKey(directKey);
-    if (!rsaVerify(signatureInput, v1, normalizedKey)) {
+    if (!await rsaVerify(signatureInput, v1, normalizedKey)) {
       throw new Error("Invalid webhook signature (custom key)");
     }
   } else {
@@ -1930,14 +1969,14 @@ function verifyWebhook(payload, signatureHeader, options) {
     const env = options?.environment;
     if (env === "test" || env === "prod") {
       const key = resolveKeyForEnv(env, configKeys);
-      if (!rsaVerify(signatureInput, v1, key)) {
+      if (!await rsaVerify(signatureInput, v1, key)) {
         throw new Error(`Invalid webhook signature (${env} key)`);
       }
     } else {
       const prodKey = resolveKeyForEnv("prod", configKeys);
-      if (!rsaVerify(signatureInput, v1, prodKey)) {
+      if (!await rsaVerify(signatureInput, v1, prodKey)) {
         const testKey = resolveKeyForEnv("test", configKeys);
-        if (!rsaVerify(signatureInput, v1, testKey)) {
+        if (!await rsaVerify(signatureInput, v1, testKey)) {
           throw new Error("Invalid webhook signature (tried both prod and test keys)");
         }
       }
@@ -2420,7 +2459,7 @@ async function handleCloudVoiceCatalog(url, env) {
 }
 
 // site-events.mjs
-The site's own event record: one browser event in, one contract row out.
+// The site's own event record: one browser event in, one contract row out.
 const SITE_EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
 const SITE_EVENT_ID = /^evt_[a-f0-9]{16}$/;
 const SITE_EVENT_SID = /^[a-f0-9]{16}$/;
