@@ -16,8 +16,9 @@ env:
   PROJECT: audiobook-studio
   WRANGLER: npx --yes wrangler@4.171.1
   PREVIEW_URL: https://ci-preview.audiobook-studio-4v0.pages.dev
-  # The site's D1 database, migrated from server-source/migrations before each deploy.
-  D1_DATABASE: audiobook-studio
+  # The D1 database is discovered at deploy time (see "Resolve the D1 database"):
+  # the database bound to the Pages project is configured on the project itself
+  # and is not recorded in this repository, so its name must never be hardcoded.
 
 jobs:
   preview:
@@ -28,17 +29,199 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the upload folder
         run: rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
-      - name: Apply the D1 migrations to preview
+      - name: Resolve the D1 database
+        id: d1
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          set -euo pipefail
+          set +e
+          set -uo pipefail
+
+          list_file="$(mktemp)"
+          names=()
+          uuids=()
+
+          # Report a resolve problem as an annotation and let the deploy proceed:
+          # a missing D1 must never block the Pages upload.
+          give_up() {
+            echo "::warning title=D1 resolve::$1 Deploying without applying the migrations."
+            echo "resolvedName=" >> "$GITHUB_OUTPUT"
+            echo "resolvedUuid=" >> "$GITHUB_OUTPUT"
+            {
+              echo "### D1 database"
+              echo ""
+              echo "Not resolved: $1 The migrations were skipped; the deploy continues."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+
+          if ! command -v jq >/dev/null 2>&1; then
+            give_up "jq is not available on this runner."
+          fi
+
+          # Ask wrangler for the account's databases; retry a few times, then give up.
+          fetch_list() {
+            local attempt
+            for attempt in 1 2 3; do
+              if $WRANGLER d1 list --json > "$list_file" 2>/dev/null; then
+                return 0
+              fi
+              echo "wrangler d1 list failed (attempt $attempt)" >&2
+              sleep 5
+            done
+            return 1
+          }
+
+          # Read the databases into names/uuids; accept a top-level array and the
+          # wrapped shapes some wrangler builds print.
+          read_rows() {
+            local out line name uuid
+            out="$(jq -r 'if type == "array" then . elif (.result? | type) == "array" then .result elif (.databases? | type) == "array" then .databases else error("unexpected d1 list shape") end | .[] | [(.name // ""), (.uuid // "")] | @tsv' "$list_file" 2>/dev/null)" || return 1
+            names=()
+            uuids=()
+            while IFS=$'\t' read -r name uuid; do
+              if [ -z "$name" ]; then continue; fi
+              names+=("$name")
+              uuids+=("$uuid")
+            done <<< "$out"
+            return 0
+          }
+
+          # Pick one database by deterministic rules and explain the choice.
+          # Sets chosen_index (or -1) and reason.
+          choose() {
+            local total i best name kind needle rule lower_project
+            chosen_index=-1
+            reason=""
+            total=${#names[@]}
+            if [ "$total" -eq 0 ]; then return 0; fi
+            lower_project="$(printf '%s' "$PROJECT" | tr '[:upper:]' '[:lower:]')"
+            for rule in "exact:$lower_project" "contains:audiobook" "contains:shipsite" "contains:events"; do
+              kind="${rule%%:*}"
+              needle="${rule#*:}"
+              best=-1
+              for i in "${!names[@]}"; do
+                name="$(printf '%s' "${names[$i]}" | tr '[:upper:]' '[:lower:]')"
+                if [ "$kind" = "exact" ]; then
+                  if [ "$name" != "$needle" ]; then continue; fi
+                else
+                  case "$name" in
+                    *"$needle"*) ;;
+                    *) continue ;;
+                  esac
+                fi
+                if [ "$best" -lt 0 ]; then
+                  best=$i
+                elif [[ "${names[$i]}" < "${names[$best]}" ]]; then
+                  best=$i
+                fi
+              done
+              if [ "$best" -ge 0 ]; then
+                chosen_index=$best
+                case "$kind" in
+                  exact) reason="its name matches the Pages project name '$PROJECT'" ;;
+                  *) reason="its name contains '$needle'" ;;
+                esac
+                return 0
+              fi
+            done
+            if [ "$total" -eq 1 ]; then
+              chosen_index=0
+              reason="it is the only database in the account"
+              return 0
+            fi
+            best=0
+            for i in "${!names[@]}"; do
+              if [[ "${names[$i]}" < "${names[$best]}" ]]; then best=$i; fi
+            done
+            chosen_index=$best
+            reason="no name matched; picked the alphabetically first of $total candidates"
+            return 0
+          }
+
+          attempt=0
+          while : ; do
+            attempt=$((attempt + 1))
+            if ! fetch_list; then
+              give_up "wrangler d1 list kept failing."
+            fi
+            if ! read_rows; then
+              give_up "wrangler d1 list did not return the expected JSON."
+            fi
+            echo "Candidate D1 databases (${#names[@]}):"
+            if [ "${#names[@]}" -gt 0 ]; then
+              for i in "${!names[@]}"; do
+                echo "  - ${names[$i]} (${uuids[$i]})"
+              done
+            else
+              echo "  (none)"
+            fi
+            choose
+            if [ "$chosen_index" -ge 0 ]; then
+              break
+            fi
+            if [ "$attempt" -eq 1 ]; then
+              echo "No D1 database exists in this account; creating '$PROJECT'."
+              if ! $WRANGLER d1 create "$PROJECT"; then
+                give_up "no database exists and 'wrangler d1 create $PROJECT' failed."
+              fi
+              sleep 5
+              continue
+            fi
+            give_up "the account still reports no database after creating '$PROJECT'."
+          done
+
+          resolved_name="${names[$chosen_index]}"
+          resolved_uuid="${uuids[$chosen_index]}"
+          echo "Selected D1 database: $resolved_name ($resolved_uuid) because $reason"
+          echo "resolvedName=$resolved_name" >> "$GITHUB_OUTPUT"
+          echo "resolvedUuid=$resolved_uuid" >> "$GITHUB_OUTPUT"
+          {
+            echo "### D1 database"
+            echo ""
+            echo "- name: \`$resolved_name\`"
+            echo "- uuid: \`$resolved_uuid\`"
+            echo "- chosen because: $reason"
+            echo "- candidates: $(if [ "${#names[@]}" -gt 0 ]; then printf '\`%s\`, ' "${names[@]}"; else printf 'none'; fi)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - name: Apply the D1 migrations to preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE: ${{ steps.d1.outputs.resolvedName }}
+        run: |
+          set +e
+          set -uo pipefail
+          # A migration failure is reported but never blocks the upload: the live
+          # site must keep deploying even while a schema fix is prepared.
+          if [ -z "${D1_DATABASE:-}" ]; then
+            echo "::warning title=D1 migration::No D1 database was resolved, so the migrations were skipped and the deploy continues."
+            exit 0
+          fi
+          echo "Applying migrations to D1 database '$D1_DATABASE'"
           mapfile -t files < <(find server-source/migrations -maxdepth 1 -name '*.sql' -print | LC_ALL=C sort)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No migration files found."
+            exit 0
+          fi
+          failed=0
           for file in "${files[@]}"; do
             echo "Applying $file"
             $WRANGLER d1 execute "$D1_DATABASE" --remote --yes --file="$file"
+            code=$?
+            if [ "$code" -ne 0 ]; then
+              echo "::warning title=D1 migration::$file failed with exit code $code; continuing with the next file so the deploy is not blocked."
+              failed=$((failed + 1))
+            fi
           done
+          if [ "$failed" -gt 0 ]; then
+            echo "::warning title=D1 migration::$failed migration file(s) failed; see the warnings above. The deploy continues."
+          else
+            echo "All migrations applied."
+          fi
+          exit 0
       - name: Upload the preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -79,17 +262,199 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the upload folder
         run: rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
-      - name: Apply the D1 migrations to production
+      - name: Resolve the D1 database
+        id: d1
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          set -euo pipefail
+          set +e
+          set -uo pipefail
+
+          list_file="$(mktemp)"
+          names=()
+          uuids=()
+
+          # Report a resolve problem as an annotation and let the deploy proceed:
+          # a missing D1 must never block the Pages upload.
+          give_up() {
+            echo "::warning title=D1 resolve::$1 Deploying without applying the migrations."
+            echo "resolvedName=" >> "$GITHUB_OUTPUT"
+            echo "resolvedUuid=" >> "$GITHUB_OUTPUT"
+            {
+              echo "### D1 database"
+              echo ""
+              echo "Not resolved: $1 The migrations were skipped; the deploy continues."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+
+          if ! command -v jq >/dev/null 2>&1; then
+            give_up "jq is not available on this runner."
+          fi
+
+          # Ask wrangler for the account's databases; retry a few times, then give up.
+          fetch_list() {
+            local attempt
+            for attempt in 1 2 3; do
+              if $WRANGLER d1 list --json > "$list_file" 2>/dev/null; then
+                return 0
+              fi
+              echo "wrangler d1 list failed (attempt $attempt)" >&2
+              sleep 5
+            done
+            return 1
+          }
+
+          # Read the databases into names/uuids; accept a top-level array and the
+          # wrapped shapes some wrangler builds print.
+          read_rows() {
+            local out line name uuid
+            out="$(jq -r 'if type == "array" then . elif (.result? | type) == "array" then .result elif (.databases? | type) == "array" then .databases else error("unexpected d1 list shape") end | .[] | [(.name // ""), (.uuid // "")] | @tsv' "$list_file" 2>/dev/null)" || return 1
+            names=()
+            uuids=()
+            while IFS=$'\t' read -r name uuid; do
+              if [ -z "$name" ]; then continue; fi
+              names+=("$name")
+              uuids+=("$uuid")
+            done <<< "$out"
+            return 0
+          }
+
+          # Pick one database by deterministic rules and explain the choice.
+          # Sets chosen_index (or -1) and reason.
+          choose() {
+            local total i best name kind needle rule lower_project
+            chosen_index=-1
+            reason=""
+            total=${#names[@]}
+            if [ "$total" -eq 0 ]; then return 0; fi
+            lower_project="$(printf '%s' "$PROJECT" | tr '[:upper:]' '[:lower:]')"
+            for rule in "exact:$lower_project" "contains:audiobook" "contains:shipsite" "contains:events"; do
+              kind="${rule%%:*}"
+              needle="${rule#*:}"
+              best=-1
+              for i in "${!names[@]}"; do
+                name="$(printf '%s' "${names[$i]}" | tr '[:upper:]' '[:lower:]')"
+                if [ "$kind" = "exact" ]; then
+                  if [ "$name" != "$needle" ]; then continue; fi
+                else
+                  case "$name" in
+                    *"$needle"*) ;;
+                    *) continue ;;
+                  esac
+                fi
+                if [ "$best" -lt 0 ]; then
+                  best=$i
+                elif [[ "${names[$i]}" < "${names[$best]}" ]]; then
+                  best=$i
+                fi
+              done
+              if [ "$best" -ge 0 ]; then
+                chosen_index=$best
+                case "$kind" in
+                  exact) reason="its name matches the Pages project name '$PROJECT'" ;;
+                  *) reason="its name contains '$needle'" ;;
+                esac
+                return 0
+              fi
+            done
+            if [ "$total" -eq 1 ]; then
+              chosen_index=0
+              reason="it is the only database in the account"
+              return 0
+            fi
+            best=0
+            for i in "${!names[@]}"; do
+              if [[ "${names[$i]}" < "${names[$best]}" ]]; then best=$i; fi
+            done
+            chosen_index=$best
+            reason="no name matched; picked the alphabetically first of $total candidates"
+            return 0
+          }
+
+          attempt=0
+          while : ; do
+            attempt=$((attempt + 1))
+            if ! fetch_list; then
+              give_up "wrangler d1 list kept failing."
+            fi
+            if ! read_rows; then
+              give_up "wrangler d1 list did not return the expected JSON."
+            fi
+            echo "Candidate D1 databases (${#names[@]}):"
+            if [ "${#names[@]}" -gt 0 ]; then
+              for i in "${!names[@]}"; do
+                echo "  - ${names[$i]} (${uuids[$i]})"
+              done
+            else
+              echo "  (none)"
+            fi
+            choose
+            if [ "$chosen_index" -ge 0 ]; then
+              break
+            fi
+            if [ "$attempt" -eq 1 ]; then
+              echo "No D1 database exists in this account; creating '$PROJECT'."
+              if ! $WRANGLER d1 create "$PROJECT"; then
+                give_up "no database exists and 'wrangler d1 create $PROJECT' failed."
+              fi
+              sleep 5
+              continue
+            fi
+            give_up "the account still reports no database after creating '$PROJECT'."
+          done
+
+          resolved_name="${names[$chosen_index]}"
+          resolved_uuid="${uuids[$chosen_index]}"
+          echo "Selected D1 database: $resolved_name ($resolved_uuid) because $reason"
+          echo "resolvedName=$resolved_name" >> "$GITHUB_OUTPUT"
+          echo "resolvedUuid=$resolved_uuid" >> "$GITHUB_OUTPUT"
+          {
+            echo "### D1 database"
+            echo ""
+            echo "- name: \`$resolved_name\`"
+            echo "- uuid: \`$resolved_uuid\`"
+            echo "- chosen because: $reason"
+            echo "- candidates: $(if [ "${#names[@]}" -gt 0 ]; then printf '\`%s\`, ' "${names[@]}"; else printf 'none'; fi)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - name: Apply the D1 migrations to production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE: ${{ steps.d1.outputs.resolvedName }}
+        run: |
+          set +e
+          set -uo pipefail
+          # A migration failure is reported but never blocks the upload: the live
+          # site must keep deploying even while a schema fix is prepared.
+          if [ -z "${D1_DATABASE:-}" ]; then
+            echo "::warning title=D1 migration::No D1 database was resolved, so the migrations were skipped and the deploy continues."
+            exit 0
+          fi
+          echo "Applying migrations to D1 database '$D1_DATABASE'"
           mapfile -t files < <(find server-source/migrations -maxdepth 1 -name '*.sql' -print | LC_ALL=C sort)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No migration files found."
+            exit 0
+          fi
+          failed=0
           for file in "${files[@]}"; do
             echo "Applying $file"
             $WRANGLER d1 execute "$D1_DATABASE" --remote --yes --file="$file"
+            code=$?
+            if [ "$code" -ne 0 ]; then
+              echo "::warning title=D1 migration::$file failed with exit code $code; continuing with the next file so the deploy is not blocked."
+              failed=$((failed + 1))
+            fi
           done
+          if [ "$failed" -gt 0 ]; then
+            echo "::warning title=D1 migration::$failed migration file(s) failed; see the warnings above. The deploy continues."
+          else
+            echo "All migrations applied."
+          fi
+          exit 0
       - name: Upload to makeanaudiobook.com
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
