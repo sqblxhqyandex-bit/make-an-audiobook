@@ -66,6 +66,8 @@
 
   function install(analyticsTags) {
     if (!analyticsTags || typeof analyticsTags !== 'object') return;
+    // lib/site-config.json is the single home of these ids; expose what was read.
+    window.ShipsiteAnalyticsTags = analyticsTags;
     if (analyticsTags.ga4) loadGa4(analyticsTags.ga4);
     if (analyticsTags.clarity) loadClarity(analyticsTags.clarity);
     if (analyticsTags.gtm) loadGtm(analyticsTags.gtm);
