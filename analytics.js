@@ -5,14 +5,30 @@
   let config;try{config=JSON.parse(settings.dataset.analyticsConfig);}catch{return;}
   const providers=config.providers||{},button=settings.querySelector('[data-consent="analytics"]'),decline=settings.querySelector('[data-consent="decline"]'),isBanner=settings.classList.contains('consent-bar');
   const key='audiobook-analytics-consent',route=location.origin+location.pathname;
-  const actions=new Set(['import_succeeded','import_failed','text_paste_succeeded','text_paste_failed','chapters_confirmed','voice_preview_played','text_preview_played','generation_started','generation_succeeded','generation_failed','generation_canceled','download_clicked','sample_download_clicked',"pp_v1_view","pp_v1_entry_done","pp_v1_entry_footer","pp_v1_voice_seen","pp_v1_voice_open","pp_v1_voice_p1","pp_v1_voice_p2","pp_v1_voice_p3","pp_v1_voice_none","pp_v1_cast_seen","pp_v1_cast_open","pp_v1_cast_p1","pp_v1_cast_p2","pp_v1_cast_p3","pp_v1_cast_none","pp_v1_bundle_seen","pp_v1_bundle_open","pp_v1_bundle_p1","pp_v1_bundle_p2","pp_v1_bundle_p3","pp_v1_bundle_none","pp_v1_cloud_seen","pp_v1_cloud_open","pp_v1_cloud_p1","pp_v1_cloud_p2","pp_v1_cloud_p3","pp_v1_cloud_none","pp_v1_text_seen","pp_v1_text_open","pp_v1_text_p1","pp_v1_text_p2","pp_v1_text_p3","pp_v1_text_none","pp_v1_translate_seen","pp_v1_translate_open","pp_v1_translate_p1","pp_v1_translate_p2","pp_v1_translate_p3","pp_v1_translate_none"]);
+  const actions=new Set(['tool_view','source_added','chapter_selected','voice_selected','generation_completed','export_started','export_completed','export_failed','tool_blocked','import_succeeded','import_failed','text_paste_succeeded','text_paste_failed','chapters_confirmed','voice_preview_played','text_preview_played','generation_started','generation_succeeded','generation_failed','generation_canceled','download_clicked','sample_download_clicked',"pp_v1_view","pp_v1_entry_done","pp_v1_entry_footer","pp_v1_voice_seen","pp_v1_voice_open","pp_v1_voice_p1","pp_v1_voice_p2","pp_v1_voice_p3","pp_v1_voice_none","pp_v1_cast_seen","pp_v1_cast_open","pp_v1_cast_p1","pp_v1_cast_p2","pp_v1_cast_p3","pp_v1_cast_none","pp_v1_bundle_seen","pp_v1_bundle_open","pp_v1_bundle_p1","pp_v1_bundle_p2","pp_v1_bundle_p3","pp_v1_bundle_none","pp_v1_cloud_seen","pp_v1_cloud_open","pp_v1_cloud_p1","pp_v1_cloud_p2","pp_v1_cloud_p3","pp_v1_cloud_none","pp_v1_text_seen","pp_v1_text_open","pp_v1_text_p1","pp_v1_text_p2","pp_v1_text_p3","pp_v1_text_none","pp_v1_translate_seen","pp_v1_translate_open","pp_v1_translate_p1","pp_v1_translate_p2","pp_v1_translate_p3","pp_v1_translate_none"]);
   const safe=fn=>{try{return fn();}catch{}};
   const read=()=>safe(()=>localStorage.getItem(key))==='yes';
-  let allowed=false,pageviewSent=false,frame=null,frameReady=false,frameEvents=[],frameNonce='';
+  // Funnel steps carry only fixed, allow-listed props: never book text, titles or file names.
+  const surface=(()=>{const path=safe(()=>location.pathname.replace(/\/+$/,''))||'/';return !path||path==='/'?'home':path.slice(1).replace(/[^a-z0-9-]+/gi,'-').toLowerCase().slice(0,48)||'home';})();
+  const propKeys=new Set(['step','origin','source','kind','format','files','chapters','index','voice','speed','path','duration','reason','result']);
+  const cleanValue=value=>{
+    if(typeof value==='number')return Number.isFinite(value)?Math.round(value*100)/100:undefined;
+    if(typeof value==='boolean')return value;
+    if(typeof value!=='string')return undefined;
+    return value.toLowerCase().replace(/[^a-z0-9._:-]+/g,'-').replace(/^[-._:]+|[-._:]+$/g,'').slice(0,48)||undefined;
+  };
+  function cleanProps(extra){
+    const props={surface};
+    if(!extra||typeof extra!=='object')return props;
+    for(const [key,value] of Object.entries(extra)){if(!propKeys.has(key))continue;const cleaned=cleanValue(value);if(cleaned!==undefined)props[key]=cleaned;}
+    return props;
+  }
+  let allowed=false,pageviewSent=false,frame=null,frameReady=false,frameEvents=[],frameNonce='',queued=[];
   let clarityStarted=false,clarityReady=false,clarityEpoch=0,clarityPending=null,clarityPromise=null;
-  function plausible(name){
+  function plausible(name,props){
     if(!allowed||!providers.plausible)return;
     const event={name,domain:providers.plausible.domain,url:route};
+    if(props&&typeof props==='object')event.props=props;
     safe(()=>{const r=new URL(document.referrer);if(r.origin!==location.origin&&['http:','https:'].includes(r.protocol))event.referrer=r.origin;});
     safe(()=>fetch(providers.plausible.apiEndpoint||'https://plausible.io/api/event',{method:'POST',mode:'no-cors',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify(event)}).catch(()=>{}));
   }
@@ -90,14 +106,21 @@
   function update(value){
     allowed=value;
     if(button){button.textContent=allowed?'Turn off analytics':'Allow analytics';button.setAttribute('aria-pressed',String(allowed));}
-    if(!allowed){unmountFrame();stopClarity();return;}
+    if(!allowed){unmountFrame();stopClarity();queued=[];return;}
     if(!pageviewSent){plausible('pageview');pageviewSent=true;}
     safe(mountFrame);void startClarity();
+    for(const [name,props] of queued.splice(0))deliver(name,props);
   }
-  window.trackAudiobookEvent=name=>{
-    if(!allowed||!actions.has(name))return;
-    safe(()=>plausible(name));safe(()=>frameEvent(name));
+  function deliver(name,props){
+    safe(()=>plausible(name,props));safe(()=>frameEvent(name));
     if(clarityStarted)safe(()=>window.clarity('event',name));
+  }
+  // One shared emitter for every funnel step. It never throws and never blocks the tool.
+  window.trackAudiobookEvent=(name,extra)=>{
+    if(typeof name!=='string'||!actions.has(name))return;
+    const props=safe(()=>cleanProps(extra))||{surface};
+    if(allowed){deliver(name,props);return;}
+    if(queued.length<25)queued.push([name,props]);
   };
   button?.addEventListener('click',()=>{safe(()=>localStorage.setItem(key,allowed?'no':'yes'));update(!allowed);setBar(false);});
   decline?.addEventListener('click',()=>{safe(()=>localStorage.setItem(key,'no'));update(false);setBar(false);});

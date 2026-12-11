@@ -7,5 +7,12 @@
       "src": "https://plausible.shipsolo.io/js/script.js",
       "domain": "makeanaudiobook.com"
     }
-  }
+  },
+  "routes": [
+    {
+      "path": "/epub-to-m4b",
+      "title": "EPUB to Audiobook Converter (MP3 & M4B) — Free",
+      "description": "Turn an EPUB into an audiobook free in your browser. Chapters keep the book's reading order, you preview a voice first, then save MP3 or M4B locally."
+    }
+  ]
 }
