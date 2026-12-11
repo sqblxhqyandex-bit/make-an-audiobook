@@ -149,3 +149,111 @@ document.addEventListener('click', event => {
   const name = link.dataset.pricingEntry === 'done' ? 'pp_v1_entry_done' : link.dataset.pricingEntry === 'footer' ? 'pp_v1_entry_footer' : '';
   if (name) { try { window.trackAudiobookEvent?.(name); } catch {} }
 });
+
+/* The site's own event record: one send helper and one helper per key event.
+ *
+ * Every call POSTs {name, path, props} to the site's Worker at
+ * /api/_site/events, which stores the row in the D1 table shipsite_events. The
+ * tracker ids stay in lib/site-config.json (analyticsTags) and analytics-tags.js
+ * loads the tags from there, so no id is hardcoded in a page. Nothing here runs
+ * on script load: a call site invokes a helper at the moment the action happens,
+ * once per occurrence. checkout, purchase, refund, checkout_started and
+ * checkout_completed are the Worker's own rows (the route refuses them from a
+ * browser with a 400), so they have no helper here. The site measures in the
+ * "aggregate" mode: no sid is sent and nothing is kept in the browser.
+ */
+(() => {
+  'use strict';
+  const ENDPOINT = '/api/_site/events';
+  const NAME_PATTERN = /^[a-z][a-z0-9_]{1,39}$/;
+  const KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
+  const MAX_PROPS = 12;
+
+  const currentPath = () => {
+    try { return String(location.pathname || '/').slice(0, 128) || '/'; } catch { return '/'; }
+  };
+
+  // Short, plain values only: never what the visitor typed, uploaded or paid.
+  function cleanProps(props) {
+    const clean = {};
+    if (!props || typeof props !== 'object') return clean;
+    let kept = 0;
+    for (const [key, value] of Object.entries(props)) {
+      if (kept >= MAX_PROPS) break;
+      if (!KEY_PATTERN.test(key)) continue;
+      if (typeof value === 'boolean') { clean[key] = value; kept += 1; continue; }
+      if (typeof value === 'number') {
+        if (Number.isFinite(value)) { clean[key] = Math.round(value * 1000) / 1000; kept += 1; }
+        continue;
+      }
+      if (typeof value !== 'string') continue;
+      const text = value.toLowerCase().replace(/[^a-z0-9._:@+-]+/g, '-').replace(/^[-._:]+|[-._:]+$/g, '').slice(0, 64);
+      if (text) { clean[key] = text; kept += 1; }
+    }
+    return clean;
+  }
+
+  // The one sender. It never throws and never blocks the tool: a failed send is
+  // ignored and the page keeps working.
+  function send(name, path, props) {
+    const eventName = typeof name === 'string' ? name.trim() : '';
+    if (!NAME_PATTERN.test(eventName)) return false;
+    const body = JSON.stringify({
+      name: eventName,
+      path: typeof path === 'string' && path ? path.slice(0, 128) : currentPath(),
+      props: cleanProps(props),
+    });
+    try {
+      const blob = new Blob([body], { type: 'application/json' });
+      if (typeof navigator.sendBeacon === 'function' && navigator.sendBeacon(ENDPOINT, blob)) return true;
+    } catch { /* fall through to fetch */ }
+    try {
+      // A keepalive fetch whose response is never read keeps the page from going
+      // network-idle, so cancel the body and swallow every error.
+      fetch(ENDPOINT, { method: 'POST', body, keepalive: true, credentials: 'omit', headers: { 'Content-Type': 'application/json' } })
+        .then(response => response.body?.cancel().catch(() => {}))
+        .catch(() => {});
+    } catch { /* measurement never blocks the page */ }
+    return true;
+  }
+
+  // page_view carries {entrance: true} when it opens a visit, plus the other
+  // host the visit came from and the page's utm_source when there is one.
+  function pageView(props) {
+    const extra = Object.assign({}, props);
+    let referrerHost = '';
+    try { if (document.referrer) referrerHost = new URL(document.referrer).hostname || ''; } catch { referrerHost = ''; }
+    const external = !!referrerHost && referrerHost !== location.hostname;
+    let reloaded = false;
+    try { reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload'; } catch { reloaded = false; }
+    if (extra.entrance === undefined) extra.entrance = !reloaded && (!referrerHost || external);
+    if (external && extra.referrer === undefined) extra.referrer = referrerHost;
+    let utmSource = '';
+    try { utmSource = new URLSearchParams(location.search).get('utm_source') || ''; } catch { utmSource = ''; }
+    if (utmSource && extra.utm_source === undefined) extra.utm_source = utmSource;
+    return send('page_view', currentPath(), extra);
+  }
+
+  const taskStart = props => send('task_start', currentPath(), props);
+  const taskComplete = props => send('task_complete', currentPath(), props);
+  const taskError = props => send('task_error', currentPath(), props);
+  const exportResult = props => send('export', currentPath(), props);
+  const toolJob = props => send('tool_job', currentPath(), props);
+  const firstPaidUse = props => send('first_paid_use', currentPath(), props);
+  const paywallShown = props => send('paywall_shown', currentPath(), props);
+  const ctaClick = props => send('cta_click', currentPath(), props);
+
+  window.shipsiteEvents = {
+    send,
+    page_view: pageView,
+    task_start: taskStart,
+    task_complete: taskComplete,
+    task_error: taskError,
+    export: exportResult,
+    tool_job: toolJob,
+    first_paid_use: firstPaidUse,
+    paywall_shown: paywallShown,
+    cta_click: ctaClick,
+  };
+})();
+
