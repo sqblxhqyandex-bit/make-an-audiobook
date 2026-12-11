@@ -16,6 +16,10 @@ env:
   PROJECT: audiobook-studio
   WRANGLER: npx --yes wrangler@4.171.1
   PREVIEW_URL: https://ci-preview.audiobook-studio-4v0.pages.dev
+  # The D1 database the site's Worker binds as DB. No new secret: the name and
+  # (optionally) the id come from repository variables, with the project's own
+  # name as the default.
+  D1_DATABASE: ${{ vars.CLOUDFLARE_D1_DATABASE || 'audiobook-studio' }}
 
 jobs:
   preview:
@@ -24,6 +28,33 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Apply the D1 migrations
+        # server-source/migrations/*.sql, in filename order, before the Worker
+        # and the pages that use it. Wrangler records what it applied, so the
+        # preview run first and the production run after it are both safe.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${D1_DATABASE_ID:-}" ]; then
+            D1_DATABASE_ID=$(curl -sS --fail \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?name=$D1_DATABASE" \
+              | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const body = JSON.parse(s); const db = (body.result || []).find((x) => x.name === process.env.D1_DATABASE); if (!db) { console.error("No D1 database named " + process.env.D1_DATABASE); process.exit(1); } process.stdout.write(db.uuid); });')
+          fi
+          config="$RUNNER_TEMP/shipsite-d1.toml"
+          {
+            printf 'name = "%s"\n' "$PROJECT"
+            printf 'compatibility_date = "2024-01-01"\n'
+            printf 'migrations_dir = "%s"\n' "$GITHUB_WORKSPACE/server-source/migrations"
+            printf '[[d1_databases]]\n'
+            printf 'binding = "DB"\n'
+            printf 'database_name = "%s"\n' "$D1_DATABASE"
+            printf 'database_id = "%s"\n' "$D1_DATABASE_ID"
+          } > "$config"
+          $WRANGLER d1 migrations apply DB --remote --config "$config"
       - name: Build the upload folder
         run: rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
       - name: Upload the preview
@@ -64,6 +95,32 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Apply the D1 migrations
+        # Same migrations, same order, applied to the production database
+        # before the pages that use it go live.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${D1_DATABASE_ID:-}" ]; then
+            D1_DATABASE_ID=$(curl -sS --fail \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?name=$D1_DATABASE" \
+              | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const body = JSON.parse(s); const db = (body.result || []).find((x) => x.name === process.env.D1_DATABASE); if (!db) { console.error("No D1 database named " + process.env.D1_DATABASE); process.exit(1); } process.stdout.write(db.uuid); });')
+          fi
+          config="$RUNNER_TEMP/shipsite-d1.toml"
+          {
+            printf 'name = "%s"\n' "$PROJECT"
+            printf 'compatibility_date = "2024-01-01"\n'
+            printf 'migrations_dir = "%s"\n' "$GITHUB_WORKSPACE/server-source/migrations"
+            printf '[[d1_databases]]\n'
+            printf 'binding = "DB"\n'
+            printf 'database_name = "%s"\n' "$D1_DATABASE"
+            printf 'database_id = "%s"\n' "$D1_DATABASE_ID"
+          } > "$config"
+          $WRANGLER d1 migrations apply DB --remote --config "$config"
       - name: Build the upload folder
         run: rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
       - name: Upload to makeanaudiobook.com
