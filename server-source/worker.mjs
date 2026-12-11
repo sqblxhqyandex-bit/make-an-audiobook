@@ -49,13 +49,36 @@ function siteEventTime(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(value) ? value : new Date().toISOString();
 }
 
+const siteEventCalls = new Map();
+
+// A burst of events from one visitor is dropped rather than stored in bulk.
+function siteEventAllowed(request) {
+  const key = request.headers.get('x-shipsite-qa-visit') || request.headers.get('CF-Connecting-IP') || 'anonymous';
+  const now = Date.now();
+  if (siteEventCalls.size > 5000) siteEventCalls.clear();
+  const slot = siteEventCalls.get(key);
+  if (!slot || now - slot.start > 60000) {
+    siteEventCalls.set(key, {start: now, count: 1});
+    return true;
+  }
+  slot.count += 1;
+  return slot.count <= 300;
+}
+
 // One browser event in, one contract row out; never a 404 for this route.
 async function receiveSiteEvent(request, env) {
   if (request.method !== 'POST') return siteEventJson({error: 'Method not allowed'}, 405);
   const url = new URL(request.url);
   const origin = request.headers.get('Origin');
   if (origin && origin !== url.origin) return siteEventJson({error: 'Forbidden'}, 403);
-  const body = await request.text();
+  const declared = Number(request.headers.get('Content-Length'));
+  if (Number.isFinite(declared) && declared > SITE_EVENT_BODY_LIMIT) return siteEventJson({error: 'Payload too large'}, 413);
+  let body;
+  try {
+    body = await request.text();
+  } catch {
+    return siteEventJson({error: 'Invalid request'}, 400);
+  }
   if (body.length > SITE_EVENT_BODY_LIMIT) return siteEventJson({error: 'Payload too large'}, 413);
   let payload;
   try {
@@ -67,17 +90,36 @@ async function receiveSiteEvent(request, env) {
   const name = typeof payload.name === 'string' ? payload.name : '';
   if (!SITE_EVENT_NAME.test(name)) return siteEventJson({error: 'Invalid event name'}, 400);
   if (SITE_EVENT_WORKER_ONLY.has(name)) return siteEventJson({error: 'Event is written by the payment Worker'}, 400);
+  // The record lives in the D1 this Worker already binds, whatever its name.
   const db = env.DB || env.ACCOUNTS_DB;
   if (!db) return siteEventJson({error: 'Event record unavailable'}, 503);
+  if (!siteEventAllowed(request)) return siteEventJson({error: 'Too many events'}, 429);
   const id = typeof payload.id === 'string' && SITE_EVENT_ID.test(payload.id) ? payload.id : siteEventId();
   const sid = typeof payload.sid === 'string' && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null;
+  const path = siteEventPath(payload.path);
+  const props = siteEventProps(payload.props);
+  const occurredAt = siteEventTime(payload.occurred_at);
   try {
     await db.prepare(
       'INSERT OR IGNORE INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)'
-    ).bind(id, name, siteEventPath(payload.path), siteEventProps(payload.props), siteEventTime(payload.occurred_at), sid).run();
-  } catch (error) {
-    console.error('Unable to record site event', error);
-    return siteEventJson({error: 'Event record unavailable'}, 503);
+    ).bind(id, name, path, props, occurredAt, sid).run();
+  } catch {
+    // A record whose table was made before the sid column still keeps the event.
+    try {
+      await db.prepare(
+        'INSERT OR IGNORE INTO shipsite_events (id, name, path, props, occurred_at) VALUES (?, ?, ?, ?, ?)'
+      ).bind(id, name, path, props, occurredAt).run();
+    } catch (error) {
+      console.error('Unable to record site event', error);
+      return siteEventJson({error: 'Event record unavailable'}, 503);
+    }
+  }
+  if (Math.random() < 0.02) {
+    try {
+      await db.prepare('DELETE FROM shipsite_events WHERE occurred_at < ?').bind(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()).run();
+    } catch (error) {
+      console.error('Unable to prune site events', error);
+    }
   }
   return siteEventJson({received: true, id}, 202);
 }

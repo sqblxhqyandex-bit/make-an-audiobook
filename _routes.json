@@ -2,6 +2,7 @@
   "version": 1,
   "include": [
     "/api/auth/*",
+    "/api/_site/events",
     "/api/account/*",
     "/api/admin/*",
     "/api/test/waffo/*",
