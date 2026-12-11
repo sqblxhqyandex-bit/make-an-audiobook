@@ -146,7 +146,28 @@
     <button type="button" class="consent-decline" data-consent="decline">No thanks</button>
   </div>
 </div>
-<script src="/analytics.js?v=20261211b" defer></script>
+<script src="/analytics.js?v=20261211b" defer id="shipsite-analytics"></script>
+<script>
+/* Report page_view once per visit through the measurement helper, from the
+   helper script's load callback. Tracker ids stay in the site's own settings,
+   so none are written into this page. */
+(function () {
+  var helper = document.getElementById('shipsite-analytics');
+  var sent = false;
+  function report() {
+    if (sent) return;
+    if (!window.shipsiteEvents || typeof window.shipsiteEvents.page_view !== 'function') return;
+    sent = true;
+    try { window.shipsiteEvents.page_view(); } catch (error) { /* measurement never blocks the page */ }
+  }
+  if (helper) helper.addEventListener('load', report, { once: true });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', report, { once: true });
+  } else {
+    report();
+  }
+})();
+</script>
 </footer>
 <script src="/vendor/jszip.min.js?v=20261209a"></script><script defer src="/pdf-import.js?v=1"></script><script defer src="/generation-checkpoints.js?v=c051a43e506b"></script><script defer src="/narration-math.js?v=c50879855929"></script>
 <script defer src="/book-import.js?v=1"></script><script defer src="/audio-packaging.js?v=1"></script><script defer src="/workbench-progress.js?v=251533da6d36"></script><script defer src="/dialogue-rules.js?v=9fb771fb776f"></script><script defer src="/narration-modes.js?v=d02090dbcbfc"></script><script defer src="/cloud-speech.js?v=20261211a"></script><script defer src="/cloud-voice.js?v=20261211a"></script><script defer src="/workbench.js?v=20261211b"></script><script defer src="/dialogue-controls.js?v=b656d246bd6c"></script><script defer src="/cast-script.js?v=e67d123d71b0"></script><script defer src="/cast-handoff.js?v=4dbf52316796"></script></body>
