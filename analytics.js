@@ -126,3 +126,69 @@ document.addEventListener('click', event => {
   const name = link.dataset.pricingEntry === 'done' ? 'pp_v1_entry_done' : link.dataset.pricingEntry === 'footer' ? 'pp_v1_entry_footer' : '';
   if (name) { try { window.trackAudiobookEvent?.(name); } catch {} }
 });
+
+/* The site's own event record: one send helper, named helpers for the plan's key events.
+   The measurement ids stay in lib/site-config.json analyticsTags (loaded by analytics-tags.js);
+   no vendor id, visit id or attempt id is written here, and only name, path and props leave
+   the page. Nothing fires on load: a call site invokes a helper when the action happens.
+   The Worker owns ids, time, rate limits and storage behind POST /api/_site/events. */
+(() => {
+  'use strict';
+  const ENDPOINT = '/api/_site/events';
+  const NAME = /^[a-z][a-z0-9_]{1,39}$/;
+  // Only the Worker writes these four; its event route refuses them from a browser.
+  const WORKER_ONLY = new Set(['purchase', 'refund', 'checkout_started', 'checkout_completed']);
+  const safe = fn => { try { return fn(); } catch { return undefined; } };
+
+  function cleanProps(props) {
+    if (!props || typeof props !== 'object') return {};
+    const clean = {};
+    let kept = 0;
+    for (const key of Object.keys(props)) {
+      if (kept >= 12) break;
+      if (!/^[a-z][a-z0-9_]{0,39}$/.test(key)) continue;
+      const value = props[key];
+      if (value == null) continue;
+      if (typeof value === 'number') { if (!Number.isFinite(value)) continue; clean[key] = value; }
+      else if (typeof value === 'boolean') clean[key] = value;
+      else if (typeof value === 'string') clean[key] = value.slice(0, 200);
+      else continue;
+      kept += 1;
+    }
+    return clean;
+  }
+
+  function send(name, path, props) {
+    if (typeof name !== 'string' || !NAME.test(name) || WORKER_ONLY.has(name)) return false;
+    const page = typeof path === 'string' && path ? path.slice(0, 512) : location.pathname;
+    const body = JSON.stringify({ name, path: page, props: cleanProps(props) });
+    // sendBeacon outlives the pagehide a visit's last event is reported on; the Blob keeps JSON.
+    if (safe(() => navigator.sendBeacon(ENDPOINT, new Blob([body], { type: 'application/json' }))) === true) return true;
+    safe(() => {
+      const request = fetch(ENDPOINT, {
+        method: 'POST', credentials: 'omit', cache: 'no-store', keepalive: true,
+        headers: { 'Content-Type': 'application/json' }, body,
+      });
+      // A keepalive fetch whose response is never read keeps the page from going idle.
+      request.then(response => safe(() => response.body?.cancel())).catch(() => {});
+    });
+    return true;
+  }
+
+  const helper = name => (props, path) => send(name, path, props);
+
+  window.ShipsiteEvents = {
+    send,
+    track: (name, props, path) => send(name, path, props),
+    tags: () => safe(() => window.ShipsiteAnalyticsTags) || null,
+    page_view: helper('page_view'),
+    task_start: helper('task_start'),
+    task_complete: helper('task_complete'),
+    task_error: helper('task_error'),
+    export: helper('export'),
+    tool_job: helper('tool_job'),
+    paywall_shown: helper('paywall_shown'),
+    cta_click: helper('cta_click'),
+    first_paid_use: helper('first_paid_use'),
+  };
+})();
