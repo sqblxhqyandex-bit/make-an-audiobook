@@ -1,14 +1,18 @@
 # Paths in this repository that must never reach the published site.
-# Used by .github/workflows/deploy.yml (rsync --exclude-from).
-.git
-.github
+# Used by .github/workflows/deploy.yml:
+#   rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
+# Keep this file the single source of truth for the published file set so the
+# platform preview build and the production deploy publish the same files.
+.git/
+.github/
+.wrangler/
+node_modules/
+dist/
 .deployignore
-.wrangler
-dist
 README.md
 
 # Backend source for _worker.js: kept in git, not served.
-server-source
+server-source/
 lib
 analytics-tags.js
 
