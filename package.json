@@ -1,0 +1,12 @@
+{
+  "name": "make-an-audiobook",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Static audiobook converter site. The build copies the publishable files into dist/.",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs",
+    "test": "node build.mjs"
+  }
+}
