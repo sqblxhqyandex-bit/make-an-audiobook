@@ -146,8 +146,49 @@
     <button type="button" class="consent-decline" data-consent="decline">No thanks</button>
   </div>
 </div>
+<script src="/analytics-tags.js?v=20261208a" defer></script>
 <script src="/analytics.js?v=20261208a" defer></script>
 </footer>
 <script src="/vendor/jszip.min.js?v=20261209a"></script><script defer src="/pdf-import.js?v=1"></script><script defer src="/generation-checkpoints.js?v=c051a43e506b"></script><script defer src="/narration-math.js?v=c50879855929"></script>
-<script defer src="/book-import.js?v=1"></script><script defer src="/audio-packaging.js?v=1"></script><script defer src="/workbench-progress.js?v=251533da6d36"></script><script defer src="/dialogue-rules.js?v=9fb771fb776f"></script><script defer src="/narration-modes.js?v=d02090dbcbfc"></script><script defer src="/cloud-speech.js?v=20261211a"></script><script defer src="/cloud-voice.js?v=20261211a"></script><script defer src="/workbench.js?v=20261211a"></script><script defer src="/dialogue-controls.js?v=b656d246bd6c"></script><script defer src="/cast-script.js?v=e67d123d71b0"></script><script defer src="/cast-handoff.js?v=4dbf52316796"></script></body>
+<script defer src="/book-import.js?v=1"></script><script defer src="/audio-packaging.js?v=1"></script><script defer src="/workbench-progress.js?v=251533da6d36"></script><script defer src="/dialogue-rules.js?v=9fb771fb776f"></script><script defer src="/narration-modes.js?v=d02090dbcbfc"></script><script defer src="/cloud-speech.js?v=20261211a"></script><script defer src="/cloud-voice.js?v=20261211a"></script><script defer src="/workbench.js?v=20261211a"></script><script defer src="/dialogue-controls.js?v=b656d246bd6c"></script><script defer src="/cast-script.js?v=e67d123d71b0"></script><script defer src="/cast-handoff.js?v=4dbf52316796"></script>
+<script>
+/* Measurement: one page_view per visit, sent once the deferred helper has loaded.
+   No vendor id is written here; analytics-tags.js reads the site's own settings. */
+(function () {
+  'use strict';
+  function entranceProps() {
+    var props = {};
+    try {
+      var navigation = performance.getEntriesByType('navigation')[0];
+      var reloaded = !!navigation && navigation.type === 'reload';
+      var from = '';
+      if (document.referrer) {
+        try { from = new URL(document.referrer).hostname; } catch (error) { from = ''; }
+      }
+      var otherHost = !!from && from !== location.hostname;
+      if (!reloaded && (!from || otherHost)) props.entrance = true;
+      if (otherHost) props.referrer = from;
+      var source = new URL(location.href).searchParams.get('utm_source');
+      if (source) props.utm_source = source;
+    } catch (error) { /* measurement is optional and never blocks the page */ }
+    return props;
+  }
+  function reportPageView() {
+    var events = window.ShipsiteEvents;
+    if (!events || typeof events.page_view !== 'function') return false;
+    events.page_view(entranceProps(), location.pathname);
+    return true;
+  }
+  function waitForHelper() {
+    var attempts = 0;
+    var timer = setInterval(function () {
+      if (reportPageView() || ++attempts >= 100) clearInterval(timer);
+    }, 100);
+  }
+  function start() { if (!reportPageView()) waitForHelper(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+})();
+</script>
+</body>
 </html>
