@@ -13,8 +13,10 @@ README.md
 
 # Backend source for _worker.js: kept in git, not served.
 server-source/
-lib
-analytics-tags.js
+
+# Published: the page loads /analytics-tags.js, which reads its tags from
+# /lib/site-config.json at runtime (key analyticsTags).
+
 
 # Pages Shipsite built that have never been live. Remove a line to publish one.
 audiobook-converter.html

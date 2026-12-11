@@ -3,6 +3,13 @@ var transaction = "__Host-audiobook-oauth";
 var session = "__Host-audiobook-session";
 var encoder = new TextEncoder();
 var decoder = new TextDecoder();
+function pemBytes(pem) {
+  const binary = atob(pem.replace(/-----(BEGIN|END) (RSA )?(PRIVATE|PUBLIC) KEY-----/g, "").replace(/\s+/g, ""));
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+function bytesBase64(bytes) {
+  return btoa(String.fromCharCode(...new Uint8Array(bytes)));
+}
 var sessionLifetime = 86400;
 function hex(bytes) {
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -213,8 +220,6 @@ async function saveSignedInUser(db, account) {
 }
 
 // node_modules/@waffo/pancake-ts/dist/index.js
-import { createHash, createPrivateKey, createPublicKey, createSign } from "crypto";
-import { createVerify } from "crypto";
 var WaffoPancakeError = class extends Error {
   status;
   errors;
@@ -309,11 +314,6 @@ ${footer}`;
 ${wrapped}
 ${PKCS8_FOOTER}`;
   }
-  try {
-    createPrivateKey(pem);
-  } catch {
-    throw new Error("Private key could not be parsed. Ensure it is a valid RSA private key in PKCS#8 or PKCS#1 (PEM) format.");
-  }
   return pem;
 }
 function normalizePublicKey(raw) {
@@ -346,22 +346,16 @@ ${footer}`;
 ${wrapped}
 ${SPKI_FOOTER}`;
   }
-  try {
-    createPublicKey(pem);
-  } catch {
-    throw new Error("Public key could not be parsed. Ensure it is a valid RSA public key in SPKI or PKCS#1 (PEM) format.");
-  }
   return pem;
 }
-function signRequest(method, path, timestamp, body, privateKey) {
-  const bodyHash = createHash("sha256").update(body).digest("base64");
+async function signRequest(method, path, timestamp, body, privateKey) {
+  const bodyHash = bytesBase64(await crypto.subtle.digest("SHA-256", encoder.encode(body)));
   const canonicalRequest = `${method}
 ${path}
 ${timestamp}
 ${bodyHash}`;
-  const sign = createSign("sha256");
-  sign.update(canonicalRequest);
-  return sign.sign(privateKey, "base64");
+  const key = await crypto.subtle.importKey("pkcs8", pemBytes(privateKey), {name: "RSASSA-PKCS1-v1_5", hash: "SHA-256"}, false, ["sign"]);
+  return bytesBase64(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, encoder.encode(canonicalRequest)));
 }
 var DEFAULT_BASE_URL2 = "https://api.waffo.ai";
 var HttpClient = class {
@@ -395,7 +389,7 @@ var HttpClient = class {
   async post(path, body, options) {
     const bodyStr = JSON.stringify(body);
     const timestamp = Math.floor(Date.now() / 1e3).toString();
-    const signature = signRequest("POST", path, timestamp, bodyStr, this.privateKey);
+    const signature = await signRequest("POST", path, timestamp, bodyStr, this.privateKey);
     const headers = {
       "Content-Type": "application/json",
       "X-Merchant-Id": this.merchantId,
@@ -1876,10 +1870,10 @@ function parseSignatureHeader(header) {
   }
   return { t, v1 };
 }
-function rsaVerify(signatureInput, v1, publicKey) {
-  const verifier = createVerify("RSA-SHA256");
-  verifier.update(signatureInput);
-  return verifier.verify(publicKey, v1, "base64");
+async function rsaVerify(signatureInput, v1, publicKey) {
+  const key = await crypto.subtle.importKey("spki", pemBytes(publicKey), {name: "RSASSA-PKCS1-v1_5", hash: "SHA-256"}, false, ["verify"]);
+  const signature = Uint8Array.from(atob(v1), (character) => character.charCodeAt(0));
+  return crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, signature, encoder.encode(signatureInput));
 }
 function resolveKeyForEnv(env, configKeys) {
   if (typeof configKeys === "string") {
@@ -1898,7 +1892,7 @@ function resolveKeyForEnv(env, configKeys) {
   }
   return env === "test" ? TEST_PUBLIC_KEY : PROD_PUBLIC_KEY;
 }
-function verifyWebhook(payload, signatureHeader, options) {
+async function verifyWebhook(payload, signatureHeader, options) {
   if (!signatureHeader) {
     throw new Error("Missing X-Waffo-Signature header");
   }
@@ -1922,7 +1916,7 @@ function verifyWebhook(payload, signatureHeader, options) {
   const directKey = options?.publicKey;
   if (directKey) {
     const normalizedKey = normalizePublicKey(directKey);
-    if (!rsaVerify(signatureInput, v1, normalizedKey)) {
+    if (!await rsaVerify(signatureInput, v1, normalizedKey)) {
       throw new Error("Invalid webhook signature (custom key)");
     }
   } else {
@@ -1930,14 +1924,14 @@ function verifyWebhook(payload, signatureHeader, options) {
     const env = options?.environment;
     if (env === "test" || env === "prod") {
       const key = resolveKeyForEnv(env, configKeys);
-      if (!rsaVerify(signatureInput, v1, key)) {
+      if (!await rsaVerify(signatureInput, v1, key)) {
         throw new Error(`Invalid webhook signature (${env} key)`);
       }
     } else {
       const prodKey = resolveKeyForEnv("prod", configKeys);
-      if (!rsaVerify(signatureInput, v1, prodKey)) {
+      if (!await rsaVerify(signatureInput, v1, prodKey)) {
         const testKey = resolveKeyForEnv("test", configKeys);
-        if (!rsaVerify(signatureInput, v1, testKey)) {
+        if (!await rsaVerify(signatureInput, v1, testKey)) {
           throw new Error("Invalid webhook signature (tried both prod and test keys)");
         }
       }
@@ -2058,7 +2052,7 @@ var WebhooksResource = class {
    * // Per-call key override
    * const event = client.webhooks.verify(rawBody, sig, { publicKey: oneOffKey });
    */
-  verify(payload, signatureHeader, options) {
+  async verify(payload, signatureHeader, options) {
     const mergedOptions = {
       ...options,
       publicKeys: options?.publicKeys ?? this.publicKeys
@@ -2420,11 +2414,85 @@ async function handleCloudVoiceCatalog(url, env) {
 }
 
 // worker.mjs
+var SITE_EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
+var SITE_EVENT_ID = /^evt_[a-f0-9]{16}$/;
+var SITE_EVENT_SID = /^[a-f0-9]{16}$/;
+var SITE_EVENT_PROPS_KEY = /^[a-z][a-z0-9_]{0,39}$/;
+var SITE_EVENT_WORKER_ONLY = /* @__PURE__ */ new Set(["purchase", "refund", "checkout_started", "checkout_completed"]);
+var SITE_EVENT_BODY_LIMIT = 8192;
+var SITE_EVENT_PROPS_LIMIT = 2048;
+function siteEventJson(value, status = 200) {
+  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+}
+function siteEventId() {
+  return `evt_${Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+function siteEventProps(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "{}";
+  const kept = {};
+  let count = 0;
+  for (const [key, item] of Object.entries(value)) {
+    if (count >= 12 || !SITE_EVENT_PROPS_KEY.test(key)) continue;
+    if (typeof item === "string") {
+      if (item.length > 200) continue;
+      kept[key] = item;
+      count += 1;
+    } else if (typeof item === "number" && Number.isFinite(item)) {
+      kept[key] = item;
+      count += 1;
+    } else if (typeof item === "boolean") {
+      kept[key] = item;
+      count += 1;
+    }
+  }
+  const text = JSON.stringify(kept);
+  return text.length <= SITE_EVENT_PROPS_LIMIT ? text : "{}";
+}
+function siteEventPath(value) {
+  return typeof value === "string" && value.startsWith("/") ? value.slice(0, 512) : "/";
+}
+function siteEventTime(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(value) ? value : (/* @__PURE__ */ new Date()).toISOString();
+}
+async function receiveSiteEvent(request, env) {
+  if (request.method !== "POST") return siteEventJson({ error: "Method not allowed" }, 405);
+  const url = new URL(request.url);
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== url.origin) return siteEventJson({ error: "Forbidden" }, 403);
+  const declared = Number(request.headers.get("Content-Length") || "0");
+  if (Number.isFinite(declared) && declared > SITE_EVENT_BODY_LIMIT) return siteEventJson({ error: "Payload too large" }, 413);
+  const body = await request.text();
+  if (body.length > SITE_EVENT_BODY_LIMIT) return siteEventJson({ error: "Payload too large" }, 413);
+  let payload;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    return siteEventJson({ error: "Invalid request" }, 400);
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return siteEventJson({ error: "Invalid request" }, 400);
+  const name = typeof payload.name === "string" ? payload.name : "";
+  if (!SITE_EVENT_NAME.test(name)) return siteEventJson({ error: "Invalid event name" }, 400);
+  if (SITE_EVENT_WORKER_ONLY.has(name)) return siteEventJson({ error: "Event is written by the payment Worker" }, 400);
+  const db = env.DB || env.ACCOUNTS_DB;
+  if (!db) return siteEventJson({ error: "Event record unavailable" }, 503);
+  const id = typeof payload.id === "string" && SITE_EVENT_ID.test(payload.id) ? payload.id : siteEventId();
+  const sid = typeof payload.sid === "string" && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null;
+  try {
+    await db.prepare(
+      "INSERT OR IGNORE INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(id, name, siteEventPath(payload.path), siteEventProps(payload.props), siteEventTime(payload.occurred_at), sid).run();
+  } catch (error) {
+    console.error("Unable to record site event", error);
+    return siteEventJson({ error: "Event record unavailable" }, 503);
+  }
+  return siteEventJson({ received: true, id }, 202);
+}
 var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/tts/edge") return handleCloudVoice(request, url, env);
     if (url.pathname === "/api/tts/voices") return handleCloudVoiceCatalog(url, env);
+    if (url.pathname === "/api/_site/events") return receiveSiteEvent(request, env);
     if (url.pathname === "/api/test/waffo/webhook") return receiveTestWebhook(request, env);
     if (url.pathname === "/api/waffo/webhook") return url.origin === env.AUTH_ORIGIN ? receiveLiveWebhook(request, env) : Response.json({ error: "Webhook unavailable" }, { status: 503 });
     if (url.pathname.startsWith("/api/account/") || url.pathname.startsWith("/api/admin/") || url.pathname === "/api/test/waffo/checkout" || url.pathname === "/api/waffo/checkout") {
