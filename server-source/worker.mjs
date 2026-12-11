@@ -55,6 +55,8 @@ async function receiveSiteEvent(request, env) {
   const url = new URL(request.url);
   const origin = request.headers.get('Origin');
   if (origin && origin !== url.origin) return siteEventJson({error: 'Forbidden'}, 403);
+  const declared = Number(request.headers.get('Content-Length') || '0');
+  if (Number.isFinite(declared) && declared > SITE_EVENT_BODY_LIMIT) return siteEventJson({error: 'Payload too large'}, 413);
   const body = await request.text();
   if (body.length > SITE_EVENT_BODY_LIMIT) return siteEventJson({error: 'Payload too large'}, 413);
   let payload;
