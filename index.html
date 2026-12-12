@@ -1,194 +1,141 @@
 <!doctype html>
-<html lang="en">
+<html lang='en'>
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-
-<meta name="description" content="Turn EPUB, readable PDF and text into audiobooks for free. Preview voices, optionally fix dialogue assignments, and download MP3 or M4B. No account needed.">
-<link rel="canonical" href="https://makeanaudiobook.com/">
-<title>Free AI Audiobook Maker | EPUB, PDF &amp; Text to Audio</title>
-<link rel="stylesheet" href="/site.css?v=20261208a">
-<link rel="stylesheet" href="/upload-modes.css?v=1">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="/seo-pages.css?v=1">
-<meta property="og:type" content="website"><meta property="og:title" content="Free AI Audiobook Maker | EPUB, PDF &amp; Text to Audio"><meta property="og:description" content="Turn EPUB, readable PDF and text into audiobooks for free. Preview voices, optionally fix dialogue assignments, and download MP3 or M4B. No account needed."><meta property="og:url" content="https://makeanaudiobook.com/"><meta property="og:image" content="https://makeanaudiobook.com/share-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:site_name" content="Make an Audiobook"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/generation-progress.css?v=1">
-<style>@media(max-width:420px){.quick-home .tool-intro h1{font-size:1.4rem;line-height:1.2}}</style><link rel="stylesheet" href="/workbench.css?v=1"><script type="importmap">{"imports":{"mediabunny":"/vendor/mediabunny/mediabunny.mjs"}}</script><meta name="twitter:title" content="Free AI Audiobook Maker | EPUB, PDF &amp; Text to Audio"><meta name="twitter:description" content="Turn EPUB, readable PDF and text into audiobooks for free. Preview voices, optionally fix dialogue assignments, and download MP3 or M4B. No account needed."><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "@id": "https://makeanaudiobook.com/#page", "url": "https://makeanaudiobook.com/", "name": "Free AI audiobook maker", "inLanguage": "en", "isPartOf": {"@id": "https://makeanaudiobook.com/#website"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://makeanaudiobook.com/"}]}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "@id": "https://makeanaudiobook.com/#app", "name": "Free AI audiobook maker", "url": "https://makeanaudiobook.com/", "applicationCategory": "MultimediaApplication", "operatingSystem": "Web browser", "browserRequirements": "JavaScript and WebAssembly", "inLanguage": "en", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "featureList": ["Device-local English narration", "EPUB, readable PDF, DOCX, TXT, Markdown and supported ABM inputs", "Reading preview from selected text", "Optional experimental narrator and dialogue voices", "Optional dialogue assignment correction in the cast editor", "Chapter MP3 ZIP, single MP3, M4B and podcast ZIP exports", "Optional free cloud voices in 142 languages in Microsoft Edge, sent from the browser straight to Microsoft's speech service"]}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "@id": "https://makeanaudiobook.com/#website", "name": "Make an Audiobook", "url": "https://makeanaudiobook.com/"}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://makeanaudiobook.com/#faq", "mainEntity": [{"@type": "Question", "name": "Is this audiobook maker free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. This free AI audiobook generator converts EPUB to audiobook, PDF to audiobook and TXT to audiobook at no cost and with no account. Start with a short English sample: speed and supported length depend on your device."}}, {"@type": "Question", "name": "How does text to audiobook conversion work?", "acceptedAnswer": {"@type": "Answer", "text": "This audio book generator reads the text you select with an AI voice and encodes MP3 audio. For text to audiobook conversion, paste writing into the tool or upload a TXT file; you do not need to record yourself. The same steps turn a book into an audiobook: select the sections you want, choose an English voice and save the audio."}}, {"@type": "Question", "name": "Can I use PDF to audiobook for scanned pages?", "acceptedAnswer": {"@type": "Answer", "text": "PDF to audiobook conversion needs selectable text. A scan or photo needs OCR in another tool first. Preview readable PDF text before generating to check its order."}}, {"@type": "Question", "name": "Does the audiobook generator upload my book?", "acceptedAnswer": {"@type": "Answer", "text": "No, not with the default local voices. Your files and extracted text stay in your browser for conversion: the browser downloads software and model files, then generates the audio on your device. Read the privacy and local audio storage details."}}, {"@type": "Question", "name": "Can I use different voices for dialogue?", "acceptedAnswer": {"@type": "Answer", "text": "The default audiobook generator uses one narrator. The optional multi-voice cast editor gives narrator, male dialogue and female dialogue their own voices, then lets you correct any line before generating. There are three voice types, not one voice per character."}}, {"@type": "Question", "name": "What if text to audiobook generation is interrupted?", "acceptedAnswer": {"@type": "Answer", "text": "Keep the original tab open while generating. Completed audio can be saved on this device for seven days when browser storage is available. Reselect the same content, voice and speed to reuse saved sections; unfinished sections restart. Closing the page stops processing."}}]}</script><link rel="stylesheet" href="/seo-completion.css?v=1"><link rel="stylesheet" href="/dialogue.css?v=86dd24e91a08"><link rel="stylesheet" href="/page-layout.css?v=28f091b13bdf"><script>
-/* The shared analytics loader names only the vendor addresses it appends, so
-   the page reads the site's own settings here and hands siteConfig in: the
-   tracker ids live in lib/site-config.json and changing one needs no code. */
-(function () {
-  function hand(siteConfig) {
-    if (!siteConfig || typeof siteConfig !== 'object') return;
-    window.__SITE_CONFIG = siteConfig;
-    try {
-      if (typeof window.initAnalytics === 'function') window.initAnalytics(siteConfig);
-    } catch (error) { /* measurement never blocks the page */ }
-  }
-  try {
-    fetch('/lib/site-config.json', { credentials: 'omit', cache: 'no-store' })
-      .then(function (response) { return response.ok ? response.json() : null; })
-      .then(hand)
-      .catch(function () { /* analytics is optional and never blocks the page */ });
-  } catch (error) { /* analytics is optional and never blocks the page */ }
-})();
-</script>
-<script src="/analytics-tags.js?v=20261212a" defer></script></head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>Make an Audiobook — Free EPUB, PDF, Word and TXT to Audiobook</title>
+<meta name='description' content='Turn an EPUB, PDF, Word, Markdown or plain text file into an audiobook free in your browser. Choose a voice, preview it, then save MP3 or M4B to your device. Your book never leaves your device.'>
+<link rel='canonical' href='https://makeanaudiobook.com/'>
+<meta property='og:type' content='website'>
+<meta property='og:site_name' content='Make an Audiobook'>
+<meta property='og:title' content='Turn a book into an audiobook in your browser'>
+<meta property='og:description' content='EPUB, PDF, Word, Markdown and TXT to MP3 or M4B. Free, and your file stays on your device.'>
+<meta property='og:url' content='https://makeanaudiobook.com/'>
+<meta property='og:image' content='https://makeanaudiobook.com/share-card.png'>
+<meta name='twitter:card' content='summary_large_image'>
+<link rel='icon' href='/favicon.svg' type='image/svg+xml'>
+<link rel='stylesheet' href='/site.css?v=20261208a'>
+<script src="/analytics-tags.js?v=20261212b" defer></script>
+<style>
+.home-wrap{max-width:1000px;margin:0 auto}
+.home-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:18px 16px;border-bottom:1px solid var(--line,#d9ded3)}
+.home-brand{font-family:Georgia,'Times New Roman',serif;font-size:1.1rem;font-weight:700;color:var(--green,#2c4931);text-decoration:none}
+.home-nav{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.92rem}
+.home-nav a{color:var(--green,#2c4931);text-decoration:none}
+.home-nav a:hover{text-decoration:underline}
+.home-hero{padding:42px 16px 10px;text-align:center}
+.home-hero h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(1.9rem,4.4vw,2.9rem);line-height:1.18;margin:0 0 14px}
+.home-hero p{font-size:1.05rem;line-height:1.7;max-width:730px;margin:0 auto 22px;color:var(--muted,#4b5a4d)}
+.home-hero .home-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:0 auto 14px}
+.home-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 24px;border-radius:10px;font-weight:650;text-decoration:none}
+.home-primary{background:var(--green,#2c4931);color:#fffdf8}
+.home-secondary{background:var(--surface,#fffdf8);color:var(--green,#2c4931);border:1px solid var(--line,#cfd8c8)}
+.home-hero .home-note{font-size:.88rem;margin:0 auto}
+.home-section{padding:34px 16px 6px}
+.home-section>h2{font-family:Georgia,'Times New Roman',serif;font-size:1.5rem;margin:0 0 8px}
+.home-section>p{max-width:760px;line-height:1.7;color:var(--muted,#4b5a4d);margin:0 0 18px}
+.home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;list-style:none;padding:0;margin:0}
+.home-card{display:block;height:100%;padding:18px 20px;border:1px solid var(--line,#d9ded3);border-radius:14px;background:var(--surface,#fffdf8);text-decoration:none;color:inherit}
+.home-card:hover{border-color:var(--green,#2c4931)}
+.home-card strong{display:block;font-size:1.02rem;margin:0 0 6px;color:var(--green,#2c4931)}
+.home-card span{display:block;font-size:.9rem;line-height:1.55;color:var(--muted,#4b5a4d)}
+.home-steps{counter-reset:step;list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.home-steps li{counter-increment:step;padding:18px 20px;border-radius:14px;background:#eff3e9;line-height:1.6;font-size:.94rem}
+.home-steps li::before{content:counter(step) '. ';font-weight:700;color:var(--green,#2c4931)}
+.home-sample{padding:18px 20px;border:1px solid var(--line,#d9ded3);border-radius:14px;background:var(--surface,#fffdf8)}
+.home-sample p{margin:0;font-size:.9rem;line-height:1.6;color:var(--muted,#4b5a4d)}
+.home-sample audio{width:100%;margin:12px 0 0}
+.home-trust{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;list-style:none;padding:0;margin:0}
+.home-trust li{padding:16px 18px;border-left:3px solid var(--green,#2c4931);background:#f6f8f2;line-height:1.6;font-size:.92rem}
+.home-footer{margin:44px 0 0;padding:22px 16px 34px;border-top:1px solid var(--line,#d9ded3);font-size:.88rem;color:var(--muted,#4b5a4d)}
+.home-footer nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 10px}
+.home-footer a{color:var(--green,#2c4931);text-decoration:none}
+.home-footer a:hover{text-decoration:underline}
+.home-footer p{margin:0}
+</style>
+</head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="site-header quick-header"><div class="site-bar">
-<a class="brand" href="/">Make an Audiobook</a>
-<nav aria-label="Main navigation"><a href="/guide">Guide</a> <a href="/pdf-to-audiobook">PDF</a> <a href="/txt-to-mp3">TXT to MP3</a> <a href="/faq">FAQ</a></nav>
-<div class="auth-bar">
-  <a class="auth-account" href="/account" data-clarity-mask="true" data-google-account hidden>
-    <img class="auth-avatar" data-google-avatar alt="" referrerpolicy="no-referrer" hidden>
-    <span class="auth-avatar auth-avatar-fallback" data-google-avatar-fallback hidden aria-hidden="true">G</span>
-    <span class="auth-copy"><strong data-google-name>Google account</strong><small data-google-email></small></span>
-  </a>
-  <a href="/api/auth/google" data-google-signin hidden>Sign in with Google</a>
-  <form method="post" action="/api/auth/logout" data-google-signout hidden>
-    <button type="submit">Sign out</button>
-  </form>
-  <span role="status" data-signin-status></span>
-</div>
-</div>
-<script src="/google-auth-ui.js?v=3" defer></script>
+<header class='home-header'>
+<a class='home-brand' href='/'>Make an Audiobook</a>
+<nav class='home-nav' aria-label='Primary'>
+<a href='/epub-to-m4b'>EPUB to M4B</a>
+<a href='/pdf-to-audiobook'>PDF</a>
+<a href='/word-to-audiobook'>Word</a>
+<a href='/txt-to-mp3'>Text</a>
+<a href='/guide'>Guides</a>
+<a href='/pricing'>Pricing</a>
+</nav>
 </header>
-<main id="main" class="quick-home">
-<div class="tool-intro">
-<h1>Free AI audiobook maker</h1>
-<p>Turn EPUB, PDF &amp; text into MP3 or M4B. Free, in your browser.</p>
-</div>
-<section id="workbench" class="workbench" aria-label="Audiobook workbench">
-  <nav class="work-steps" aria-label="Conversion steps"><ol>
-    <li><button data-go="1" aria-current="step"><span>1</span>Upload</button></li><li><button data-go="2" disabled><span>2</span>Chapters</button></li><li><button data-go="3" disabled><span>3</span>Audio</button></li><li><button data-go="4" disabled><span>4</span>Generate</button></li><li><button data-go="5" disabled><span>5</span>Complete</button></li>
-  </ol></nav>
-  <div class="work-surface" id="convert">
-    <section data-step="1" aria-labelledby="upload-title">
-      <p class="work-eyebrow">YOUR BOOK, YOUR BROWSER</p><h2 id="upload-title" tabindex="-1">What would you like to listen to?</h2>
-      <p class="work-lead">A book, an article, a document. Give it a voice.</p>
-      <button id="choose-file" class="work-upload" aria-describedby="upload-help"><span class="upload-symbol" aria-hidden="true">↑</span><strong>Drop your file here</strong><span>or choose a file</span><small id="upload-help">EPUB · PDF · TXT · DOCX · Markdown · .ABM review archive<br>Up to 50 MB · English narration</small></button>
-      <input id="file" type="file" accept=".epub,.pdf,.txt,.docx,.md,.markdown,.abm" hidden>
-      <div class="work-sample"><span>No file handy?</span> <button id="try-epub-sample" class="text-button">Try a short sample</button></div>
-      <div class="work-sample"><button id="play-multi-example" class="text-button" type="button">▶ Hear a multi-voice example</button></div><audio id="multi-voice-example" controls preload="none" src="/samples/multivoice-paradee.mp3" hidden aria-label="Paradee narrator, male and female dialogue example"></audio><p id="multi-example-note" class="work-hint" hidden>Pre-recorded Paradee example with explicit speaker cues: Heart narrator, Puck male dialogue, Isabella female dialogue. Automatic assignments in other books can be wrong. Playing this sample does not download a voice model.</p><details class="work-paste"><summary>Or paste your text</summary><label for="source">English text</label><textarea id="source" rows="5" placeholder="Paste an article, a story, or your own writing…"></textarea><button id="review">Use this text</button></details>
-      <p class="work-privacy">For personal listening. Only use files you own or have permission to convert. Your files and text stay in your browser. Fast is the default: about 9 MB on first use, plus the speech runtime, normally cached. Enhanced downloads about 92 MB only when you use it and generates much more slowly. Both modes are free. In Microsoft Edge you can also switch on free cloud voices in 142 languages; the text you generate is then sent by your browser straight to Microsoft’s speech service, not through our servers.</p>
-    </section>
-    <section data-step="2" hidden aria-labelledby="chapters-title">
-      <p class="work-eyebrow">CHOOSE WHAT YOU WANT TO HEAR</p><h2 id="chapters-title" tabindex="-1">Your chapters</h2>
-      <div class="book-card"><img id="book-cover" data-clarity-mask="true" alt="Book cover" hidden><div><h3 id="book-title" data-clarity-mask="true"></h3><p id="book-author" data-clarity-mask="true"></p><p id="book-meta"></p></div></div>
-      <div class="chapter-toolbar"><strong id="selection-count" role="status"></strong><div><button id="select-all" class="text-button">Select all</button><button id="select-none" class="text-button">Deselect all</button><button id="select-invert" class="text-button">Invert</button></div></div>
-      <ol id="chapters" class="work-chapters"></ol>
-      <details id="supplementary" hidden><summary id="supplementary-label">Additional book sections</summary><p>These look like publishing details. They are off by default; include any you want to hear.</p><ol id="extra-chapters" class="work-chapters"></ol></details>
-      <p class="work-hint" id="listening-estimate"></p>
-      <div class="work-inline"><button id="export-review" class="secondary">Export text for review (.ABM)</button><details><summary>How review files work</summary><p>The .ABM file is a ZIP with manifest.json and chapters/*.txt. Edit the text files, keep their names and folder structure, zip the contents and rename to .abm, then open it here. This is optional. It contains your text, so keep it private. Other tools may use a different .ABM schema.</p></details></div>
-      <div class="work-footer"><button data-go="1" class="secondary">Change book</button><button id="chapters-next">Choose a voice <span aria-hidden="true">→</span></button></div>
-    </section>
-    <section data-step="3" hidden aria-labelledby="audio-title">
-      <p class="work-eyebrow">MAKE IT SOUND RIGHT</p><h2 id="audio-title" tabindex="-1">Audio settings</h2><p class="work-lead">Fast is ready by default. Choose Enhanced only for its extra voices. Both are free.</p>
-      <div class="narration-mode"><label for="narration-mode">Narration mode</label><select id="narration-mode" aria-describedby="mode-description"><option value="fast" selected>Fast (default) · 4 voices</option><option value="enhanced">Enhanced · Kokoro · 7 voices, much slower</option></select><p id="mode-description" class="work-hint">4 English voices share one small model. Both modes are free. More languages are under “More voices and languages”.</p></div><div class="audio-grid"><div><label for="export-voice">Narrator</label><select id="export-voice"><optgroup label="American English"><option value="af_heart">Heart · US female</option><option value="am_puck">Puck · US male</option></optgroup><optgroup label="British English"><option value="bf_isabella">Isabella · UK female</option><option value="bm_fable">Fable · UK male</option></optgroup></select></div><div><label for="export-speed">Reading speed</label><select id="export-speed"><option value="0.75">0.75× · Slower</option><option value="0.9">0.9×</option><option value="1" selected>1× · Normal</option><option value="1.15">1.15×</option><option value="1.25">1.25×</option><option value="1.5">1.5× · Faster</option></select></div></div>
-      <details class="work-advanced cloud-voice" id="cloud-voice-block" hidden><summary>More voices and languages · free cloud narration</summary><label><input id="cloud-voice-use" type="checkbox"> Use a free cloud voice instead of a local voice</label><p class="work-hint" id="cloud-voice-notice">315 voices in 142 languages, synthesized by Microsoft’s speech service. Your browser sends the text straight to Microsoft, not through our servers, and we do not store it. Available in Microsoft Edge for now.</p><div class="audio-grid"><div><label for="cloud-language">Cloud language</label><select id="cloud-language" disabled></select></div><div><label for="cloud-narrator">Cloud voice</label><select id="cloud-narrator" disabled></select></div></div><p class="work-hint" id="cloud-voice-status" role="status"></p></details><p class="work-hint" id="cloud-voice-fallback" hidden>Free cloud voices in 142 languages need Microsoft Edge: Microsoft’s speech service only accepts that connection from Edge. Every browser still has the local voices above.</p><button id="play-voice" class="text-button">▶ Hear a voice sample</button><audio id="voice-preview" preload="none" hidden></audio>
-      <div class="dialogue-options"><label><input id="dialogue-voices" type="checkbox"> Use narrator + male/female dialogue <span class="beta-badge">Experimental</span></label><p class="work-hint">Browser rules can choose the wrong voice. Unclear lines stay with the narrator. No line-by-line approval is required; try your reading preview first.</p><p id="dialogue-cast-note" class="work-hint" hidden></p></div><details class="work-advanced"><summary>Reading options</summary><label><input id="read-parentheses" type="checkbox" checked> Read text inside parentheses ( )</label><label><input id="read-brackets" type="checkbox" checked> Read text inside square brackets [ ]</label><p>Included by default so nothing is silently omitted. Turn off to skip bracketed notes. These settings also apply to your reading preview.</p></details>
-      <div class="reading-preview"><div><h3>Hear your own text</h3><p>A short excerpt from your first selected chapter, with these settings.</p></div><button id="preview-book" class="secondary">Generate reading preview</button><blockquote id="preview-excerpt" data-clarity-mask="true" hidden></blockquote><audio id="book-preview" data-clarity-mask="true" controls hidden></audio><div data-inline-progress hidden></div><p id="preview-status" data-clarity-mask="true" role="status"></p><button id="cancel-preview" class="text-button" hidden>Cancel preview</button></div>
-      <label for="output-format">Download format</label><select id="output-format"><option value="zip">ZIP with MP3 chapters and cover</option><option value="mp3">Single MP3 file</option><option value="m4b" disabled>M4B with chapters and cover — checking browser…</option><option value="podcast">ZIP with MP3 chapters and Podcast RSS XML</option></select><p id="m4b-support" class="work-hint"></p>
-      <div id="podcast-options" hidden><label for="podcast-base">Your public HTTPS hosting folder</label><input id="podcast-base" type="url" placeholder="https://your-host.example/my-audiobook/"><p class="work-hint">We export the files; you host them. Upload the extracted MP3s and podcast.xml to this folder before subscribing. A local ZIP is not a hosted podcast. Anyone with the feed URL may access it.</p></div>
-      <p class="work-hint">Want to check who says each line? <a href="/guide/multi-voice-audiobook">Open the cast editor</a>.</p>
-      <div class="work-footer"><button data-go="2" class="secondary">← Chapters</button><button id="audio-next">Review &amp; generate →</button></div>
-    </section>
-    <section data-step="4" hidden aria-labelledby="generate-title">
-      <p class="work-eyebrow">READY WHEN YOU ARE</p><h2 id="generate-title" tabindex="-1">Generate your audiobook</h2><div id="generation-summary" class="work-summary"></div>
-      <p class="work-hint">Listening length is not processing time. Generation speed depends on your device. The progress panel estimates remaining processing time after audio begins.</p><p class="work-privacy">Keep this tab open. Switching tabs does not cancel the job, but your browser may pause it. Closing or leaving stops processing. Completed sections can be reused from this device.</p>
-      <div data-inline-progress hidden></div><p id="export-status" data-clarity-mask="true" role="status"></p>
-      <div class="work-footer"><button id="generation-back" data-go="3" class="secondary">← Audio settings</button><button id="generate">Generate audiobook</button><button id="cancel" class="secondary" hidden>Cancel generation</button></div>
-    </section>
-    <section data-step="5" hidden aria-labelledby="complete-title">
-      <div class="complete-icon" aria-hidden="true">✓</div><p class="work-eyebrow">YOURS TO LISTEN TO</p><h2 id="complete-title" tabindex="-1">Your audiobook is ready</h2><div id="result-summary" class="work-summary"></div><p id="result-player-label" class="work-hint" hidden></p><audio id="result-player" data-clarity-mask="true" controls aria-labelledby="result-player-label" hidden></audio>
-      <a id="export-link" data-clarity-mask="true" class="button result-download" hidden download>Download audiobook</a><button id="result-review" class="secondary">Download reviewed text (.ABM)</button><p class="work-hint">Enjoying the free converter? <a href="/account#support-project" target="_blank" rel="noopener">Support this project · $3</a> (optional).</p><p class="work-hint"><a href="/pricing" data-pricing-entry="done" target="_blank" rel="noopener">Help shape optional paid upgrades</a> — research preview; your current tools stay free.</p>
-      <p class="work-hint">Save your download before closing this page. No server copy or email delivery is created. Completed chapter audio may remain on this device for seven days unless cleared.</p>
-      <div class="work-footer"><button id="other-chapters" class="secondary">Choose other chapters</button><button id="new-book">Open another book →</button></div>
-    </section>
-    <div class="work-status"><p id="file-name" data-clarity-mask="true" hidden></p><p id="status" data-clarity-mask="true" role="status"></p></div>
-  </div>
-  <details id="work-storage" class="work-storage"><summary>Privacy &amp; saved progress on this device</summary><div id="storage-container"></div><p>Completed audio includes your spoken content. On a shared device, clear saved progress when finished. <a href="/privacy#saved-conversion">Storage and privacy details</a>.</p></details>
-  <dialog id="chapter-editor" data-clarity-mask="true"><form method="dialog"><button class="editor-close" aria-label="Close editor">×</button></form><h2>Chapter text</h2><label for="chapter-title-edit">Title</label><input id="chapter-title-edit"><label for="chapter-text-edit">Text to narrate</label><textarea id="chapter-text-edit" rows="12"></textarea><p class="work-hint">Changes affect this session and exported review files. Your original book is unchanged.</p><button id="save-chapter">Save changes</button></dialog>
+<main class='home-wrap'>
+<section class='home-hero'>
+<h1>Turn a book into an audiobook in your browser</h1>
+<p>Open an EPUB, PDF, Word, Markdown or text file, choose a voice, listen to a sample, then save the finished audiobook as MP3 or M4B. Everything runs on your own device, so the book never leaves it, and the converter is free.</p>
+<p class='home-actions'><a class='home-primary' href='/epub-to-m4b'>Start with an EPUB</a><a class='home-secondary' href='/guide'>How it works</a></p>
+<p class='home-note'>No account, no upload and no watermark. Chapters and headings keep the book's reading order.</p>
 </section>
-<section class="home-section" aria-labelledby="formats-heading">
-<h2 id="formats-heading">One free audio book maker for EPUB, PDF and text</h2>
-<p>Turn a book into an audiobook without recording your own narration. This free audio book converter is also a free audiobook maker: an AI audiobook generator free to use in your browser that reads the English text you select and saves playable audio. Use it as an audio book creator for an ebook, a document or your own writing. Upload an ebook, choose readable PDF pages or paste your own writing; start with a short selection to check the result on your device. Whether you need to convert book to audiobook files for a commute or just try a short sample, the same tool runs with no account and no upload.</p>
-<div class="cards">
-<article class="card"><h3><a href="#convert">EPUB to audiobook</a></h3><p>Turn EPUB into audiobook narration from a DRM-free ebook. Select the parts you want to hear; the audiobook generator follows the book’s reading order. Need a book to try? <a href="/guide/free-ebooks">Find free EPUB books</a> or <a href="/free-audiobooks">free audiobooks to listen to</a>.</p></article>
-<article class="card"><h3><a href="/pdf-to-audiobook">PDF to audiobook</a></h3><p>Convert PDF to audiobook MP3 audio from a document with selectable English text. Preview the extracted text and choose pages in the <a href="/pdf-to-audiobook">PDF to audiobook converter</a>. Scanned PDFs need OCR first; check complex columns before generating.</p></article>
-<article class="card"><h3><a href="/txt-to-mp3">TXT to audiobook</a></h3><p>Convert TXT to audiobook narration from an article, story or your own writing. Upload a TXT file or paste your text. The <a href="/txt-to-mp3">TXT to audiobook and MP3 tool</a> lets you choose a voice and download the result.</p></article>
-</div>
-<p>Working with copied writing? Follow the <a href="/guide/text-to-audiobook">text to audiobook guide</a> to clean up headings and paragraphs before turning text into MP3 audio.</p>
+
+<section class='home-section'>
+<h2>Choose your file</h2>
+<p>One converter opens every supported format, so you can start from whatever copy of the book you already have.</p>
+<ul class='home-grid'>
+<li><a class='home-card' href='/epub-to-m4b'><strong>EPUB to M4B</strong><span>Keeps the book's spine order and chapter titles, and writes chapter markers into the M4B file.</span></a></li>
+<li><a class='home-card' href='/pdf-to-audiobook'><strong>PDF to audiobook</strong><span>Reads the selectable text of a PDF, up to 200 pages, and narrates it page by page.</span></a></li>
+<li><a class='home-card' href='/word-to-audiobook'><strong>Word to audiobook</strong><span>Turns a .docx manuscript into MP3 or M4B, with headings kept as chapters.</span></a></li>
+<li><a class='home-card' href='/markdown-to-audiobook'><strong>Markdown to audiobook</strong><span>Reads headings as chapters and skips the formatting characters.</span></a></li>
+<li><a class='home-card' href='/txt-to-mp3'><strong>Text to MP3</strong><span>Paste or open a plain text file and export a single narrated MP3.</span></a></li>
+<li><a class='home-card' href='/m4b-audiobook-creator'><strong>M4B creator</strong><span>Builds one audiobook file with chapters a player can skip between.</span></a></li>
+</ul>
 </section>
-<section class="home-section" aria-labelledby="how-heading">
-<h2 id="how-heading">How to turn a book into an audiobook</h2>
-<div class="cards">
-<article class="card"><h3>1. Add your book or text</h3><p>Choose EPUB to audiobook for an ebook, PDF to audiobook for readable documents, or TXT to audiobook for plain text. To convert book to audiobook here, upload a file you own or have permission to use.</p></article>
-<article class="card"><h3>2. Choose an English voice</h3><p>Listen to a voice preview, set the speed and select the content you want to hear. The AI audiobook generator runs on your device; the first use downloads the Fast voice model (about 9 MB). Enhanced uses about 92 MB and generates much more slowly.</p></article>
-<article class="card"><h3>3. Generate and save MP3 audio</h3><p>Keep the conversion tab open and follow the measured progress estimate. Save a single MP3, chapter MP3 ZIP or M4B audiobook. <a href="/guide/play-audiobook-zip">See how to save and play your audiobook</a>.</p></article>
-</div>
-<p><a href="/guide/audiobook-voices">Compare Fast and Enhanced English voices</a> · <a href="/guide/audiobook-generation-time">Understand download and generation time</a></p>
+
+<section class='home-section'>
+<h2>How it works</h2>
+<ol class='home-steps'>
+<li>Open the book. Your browser reads the text; nothing is uploaded.</li>
+<li>Pick a voice, speed and chapter order, and play the short sample before the whole book runs.</li>
+<li>Download the result as MP3 files or one chaptered M4B, and keep it.</li>
+</ol>
 </section>
-<section class="home-section" aria-labelledby="choices-heading">
-<h2 id="choices-heading">Listen first, then choose how to narrate</h2>
-<div class="cards"><article class="card"><h3>Start with Fast voices</h3><p>Fast is the default. Four English voices share a small model download, plus runtime resources. Later visits reuse it while browser storage is retained. <a href="/guide/audiobook-generation-time">What affects generation time?</a></p></article><article class="card"><h3>Hear your own text</h3><p>Play the ready-made example above without downloading a voice model, or generate a reading preview from your selected text in Audio settings. <a href="/guide/audiobook-voices">Compare narrator voices</a> before making a longer recording.</p></article><article class="card"><h3>Optional dialogue voices</h3><p>Keep one narrator or enable experimental narrator, male and female dialogue voices. Rules can assign the wrong voice; unclear lines stay narrated. <a href="/guide/multi-voice-audiobook#cast-editor">Correct dialogue assignments in the cast editor</a> when you want to. Reviewing every line is optional.</p></article></div>
-</section>
-<section class="home-section" id="epub-to-audiobook" aria-labelledby="epub-heading">
-<h2 id="epub-heading">EPUB to audiobook: keep the book in reading order</h2>
-<p>Open a DRM-free EPUB in the tool above to make an epub audio book. It uses the ebook’s stored reading order and available chapter navigation. Check chapter titles and the text preview; include or skip publishing sections before choosing a voice. Need a legal sample? <a href="/guide/free-ebooks">Find free EPUB books</a> or <a href="/free-audiobooks">see free audiobook sources</a>. For the full process with a downloadable source and result, <a href="/guide/turn-book-into-audiobook">follow our book-to-audiobook worked example</a>.</p>
-<p>Try one chapter with Fast narration first. Keep this tab open during generation; changing tabs does not cancel a job, but browsers may pause background work. Choose a single MP3 file if you want epub to mp3 as one continuous track, chapter MP3 files for separate tracks, or <a href="/epub-to-m4b">EPUB to M4B</a> for one audiobook with chapter markers. Generation time depends on the device and selected text, not just the book’s listening length.</p>
-<p><a href="#convert">Convert an EPUB to audio</a> · Starting with a document? <a href="/pdf-to-audiobook">Use the PDF to audiobook converter</a> · Copied text? <a href="/guide/text-to-audiobook">Prepare text for narration</a>.</p>
-</section>
-<section class="home-section" aria-labelledby="faq-heading">
-<h2 id="faq-heading">AI audiobook generator questions</h2>
-<div class="home-answers">
-<article class="card"><h3>Is this audiobook maker free?</h3><p>Yes. This free AI audiobook generator converts EPUB to audiobook, PDF to audiobook and TXT to audiobook at no cost and with no account. Start with a short English sample: speed and supported length depend on your device.</p></article>
-<article class="card"><h3>How does text to audiobook conversion work?</h3><p>This audio book generator reads the text you select with an AI voice and encodes MP3 audio. For text to audiobook conversion, paste writing into the tool or upload a TXT file; you do not need to record yourself. The same steps turn a book into an audiobook: select the sections you want, choose an English voice and save the audio.</p></article>
-<article class="card"><h3>Can I use PDF to audiobook for scanned pages?</h3><p>PDF to audiobook conversion needs selectable text. A scan or photo needs OCR in another tool first. Preview readable PDF text before generating to check its order.</p></article>
-<article class="card"><h3>Does the audiobook generator upload my book?</h3><p>No, not with the default local voices. Your files and extracted text stay in your browser for conversion: the browser downloads software and model files, then generates the audio on your device. <a href="/privacy">Read the privacy and local audio storage details</a>.</p></article>
-<article class="card"><h3>Can I use different voices for dialogue?</h3><p>The default audiobook generator uses one narrator. The optional <a href="/guide/multi-voice-audiobook">multi-voice cast editor</a> gives narrator, male dialogue and female dialogue their own voices, then lets you correct any line before generating. There are three voice types, not one voice per character.</p></article>
-<article class="card"><h3>What if text to audiobook generation is interrupted?</h3><p>Keep the original tab open while generating. Completed audio can be saved on this device for seven days when browser storage is available. Reselect the same content, voice and speed to reuse saved sections; unfinished sections restart. Closing the page stops processing.</p></article>
+
+<section class='home-section'>
+<h2>Hear a voice first</h2>
+<div class='home-sample'>
+<p>A short multi-voice sample made with the built-in narrators. Every voice can be previewed the same way before you convert a whole book; see the <a href='/guide/audiobook-voices'>voices guide</a>.</p>
+<audio controls preload='none' src='/samples/multivoice-paradee.mp3'>Your browser cannot play this sample.</audio>
 </div>
-<p><a class="button" href="#convert">Try the free audiobook generator</a></p>
-<p><a href="/faq">See all audiobook converter FAQs</a> · <a href="/guide/ai-audiobook">How audiobook AI works</a></p>
 </section>
-<section class="reading-path"><h2>Next steps</h2><div><a href="/pdf-to-audiobook"><strong>PDF to audiobook</strong></a><a href="/guide/audiobook-voices"><strong>Compare English voices</strong></a><a href="/guide/audiobook-generation-time"><strong>Download and generation time</strong></a></div></section><section class="home-section"><h2>More file formats and audiobook downloads</h2><div class="cards"><article class="card"><h3><a href="/word-to-audiobook">Word to audiobook</a></h3><p>Open a DOCX manuscript, use paragraph headings as sections and review extracted writing.</p></article><article class="card"><h3><a href="/markdown-to-audiobook">Markdown to audiobook</a></h3><p>Turn MD writing into narration with heading sections and readable link labels.</p></article><article class="card"><h3><a href="/m4b-audiobook-creator">M4B audiobook creator</a></h3><p>Make a single AAC audiobook with markers and an available cover, or <a href="/epub-to-m4b">convert EPUB to M4B</a>.</p></article></div></section></main>
-<nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/offline-audiobook-maker">Offline audiobook maker</a><a href="/guide/m4b-format">M4B format guide</a><a href="/free-audiobooks">Free audiobooks</a></nav><footer class="site-footer"><div class="site-bar">
-<span>Make an Audiobook</span>
-<nav aria-label="Site information"><a href="/account#support-project" target="_blank" rel="noopener">Support this project</a><a href="/pricing" data-pricing-entry="footer" target="_blank" rel="noopener">Pricing preview</a><a href="/about">About</a><a href="/privacy">Privacy</a><button type="button" class="link-button" data-consent-open>Analytics settings</button><a href="/terms">Terms of use</a><a href="/third-party">Third-party software and source</a><a href="mailto:support@makeanaudiobook.com">Contact</a></nav>
-</div>
-<div class="consent-bar" data-analytics-config="{&quot;clarityMask&quot;:[&quot;[data-google-account]&quot;,&quot;#book-title&quot;,&quot;#book-author&quot;,&quot;#book-cover&quot;,&quot;.chapter-name&quot;,&quot;#chapter-editor&quot;,&quot;#preview-excerpt&quot;,&quot;#file-name&quot;,&quot;#status&quot;,&quot;#preview-status&quot;,&quot;#export-status&quot;,&quot;#generation-summary h3&quot;,&quot;#result-summary h3&quot;,&quot;#export-link&quot;,&quot;#result-player&quot;,&quot;#book-preview&quot;,&quot;#cast-script&quot;,&quot;#cast-passages&quot;,&quot;#cast-status&quot;,&quot;#cast-chapter&quot;,&quot;#cast-download&quot;],&quot;providers&quot;:{&quot;ahrefs&quot;:{&quot;dataKey&quot;:&quot;B5tOfrMIz2fReHPvuG92Bg&quot;},&quot;clarity&quot;:{&quot;projectId&quot;:&quot;zm8wcencvl&quot;,&quot;runtime&quot;:{&quot;sdkUrl&quot;:&quot;https://scripts.clarity.ms/0.8.77/clarity.js&quot;,&quot;sha256&quot;:&quot;3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40&quot;,&quot;uploadUrl&quot;:&quot;https://s.clarity.ms/collect&quot;}},&quot;ga4&quot;:{&quot;measurementId&quot;:&quot;G-KDK06TB5K8&quot;},&quot;plausible&quot;:{&quot;apiEndpoint&quot;:&quot;https://plausible.shipsolo.io/api/event&quot;,&quot;domain&quot;:&quot;makeanaudiobook.com&quot;}}}" role="region" aria-label="Analytics consent" hidden>
-  <p><strong>Help us find and fix problems faster.</strong> With your permission we record anonymised usage, including session replays, to see where the tool breaks. Your book text, titles and file names are never sent. <a href="/privacy#optional-analytics">Details</a></p>
-  <div class="consent-actions">
-    <button type="button" data-consent="analytics" aria-pressed="false">Allow analytics</button>
-    <button type="button" class="consent-decline" data-consent="decline">No thanks</button>
-  </div>
-</div>
-<script src="/analytics.js?v=20261211b" defer id="shipsite-analytics"></script>
-<script>
-/* Report page_view once per visit through the measurement helper, from the
-   helper script's load callback. Tracker ids stay in the site's own settings,
-   so none are written into this page. */
-(function () {
-  var helper = document.getElementById('shipsite-analytics');
-  var sent = false;
-  function report() {
-    if (sent) return;
-    if (!window.shipsiteEvents || typeof window.shipsiteEvents.page_view !== 'function') return;
-    sent = true;
-    try { window.shipsiteEvents.page_view(); } catch (error) { /* measurement never blocks the page */ }
-  }
-  if (helper) helper.addEventListener('load', report, { once: true });
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', report, { once: true });
-  } else {
-    report();
-  }
-})();
-</script>
+
+<section class='home-section'>
+<h2>What you can count on</h2>
+<ul class='home-trust'>
+<li>Your book stays on your device: reading, narration and export all happen in the browser tab.</li>
+<li>Free, with no account and no paywall, including the M4B export and its chapter markers.</li>
+<li>No watermark and no lock-in: the MP3 and M4B files play in any ordinary player.</li>
+<li>Honest limits: a long book takes a while on a phone, and a scanned PDF needs OCR first.</li>
+</ul>
+</section>
+
+<section class='home-section'>
+<h2>Keep reading</h2>
+<ul class='home-grid'>
+<li><a class='home-card' href='/guide/turn-book-into-audiobook'><strong>Turn a book into an audiobook</strong><span>What to prepare, how long it takes and how to check the result.</span></a></li>
+<li><a class='home-card' href='/guide/multi-voice-audiobook'><strong>Multi-voice narration</strong><span>Give the narrator and the dialogue separate voices.</span></a></li>
+<li><a class='home-card' href='/guide/play-audiobook-zip'><strong>Play an audiobook ZIP</strong><span>Listen on a phone or in a podcast player, chapter by chapter.</span></a></li>
+<li><a class='home-card' href='/free-audiobooks'><strong>Free audiobooks</strong><span>Public-domain books you can convert and keep.</span></a></li>
+</ul>
+</section>
+</main>
+
+<footer class='home-footer'>
+<nav aria-label='Footer'>
+<a href='/about'>About</a>
+<a href='/faq'>FAQ</a>
+<a href='/guide'>Guides</a>
+<a href='/pricing'>Pricing</a>
+<a href='/privacy'>Privacy</a>
+<a href='/terms'>Terms</a>
+<a href='/third-party'>Third-party notices</a>
+</nav>
+<p>Make an Audiobook runs entirely in your browser. Questions or problems: <a href='mailto:support@makeanaudiobook.com'>support@makeanaudiobook.com</a>.</p>
 </footer>
-<script src="/vendor/jszip.min.js?v=20261209a"></script><script defer src="/pdf-import.js?v=1"></script><script defer src="/generation-checkpoints.js?v=c051a43e506b"></script><script defer src="/narration-math.js?v=c50879855929"></script>
-<script defer src="/book-import.js?v=1"></script><script defer src="/audio-packaging.js?v=1"></script><script defer src="/workbench-progress.js?v=251533da6d36"></script><script defer src="/dialogue-rules.js?v=9fb771fb776f"></script><script defer src="/narration-modes.js?v=d02090dbcbfc"></script><script defer src="/cloud-speech.js?v=20261211a"></script><script defer src="/cloud-voice.js?v=20261211a"></script><script defer src="/workbench.js?v=20261211b"></script><script defer src="/dialogue-controls.js?v=b656d246bd6c"></script><script defer src="/cast-script.js?v=e67d123d71b0"></script><script defer src="/cast-handoff.js?v=4dbf52316796"></script></body>
+</body>
 </html>
