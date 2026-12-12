@@ -152,9 +152,34 @@
 
   window.initAnalytics = initAnalytics;
 
+  // The build inlines the owner's settings into every page. A deployment that
+  // publishes the files exactly as they sit in the repository carries no such
+  // block, so the loader reads the same settings from the published file.
+  function fetchSiteConfig() {
+    if (typeof fetch !== 'function') return null;
+    return fetch('/lib/site-config.json', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (parsed) {
+        if (!parsed || typeof parsed !== 'object' || !parsed.analyticsTags) return null;
+        window.__SITE_CONFIG = parsed;
+        return parsed;
+      })
+      .catch(function () { return null; });
+  }
+
   function autoInit() {
     if (installed) return;
-    initAnalytics(readSiteConfig());
+    var config = readSiteConfig();
+    if (config) {
+      initAnalytics(config);
+      return;
+    }
+    if (!canLoadAnalytics()) return;
+    var pending = fetchSiteConfig();
+    if (!pending || typeof pending.then !== 'function') return;
+    pending.then(function (fetched) {
+      if (fetched) install(fetched);
+    });
   }
 
   if (typeof document !== 'undefined') {
