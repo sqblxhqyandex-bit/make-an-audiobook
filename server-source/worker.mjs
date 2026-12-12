@@ -68,10 +68,20 @@ async function receiveSiteEvent(request, env) {
     const db = env.ACCOUNTS_DB || env.DB;
     if (!db) return siteEventJson({error: 'Event record unavailable'}, 503);
     const sid = typeof payload.sid === 'string' && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null;
-    await db.prepare(
-      'INSERT INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)'
-    ).bind(siteEventId(), name, path, siteEventProps(payload.props), new Date().toISOString(), sid).run();
-    return new Response(null, {status: 204, headers: {'Cache-Control': 'no-store'}});
+    const occurredAt = new Date().toISOString();
+    const props = siteEventProps(payload.props);
+    try {
+      await db.prepare(
+        'INSERT INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)'
+      ).bind(siteEventId(), name, path, props, occurredAt, sid).run();
+    } catch (error) {
+      // A record created before the visit column existed still takes the event.
+      console.error('Retrying site event without sid', error);
+      await db.prepare(
+        'INSERT INTO shipsite_events (id, name, path, props, occurred_at) VALUES (?, ?, ?, ?, ?)'
+      ).bind(siteEventId(), name, path, props, occurredAt).run();
+    }
+    return siteEventJson({ok: true});
   } catch (error) {
     console.error('Unable to record site event', error);
     return siteEventJson({error: 'Event record unavailable'}, 503);
