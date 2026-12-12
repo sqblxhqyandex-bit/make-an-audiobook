@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>Make an Audiobook — Free EPUB, PDF, Word and TXT to Audiobook</title>
+<meta name='description' content='Turn an EPUB, PDF, Word, Markdown or plain text file into an audiobook free in your browser. Choose a voice, preview it, then save MP3 or M4B to your device. Your book never leaves your device.'>
+<link rel='canonical' href='https://makeanaudiobook.com/'>
+<meta property='og:type' content='website'>
+<meta property='og:site_name' content='Make an Audiobook'>
+<meta property='og:title' content='Turn a book into an audiobook in your browser'>
+<meta property='og:description' content='EPUB, PDF, Word, Markdown and TXT to MP3 or M4B. Free, and your file stays on your device.'>
+<meta property='og:url' content='https://makeanaudiobook.com/'>
+<meta property='og:image' content='https://makeanaudiobook.com/share-card.png'>
+<meta name='twitter:card' content='summary_large_image'>
+<link rel='icon' href='/favicon.svg' type='image/svg+xml'>
+<link rel='stylesheet' href='/site.css?v=20261208a'>
+<script src="/analytics-tags.js?v=20261212b" defer></script>
+<style>
+.home-wrap{max-width:1000px;margin:0 auto}
+.home-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:18px 16px;border-bottom:1px solid var(--line,#d9ded3)}
+.home-brand{font-family:Georgia,'Times New Roman',serif;font-size:1.1rem;font-weight:700;color:var(--green,#2c4931);text-decoration:none}
+.home-nav{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.92rem}
+.home-nav a{color:var(--green,#2c4931);text-decoration:none}
+.home-nav a:hover{text-decoration:underline}
+.home-hero{padding:42px 16px 10px;text-align:center}
+.home-hero h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(1.9rem,4.4vw,2.9rem);line-height:1.18;margin:0 0 14px}
+.home-hero p{font-size:1.05rem;line-height:1.7;max-width:730px;margin:0 auto 22px;color:var(--muted,#4b5a4d)}
+.home-hero .home-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:0 auto 14px}
+.home-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 24px;border-radius:10px;font-weight:650;text-decoration:none}
+.home-primary{background:var(--green,#2c4931);color:#fffdf8}
+.home-secondary{background:var(--surface,#fffdf8);color:var(--green,#2c4931);border:1px solid var(--line,#cfd8c8)}
+.home-hero .home-note{font-size:.88rem;margin:0 auto}
+.home-section{padding:34px 16px 6px}
+.home-section>h2{font-family:Georgia,'Times New Roman',serif;font-size:1.5rem;margin:0 0 8px}
+.home-section>p{max-width:760px;line-height:1.7;color:var(--muted,#4b5a4d);margin:0 0 18px}
+.home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;list-style:none;padding:0;margin:0}
+.home-card{display:block;height:100%;padding:18px 20px;border:1px solid var(--line,#d9ded3);border-radius:14px;background:var(--surface,#fffdf8);text-decoration:none;color:inherit}
+.home-card:hover{border-color:var(--green,#2c4931)}
+.home-card strong{display:block;font-size:1.02rem;margin:0 0 6px;color:var(--green,#2c4931)}
+.home-card span{display:block;font-size:.9rem;line-height:1.55;color:var(--muted,#4b5a4d)}
+.home-steps{counter-reset:step;list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.home-steps li{counter-increment:step;padding:18px 20px;border-radius:14px;background:#eff3e9;line-height:1.6;font-size:.94rem}
+.home-steps li::before{content:counter(step) '. ';font-weight:700;color:var(--green,#2c4931)}
+.home-sample{padding:18px 20px;border:1px solid var(--line,#d9ded3);border-radius:14px;background:var(--surface,#fffdf8)}
+.home-sample p{margin:0;font-size:.9rem;line-height:1.6;color:var(--muted,#4b5a4d)}
+.home-sample audio{width:100%;margin:12px 0 0}
+.home-trust{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;list-style:none;padding:0;margin:0}
+.home-trust li{padding:16px 18px;border-left:3px solid var(--green,#2c4931);background:#f6f8f2;line-height:1.6;font-size:.92rem}
+.home-footer{margin:44px 0 0;padding:22px 16px 34px;border-top:1px solid var(--line,#d9ded3);font-size:.88rem;color:var(--muted,#4b5a4d)}
+.home-footer nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 10px}
+.home-footer a{color:var(--green,#2c4931);text-decoration:none}
+.home-footer a:hover{text-decoration:underline}
+.home-footer p{margin:0}
+</style>
+</head>
+<body>
+<header class='home-header'>
+<a class='home-brand' href='/'>Make an Audiobook</a>
+<nav class='home-nav' aria-label='Primary'>
+<a href='/epub-to-m4b'>EPUB to M4B</a>
+<a href='/pdf-to-audiobook'>PDF</a>
+<a href='/word-to-audiobook'>Word</a>
+<a href='/txt-to-mp3'>Text</a>
+<a href='/guide'>Guides</a>
+<a href='/pricing'>Pricing</a>
+</nav>
+</header>
+<main class='home-wrap'>
+<section class='home-hero'>
+<h1>Turn a book into an audiobook in your browser</h1>
+<p>Open an EPUB, PDF, Word, Markdown or text file, choose a voice, listen to a sample, then save the finished audiobook as MP3 or M4B. Everything runs on your own device, so the book never leaves it, and the converter is free.</p>
+<p class='home-actions'><a class='home-primary' href='/epub-to-m4b'>Start with an EPUB</a><a class='home-secondary' href='/guide'>How it works</a></p>
+<p class='home-note'>No account, no upload and no watermark. Chapters and headings keep the book's reading order.</p>
+</section>
+
+<section class='home-section'>
+<h2>Choose your file</h2>
+<p>One converter opens every supported format, so you can start from whatever copy of the book you already have.</p>
+<ul class='home-grid'>
+<li><a class='home-card' href='/epub-to-m4b'><strong>EPUB to M4B</strong><span>Keeps the book's spine order and chapter titles, and writes chapter markers into the M4B file.</span></a></li>
+<li><a class='home-card' href='/pdf-to-audiobook'><strong>PDF to audiobook</strong><span>Reads the selectable text of a PDF, up to 200 pages, and narrates it page by page.</span></a></li>
+<li><a class='home-card' href='/word-to-audiobook'><strong>Word to audiobook</strong><span>Turns a .docx manuscript into MP3 or M4B, with headings kept as chapters.</span></a></li>
+<li><a class='home-card' href='/markdown-to-audiobook'><strong>Markdown to audiobook</strong><span>Reads headings as chapters and skips the formatting characters.</span></a></li>
+<li><a class='home-card' href='/txt-to-mp3'><strong>Text to MP3</strong><span>Paste or open a plain text file and export a single narrated MP3.</span></a></li>
+<li><a class='home-card' href='/m4b-audiobook-creator'><strong>M4B creator</strong><span>Builds one audiobook file with chapters a player can skip between.</span></a></li>
+</ul>
+</section>
+
+<section class='home-section'>
+<h2>How it works</h2>
+<ol class='home-steps'>
+<li>Open the book. Your browser reads the text; nothing is uploaded.</li>
+<li>Pick a voice, speed and chapter order, and play the short sample before the whole book runs.</li>
+<li>Download the result as MP3 files or one chaptered M4B, and keep it.</li>
+</ol>
+</section>
+
+<section class='home-section'>
+<h2>Hear a voice first</h2>
+<div class='home-sample'>
+<p>A short multi-voice sample made with the built-in narrators. Every voice can be previewed the same way before you convert a whole book; see the <a href='/guide/audiobook-voices'>voices guide</a>.</p>
+<audio controls preload='none' src='/samples/multivoice-paradee.mp3'>Your browser cannot play this sample.</audio>
+</div>
+</section>
+
+<section class='home-section'>
+<h2>What you can count on</h2>
+<ul class='home-trust'>
+<li>Your book stays on your device: reading, narration and export all happen in the browser tab.</li>
+<li>Free, with no account and no paywall, including the M4B export and its chapter markers.</li>
+<li>No watermark and no lock-in: the MP3 and M4B files play in any ordinary player.</li>
+<li>Honest limits: a long book takes a while on a phone, and a scanned PDF needs OCR first.</li>
+</ul>
+</section>
+
+<section class='home-section'>
+<h2>Keep reading</h2>
+<ul class='home-grid'>
+<li><a class='home-card' href='/guide/turn-book-into-audiobook'><strong>Turn a book into an audiobook</strong><span>What to prepare, how long it takes and how to check the result.</span></a></li>
+<li><a class='home-card' href='/guide/multi-voice-audiobook'><strong>Multi-voice narration</strong><span>Give the narrator and the dialogue separate voices.</span></a></li>
+<li><a class='home-card' href='/guide/play-audiobook-zip'><strong>Play an audiobook ZIP</strong><span>Listen on a phone or in a podcast player, chapter by chapter.</span></a></li>
+<li><a class='home-card' href='/free-audiobooks'><strong>Free audiobooks</strong><span>Public-domain books you can convert and keep.</span></a></li>
+</ul>
+</section>
+</main>
+
+<footer class='home-footer'>
+<nav aria-label='Footer'>
+<a href='/about'>About</a>
+<a href='/faq'>FAQ</a>
+<a href='/guide'>Guides</a>
+<a href='/pricing'>Pricing</a>
+<a href='/privacy'>Privacy</a>
+<a href='/terms'>Terms</a>
+<a href='/third-party'>Third-party notices</a>
+</nav>
+<p>Make an Audiobook runs entirely in your browser. Questions or problems: <a href='mailto:support@makeanaudiobook.com'>support@makeanaudiobook.com</a>.</p>
+</footer>
+</body>
+</html>
