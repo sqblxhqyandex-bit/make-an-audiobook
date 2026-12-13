@@ -2476,7 +2476,7 @@ async function receiveSiteEvent(request, env) {
     if (SITE_EVENT_WORKER_ONLY.has(name)) return siteEventJson({ error: "Event is written by the payment Worker" }, 400);
     const path = siteEventPath(payload.path);
     if (!path) return siteEventJson({ error: "Invalid path" }, 400);
-    const db = env.ACCOUNTS_DB || env.DB;
+    const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find(value => value && typeof value.prepare === "function" && typeof value.batch === "function");
     if (!db) return siteEventJson({ error: "Event record unavailable" }, 503);
     const sid = typeof payload.sid === "string" && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null;
     const occurredAt = new Date().toISOString();
@@ -2498,9 +2498,22 @@ async function receiveSiteEvent(request, env) {
     return siteEventJson({ error: "Event record unavailable" }, 503);
   }
 }
+async function readSiteSettings(request, env) {
+  if (request.method !== "GET") return new Response(null, { status: 405, headers: { "Allow": "GET" } });
+  const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find(value => value && typeof value.prepare === "function" && typeof value.batch === "function");
+  if (!db) return siteEventJson({ error: "Settings unavailable" }, 503);
+  try {
+    const row = await db.prepare("SELECT value FROM site_settings WHERE key = ?").bind("analyticsTags").first();
+    return siteEventJson({ analyticsTags: row ? JSON.parse(row.value) : {} });
+  } catch (error) {
+    console.error("Unable to read site settings", error);
+    return siteEventJson({ error: "Settings unavailable" }, 503);
+  }
+}
 var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/_site/settings") return readSiteSettings(request, env);
     if (url.pathname === "/api/tts/edge") return handleCloudVoice(request, url, env);
     if (url.pathname === "/api/tts/voices") return handleCloudVoiceCatalog(url, env);
     if (url.pathname === "/api/_site/events") return receiveSiteEvent(request, env);
