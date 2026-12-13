@@ -20,6 +20,5 @@ server-source/
 
 # Pages Shipsite built that have never been live. Remove a line to publish one.
 audiobook-converter.html
-audiobook-maker.html
 turn-pdf-into-audiobook.html
 .gitattributes
