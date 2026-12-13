@@ -21,7 +21,66 @@
 <link rel='stylesheet' href='/dialogue.css?v=86dd24e91a08'>
 <link rel='stylesheet' href='/page-layout.css?v=28f091b13bdf'>
 <script type='importmap'>{"imports":{"mediabunny":"/vendor/mediabunny/mediabunny.mjs"}}</script>
-<script src="/analytics-tags.js?v=20261212c" defer></script>
+<script>
+/* This site's own analytics settings. The loader below is the only place that
+   turns them into script tags, and it does so on the production site only. */
+window.siteConfig = window.siteConfig || {};
+window.siteConfig.analyticsTags = {
+  ga4: 'G-KDK06TB5K8',
+  clarity: 'zm8wcencvl',
+  cloudflare: 'f4ee235dbb17405db9e843cbb932bb20',
+  plausible: { src: 'https://plausible.shipsolo.io/js/script.js', domain: 'makeanaudiobook.com' }
+};
+</script>
+<script>
+(function () {
+  'use strict';
+  /* Production only: a preview or a local copy loads no measurement at all
+     (this static snapshot's equivalent of NEXT_PUBLIC_BUILD_ENV=production). */
+  if (window.location.hostname !== 'makeanaudiobook.com' && window.location.hostname !== 'www.makeanaudiobook.com') return;
+  var tags = (window.siteConfig && window.siteConfig.analyticsTags) || null;
+  if (!tags) return;
+  var head = document.head || document.getElementsByTagName('head')[0];
+  if (!head) return;
+  function addTag(src, attributes) {
+    var script = document.createElement('script');
+    script.async = true;
+    script.src = src;
+    if (attributes) {
+      Object.keys(attributes).forEach(function (name) {
+        script.setAttribute(name, attributes[name]);
+      });
+    }
+    head.appendChild(script);
+  }
+  if (tags.ga4) {
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    window.gtag('js', new Date());
+    window.gtag('config', tags.ga4);
+    addTag('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(tags.ga4));
+  }
+  if (tags.gtm) {
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+    addTag('https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(tags.gtm));
+  }
+  if (tags.clarity) {
+    window.clarity = window.clarity || function () {
+      (window.clarity.q = window.clarity.q || []).push(arguments);
+    };
+    addTag('https://www.clarity.ms/tag/' + encodeURIComponent(tags.clarity));
+  }
+  if (tags.cloudflare) {
+    addTag('https://static.cloudflareinsights.com/beacon.min.js', {
+      'data-cf-beacon': JSON.stringify({ token: tags.cloudflare })
+    });
+  }
+  if (tags.plausible && tags.plausible.src) {
+    addTag(tags.plausible.src, tags.plausible.domain ? { 'data-domain': tags.plausible.domain } : null);
+  }
+})();
+</script>
 <style>
 .home-wrap{margin:0 auto}
 .home-wrap .tool-intro{text-align:center}
