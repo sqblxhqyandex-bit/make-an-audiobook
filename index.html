@@ -15,9 +15,18 @@
 <meta name='twitter:card' content='summary_large_image'>
 <link rel='icon' href='/favicon.svg' type='image/svg+xml'>
 <link rel='stylesheet' href='/site.css?v=20261208a'>
+<link rel='stylesheet' href='/upload-modes.css?v=1'>
+<link rel='stylesheet' href='/generation-progress.css?v=1'>
+<link rel='stylesheet' href='/workbench.css?v=2'>
+<link rel='stylesheet' href='/dialogue.css?v=86dd24e91a08'>
+<link rel='stylesheet' href='/page-layout.css?v=28f091b13bdf'>
+<script type='importmap'>{"imports":{"mediabunny":"/vendor/mediabunny/mediabunny.mjs"}}</script>
 <script src="/analytics-tags.js?v=20261212b" defer></script>
 <style>
-.home-wrap{max-width:1000px;margin:0 auto}
+.home-wrap{margin:0 auto}
+.home-wrap .tool-intro{text-align:center}
+.home-wrap .home-hero{padding-top:0}
+@media(max-width:720px){.home-header{padding:8px 14px;gap:4px}.home-nav{gap:2px 12px;font-size:.8rem}.home-nav a{padding:2px 0}.home-wrap .tool-intro h1{font-size:1.35rem}.home-wrap .home-section{padding-inline:0}}
 .home-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:18px 16px;border-bottom:1px solid var(--line,#d9ded3)}
 .home-brand{font-family:Georgia,'Times New Roman',serif;font-size:1.1rem;font-weight:700;color:var(--green,#2c4931);text-decoration:none}
 .home-nav{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.92rem}
@@ -26,10 +35,7 @@
 .home-hero{padding:42px 16px 10px;text-align:center}
 .home-hero h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(1.9rem,4.4vw,2.9rem);line-height:1.18;margin:0 0 14px}
 .home-hero p{font-size:1.05rem;line-height:1.7;max-width:730px;margin:0 auto 22px;color:var(--muted,#4b5a4d)}
-.home-hero .home-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:0 auto 14px}
-.home-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 24px;border-radius:10px;font-weight:650;text-decoration:none}
-.home-primary{background:var(--green,#2c4931);color:#fffdf8}
-.home-secondary{background:var(--surface,#fffdf8);color:var(--green,#2c4931);border:1px solid var(--line,#cfd8c8)}
+.home-hero h2{font-family:Georgia,'Times New Roman',serif;font-size:1.5rem;margin:0 0 12px}
 .home-hero .home-note{font-size:.88rem;margin:0 auto}
 .home-section{padding:34px 16px 6px}
 .home-section>h2{font-family:Georgia,'Times New Roman',serif;font-size:1.5rem;margin:0 0 8px}
@@ -67,11 +73,72 @@
 <a href='/pricing'>Pricing</a>
 </nav>
 </header>
-<main class='home-wrap'>
+<main id='main' class='home-wrap quick-home'>
+<div class='tool-intro'><h1>Turn a book into an audiobook in your browser</h1></div>
+<section id='workbench' class='workbench general-maker' aria-label='Audiobook workbench'>
+  <nav class='work-steps' aria-label='Conversion steps'><ol>
+    <li><button data-go='1' aria-current='step'><span>1</span>Open</button></li>
+    <li><button data-go='2' disabled><span>2</span>Chapters</button></li>
+    <li><button data-go='3' disabled><span>3</span>Audio</button></li>
+    <li><button data-go='4' disabled><span>4</span>Generate</button></li>
+    <li><button data-go='5' disabled><span>5</span>Save</button></li>
+  </ol></nav>
+  <div class='work-surface' id='convert'>
+    <section data-step='1' aria-labelledby='upload-title'>
+      <h2 id='upload-title' tabindex='-1'>Open a book or paste text</h2>
+      <button id='choose-file' class='work-upload' type='button' aria-describedby='upload-help'><strong>Choose a file</strong><span>or drop your file here</span><small id='upload-help'>EPUB · PDF · DOCX · Markdown · TXT · .ABM<br>Up to 50 MB · English narration</small></button>
+      <input id='file' type='file' accept='.epub,.pdf,.txt,.docx,.md,.markdown,.abm' hidden>
+      <details class='work-paste'><summary>Or paste your text</summary><label for='source'>Paste a chapter, article or manuscript</label><textarea id='source' rows='5' data-clarity-mask='true' placeholder='Paste your text here'></textarea><button id='review' type='button'>Use this text</button></details>
+      <div class='work-sample'><span>No file handy?</span><button id='try-epub-sample' class='text-button' type='button'>Try a short sample</button></div>
+      <div class='work-sample'><button id='play-multi-example' class='text-button' type='button'>▶ Hear a multi-voice example</button></div>
+      <audio id='multi-voice-example' controls preload='none' src='/samples/multivoice-paradee.mp3' hidden aria-label='Multi-voice narration example'></audio>
+      <p id='multi-example-note' class='work-hint' hidden>This prerecorded sample uses explicit speaker cues. Automatic dialogue assignments can be wrong.</p>
+      <p class='work-privacy'>Free, with no account required. Only convert material you have permission to use. Local voices keep your text on this device. Fast downloads about 9 MB on first use, plus the speech runtime. Optional Edge cloud voices send selected text directly to Microsoft.</p>
+    </section>
+    <section data-step='2' hidden aria-labelledby='chapters-title'>
+      <h2 id='chapters-title' tabindex='-1'>Your chapters</h2>
+      <div class='book-card'><img id='book-cover' data-clarity-mask='true' alt='Book cover' hidden><div><h3 id='book-title' data-clarity-mask='true'></h3><p id='book-author' data-clarity-mask='true'></p><p id='book-meta'></p></div></div>
+      <div class='chapter-toolbar'><strong id='selection-count' role='status'></strong><div><button id='select-all' class='text-button'>Select all</button><button id='select-none' class='text-button'>Deselect all</button><button id='select-invert' class='text-button'>Invert</button></div></div>
+      <ol id='chapters' class='work-chapters' data-clarity-mask='true'></ol>
+      <details id='supplementary' hidden><summary id='supplementary-label'>Additional book sections</summary><p>Publishing details are off by default. Include any you want to hear.</p><ol id='extra-chapters' class='work-chapters' data-clarity-mask='true'></ol></details>
+      <p class='work-hint' id='listening-estimate'></p>
+      <div class='work-inline'><button id='export-review' class='secondary'>Export text for review (.ABM)</button><details><summary>How review files work</summary><p>An .ABM review archive contains your chapter text and a manifest. Keep it private and reopen it here to continue editing.</p></details></div>
+      <div class='work-footer'><button data-go='1' class='secondary'>Change book</button><button id='chapters-next'>Choose a voice →</button></div>
+    </section>
+    <section data-step='3' hidden aria-labelledby='audio-title'>
+      <h2 id='audio-title' tabindex='-1'>Audio settings</h2>
+      <div class='narration-mode'><label for='narration-mode'>Narration mode</label><select id='narration-mode' aria-describedby='mode-description'><option value='fast' selected>Fast (default) · 4 voices</option><option value='enhanced'>Enhanced · Kokoro · 7 voices</option></select><p id='mode-description' class='work-hint'></p></div>
+      <div class='audio-grid'><div><label for='export-voice'>Narrator</label><select id='export-voice'><option value='af_heart'>Heart · US female</option></select></div><div><label for='export-speed'>Reading speed</label><select id='export-speed'><option value='0.75'>0.75×</option><option value='0.9'>0.9×</option><option value='1' selected>1× · Normal</option><option value='1.15'>1.15×</option><option value='1.25'>1.25×</option><option value='1.5'>1.5×</option></select></div></div>
+      <details class='work-advanced cloud-voice' id='cloud-voice-block' hidden><summary>More voices and languages · free cloud narration</summary><label><input id='cloud-voice-use' type='checkbox'> Use a cloud voice instead of a local voice</label><p class='work-hint' id='cloud-voice-notice'>Your browser sends the selected text directly to Microsoft’s speech service. This option requires Microsoft Edge.</p><div class='audio-grid'><div><label for='cloud-language'>Cloud language</label><select id='cloud-language' disabled></select></div><div><label for='cloud-narrator'>Cloud voice</label><select id='cloud-narrator' disabled></select></div></div><p class='work-hint' id='cloud-voice-status' role='status'></p></details>
+      <p class='work-hint' id='cloud-voice-fallback' hidden>Cloud narration requires Microsoft Edge. Local English voices are available here.</p>
+      <button id='play-voice' class='text-button'>▶ Hear a voice sample</button><audio id='voice-preview' preload='none' hidden></audio>
+      <div class='dialogue-options'><label><input id='dialogue-voices' type='checkbox'> Use narrator + male/female dialogue <span class='beta-badge'>Experimental</span></label><p class='work-hint'>Automatic voice assignments may be incorrect. Try a reading preview first.</p><p id='dialogue-cast-note' class='work-hint' hidden></p></div>
+      <details class='work-advanced'><summary>Reading options</summary><label><input id='read-parentheses' type='checkbox' checked> Read text inside parentheses ( )</label><label><input id='read-brackets' type='checkbox' checked> Read text inside square brackets [ ]</label></details>
+      <div class='reading-preview'><div><h3>Hear your own text</h3><p>A short excerpt from your first selected chapter.</p></div><button id='preview-book' class='secondary'>Generate reading preview</button><blockquote id='preview-excerpt' data-clarity-mask='true' hidden></blockquote><audio id='book-preview' data-clarity-mask='true' controls hidden></audio><div data-inline-progress hidden></div><p id='preview-status' data-clarity-mask='true' role='status'></p><button id='cancel-preview' class='text-button' hidden>Cancel preview</button></div>
+      <label for='output-format'>Download format</label><select id='output-format'><option value='mp3'>Single MP3 file</option><option value='zip'>ZIP with MP3 chapters and cover</option><option value='m4b' disabled>M4B with chapters and cover</option><option value='podcast'>ZIP with MP3 chapters and Podcast RSS XML</option></select><p id='m4b-support' class='work-hint'></p>
+      <div id='podcast-options' hidden><label for='podcast-base'>Your public HTTPS hosting folder</label><input id='podcast-base' type='url' placeholder='https://example.com/audiobook/'><p class='work-hint'>You host the exported MP3 files and podcast.xml yourself.</p></div>
+      <div class='work-footer'><button data-go='2' class='secondary'>← Chapters</button><button id='audio-next'>Review &amp; generate →</button></div>
+    </section>
+    <section data-step='4' hidden aria-labelledby='generate-title'>
+      <h2 id='generate-title' tabindex='-1'>Generate your audiobook</h2><div id='generation-summary' class='work-summary' data-clarity-mask='true'></div>
+      <p class='work-hint'>Listening length is not processing time. Keep this tab open until your download is ready.</p>
+      <div data-inline-progress hidden></div><p id='export-status' data-clarity-mask='true' role='status'></p>
+      <div class='work-footer'><button id='generation-back' data-go='3' class='secondary'>← Audio settings</button><button id='generate'>Generate audiobook</button><button id='cancel' class='secondary' hidden>Cancel generation</button></div>
+    </section>
+    <section data-step='5' hidden aria-labelledby='complete-title'>
+      <div class='complete-icon' aria-hidden='true'>✓</div><h2 id='complete-title' tabindex='-1'>Your audiobook is ready</h2><div id='result-summary' class='work-summary' data-clarity-mask='true'></div><p id='result-player-label' class='work-hint' hidden></p><audio id='result-player' data-clarity-mask='true' controls aria-labelledby='result-player-label' hidden></audio>
+      <a id='export-link' data-clarity-mask='true' class='button result-download' hidden download>Download audiobook</a><button id='result-review' class='secondary'>Download reviewed text (.ABM)</button>
+      <p class='work-hint'>Save your download before closing this page. No server copy or email delivery is created.</p>
+      <div class='work-footer'><button id='other-chapters' class='secondary'>Choose other chapters</button><button id='new-book'>Open another book →</button></div>
+    </section>
+    <div class='work-status'><p id='file-name' data-clarity-mask='true' hidden></p><p id='status' data-clarity-mask='true' role='status' aria-live='polite'></p></div>
+  </div>
+  <details id='work-storage' class='work-storage'><summary>Privacy &amp; saved progress on this device</summary><div id='storage-container'></div><p>Completed audio includes your spoken content. Clear saved progress on a shared device. <a href='/privacy#saved-conversion'>Storage and privacy details</a>.</p></details>
+  <dialog id='chapter-editor' data-clarity-mask='true'><form method='dialog'><button class='editor-close' aria-label='Close editor'>×</button></form><h2>Chapter text</h2><label for='chapter-title-edit'>Title</label><input id='chapter-title-edit' type='text'><label for='chapter-text-edit'>Text to narrate</label><textarea id='chapter-text-edit' rows='12'></textarea><button id='save-chapter'>Save changes</button></dialog>
+</section>
 <section class='home-hero'>
-<h1>Turn a book into an audiobook in your browser</h1>
-<p>Open an EPUB, PDF, Word, Markdown or text file, choose a voice, listen to a sample, then save the finished audiobook as MP3 or M4B. Everything runs on your own device, so the book never leaves it, and the converter is free.</p>
-<p class='home-actions'><a class='home-primary' href='/audiobook-maker'>Open the audiobook maker</a><a class='home-secondary' href='/epub-to-m4b'>Start with an EPUB</a><a class='home-secondary' href='/guide'>How it works</a></p>
+<h2>Make an audiobook for free</h2>
+<p>Open an EPUB, PDF, Word, Markdown or text file, choose a voice, listen to a sample, then save the finished audiobook as MP3 or M4B. The converter is free, and local narration keeps your book on your device.</p>
 <p class='home-note'>No account, no upload and no watermark. Chapters and headings keep the book's reading order.</p>
 </section>
 
@@ -109,7 +176,7 @@
 <section class='home-section'>
 <h2>What you can count on</h2>
 <ul class='home-trust'>
-<li>Your book stays on your device: reading, narration and export all happen in the browser tab.</li>
+<li>Reading and export happen in your browser. Local voices keep your text on your device; optional Edge cloud voices send the selected text directly to Microsoft.</li>
 <li>Free, with no account and no paywall, including the M4B export and its chapter markers.</li>
 <li>No watermark and no lock-in: the MP3 and M4B files play in any ordinary player.</li>
 <li>Honest limits: a long book takes a while on a phone, and a scanned PDF needs OCR first.</li>
@@ -139,5 +206,20 @@
 </nav>
 <p>Make an Audiobook runs entirely in your browser. Questions or problems: <a href='mailto:support@makeanaudiobook.com'>support@makeanaudiobook.com</a>.</p>
 </footer>
+<script src='/vendor/jszip.min.js?v=20261209a'></script>
+<script defer src='/pdf-import.js?v=1'></script>
+<script defer src='/generation-checkpoints.js?v=c051a43e506b'></script>
+<script defer src='/narration-math.js?v=c50879855929'></script>
+<script defer src='/book-import.js?v=1'></script>
+<script defer src='/audio-packaging.js?v=1'></script>
+<script defer src='/workbench-progress.js?v=251533da6d36'></script>
+<script defer src='/dialogue-rules.js?v=9fb771fb776f'></script>
+<script defer src='/narration-modes.js?v=d02090dbcbfc'></script>
+<script defer src='/cloud-speech.js?v=20261211a'></script>
+<script defer src='/cloud-voice.js?v=20261211a'></script>
+<script defer src='/workbench.js?v=20261211a'></script>
+<script defer src='/dialogue-controls.js?v=b656d246bd6c'></script>
+<script defer src='/cast-script.js?v=e67d123d71b0'></script>
+<script defer src='/cast-handoff.js?v=4dbf52316796'></script>
 </body>
 </html>
