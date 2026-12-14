@@ -4,10 +4,9 @@
    - the page (loaded before cloud-voice.js), so the voice sample button can synthesize one sentence;
    - narration-worker.js (via importScripts), so a whole book can be generated in the background.
 
-   Nothing here talks to our own server. The browser connects straight to
-   wss://api.msedgeservices.com, which is the service Microsoft Edge itself uses.
-   Microsoft only accepts that handshake from an Edge user agent, so the page must
-   gate this feature on being opened in Microsoft Edge. */
+   The voice catalog is local to the site. Synthesis connects directly to the
+   speech service. A WebSocket failure does not identify the browser or prove
+   why the upstream handshake failed. */
 (function (root) {
   'use strict';
 
@@ -22,7 +21,9 @@
 
   function localeFor(voice) {
     if (!catalogPromise) {
-      catalogPromise = fetch('/cloud-voices.json', { cache: 'force-cache' })
+      catalogPromise = Promise.resolve().then(function () {
+        return fetch('/cloud-voices.json', { cache: 'force-cache' });
+      })
         .then(function (response) { return response.ok ? response.json() : []; })
         .then(function (list) {
           var map = new Map();
@@ -79,76 +80,162 @@
     return out.filter(Boolean);
   }
 
-  /* One chunk of text -> array of MP3 byte spans. Rejects with an Error whose
-     message is a code: blocked | timeout | empty | failed. */
-  function speak(text, voice, lang, rate) {
-    return signature().then(function (sig) {
-      return new Promise(function (resolve, reject) {
+  // Use compact, independently generated connection and request identifiers.
+  // Older secure contexts may have Web Crypto without randomUUID().
+  function identifier() {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID().replace(/-/g, '');
+    var bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    return Array.from(bytes, function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function pathOf(headers) {
+    var match = /^Path:[ \t]*([^\r\n]+)$/im.exec(headers.split(/\r?\n\r?\n/, 1)[0]);
+    return match ? match[1].trim().toLowerCase() : '';
+  }
+
+  // A nonempty binary envelope is not proof of audio. Look for at least one
+  // complete Layer III frame across spans, without merging the whole response.
+  // This is a framing check, not a guarantee that a decoder can play the MP3.
+  function hasAudio(parts) {
+    var total = parts.reduce(function (sum, part) { return sum + part.length; }, 0);
+    var header = 0, seen = 0;
+    for (var part of parts) {
+      for (var byte of part) {
+        header = (header << 8) | byte;
+        seen++;
+        if ((header >>> 21) !== 2047 || ((header >>> 17) & 3) !== 1) continue;
+        var version = (header >>> 19) & 3, index = (header >>> 12) & 15;
+        var frequency = (header >>> 10) & 3;
+        if (version === 1 || !index || index === 15 || frequency === 3) continue;
+        var rates = version === 3 ? [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320]
+          : [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160];
+        var hz = [44100,48000,32000][frequency] / (version === 3 ? 1 : version === 2 ? 2 : 4);
+        var size = Math.floor((version === 3 ? 144000 : 72000) * rates[index] / hz) + ((header >>> 9) & 1);
+        if (total - seen + 4 >= size) return true;
+      }
+    }
+    return false;
+  }
+
+  // One chunk -> MP3 byte spans. Only fixed codes cross the error boundary.
+  // Existing four-argument callers and worker termination remain supported.
+  function speak(text, voice, lang, rate, signal) {
+    return new Promise(function (resolve, reject) {
+      var socket, timer, phase = 'initializing', parts = [];
+      function cancel() { finish('canceled'); }
+      function finish(code) {
+        if (phase === 'done') return;
+        phase = 'done';
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', cancel);
+        if (socket) {
+          socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
+          try { socket.close(); } catch (_) {}
+        }
+        if (!code) { resolve(parts); return; }
+        var error = Error(code);
+        error.code = code;
+        if (code === 'canceled') error.name = 'AbortError';
+        reject(error);
+      }
+      function deadline(code) {
+        clearTimeout(timer);
+        var expected = phase;
+        timer = setTimeout(function () { if (phase === expected) finish(code); }, TIMEOUT);
+      }
+      if (signal) {
+        if (signal.aborted) { cancel(); return; }
+        signal.addEventListener('abort', cancel, { once: true });
+      }
+      deadline('init_timeout');
+      Promise.resolve().then(function () {
+        if (phase === 'initializing') return signature();
+      }).then(function (sig) {
+        if (phase !== 'initializing') return;
         var url = SOCKET
-          + '?Ocp-Apim-Subscription-Key=' + TOKEN
-          + '&Sec-MS-GEC=' + sig
-          + '&Sec-MS-GEC-Version=' + VERSION
-          + '&ConnectionId=' + crypto.randomUUID();
-        var socket;
+          + '?Ocp-Apim-Subscription-Key=' + encodeURIComponent(TOKEN)
+          + '&Sec-MS-GEC=' + encodeURIComponent(sig)
+          + '&Sec-MS-GEC-Version=' + encodeURIComponent(VERSION)
+          + '&ConnectionId=' + identifier();
         try {
           socket = new WebSocket(url);
-        } catch (error) {
-          reject(Error('blocked'));
-          return;
-        }
-        socket.binaryType = 'arraybuffer';
-        var parts = [], opened = false, settled = false, timer;
-
-        function finish(code) {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          try { socket.close(); } catch (error) {}
-          if (code) reject(Error(code)); else resolve(parts);
-        }
-
-        timer = setTimeout(function () { finish(opened ? 'timeout' : 'blocked'); }, TIMEOUT);
-
+          socket.binaryType = 'arraybuffer';
+        } catch (_) { finish('socket_create'); return; }
+        phase = 'connecting';
+        deadline('connect_timeout');
         socket.onopen = function () {
-          opened = true;
-          socket.send('X-Timestamp:' + new Date().toISOString()
-            + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n'
-            + JSON.stringify({ context: { synthesis: { audio: {
-              metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' },
-              outputFormat: FORMAT
-            } } } }));
-          socket.send('X-RequestId:' + crypto.randomUUID()
-            + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + new Date().toISOString()
-            + '\r\nPath:ssml\r\n\r\n' + ssml(text, voice, lang, rate));
+          if (phase !== 'connecting') return;
+          phase = 'streaming';
+          deadline('response_timeout');
+          try {
+            socket.send('X-Timestamp:' + new Date().toISOString()
+              + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n'
+              + JSON.stringify({ context: { synthesis: { audio: {
+                metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' },
+                outputFormat: FORMAT
+              } } } }));
+            if (phase !== 'streaming') return;
+            socket.send('X-RequestId:' + identifier()
+              + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + new Date().toISOString()
+              + '\r\nPath:ssml\r\n\r\n' + ssml(text, voice, lang, rate));
+          } catch (_) { finish('send_failed'); }
         };
-
         socket.onmessage = function (event) {
-          if (typeof event.data === 'string') {
-            if (event.data.indexOf('Path:turn.end') > -1) finish(parts.length ? '' : 'empty');
-            return;
-          }
-          var bytes = new Uint8Array(event.data);
-          if (bytes.length < 2) return;
-          var header = (bytes[0] << 8) | bytes[1];
-          if (bytes.length < 2 + header) return;
-          if (new TextDecoder().decode(bytes.subarray(2, 2 + header)).indexOf('Path:audio') > -1) {
-            parts.push(bytes.subarray(2 + header));
+          if (phase !== 'streaming') return;
+          try {
+            if (typeof event.data === 'string') {
+              var path = pathOf(event.data);
+              if (path === 'turn.end') finish(hasAudio(parts) ? '' : 'empty');
+              else if (path === 'turn.error' || path === 'error') finish('response_failed');
+              return;
+            }
+            var bytes = new Uint8Array(event.data);
+            if (bytes.length < 2) return;
+            var offset = 2 + ((bytes[0] << 8) | bytes[1]);
+            if (offset >= bytes.length) return;
+            var headers = new TextDecoder().decode(bytes.subarray(2, offset));
+            if (pathOf(headers) === 'audio') parts.push(bytes.subarray(offset));
+          } catch (_) { finish('response_failed'); }
+        };
+        socket.onerror = function () {
+          finish(phase === 'connecting' ? 'connect_error' : 'stream_error');
+        };
+        socket.onclose = function (event) {
+          if (phase === 'connecting') finish('connect_closed');
+          else if (phase === 'streaming') {
+            // Never cache partial narration after an abnormal disconnect.
+            if (event && event.wasClean && event.code === 1000) finish(hasAudio(parts) ? '' : 'empty');
+            else finish('stream_closed');
           }
         };
-
-        socket.onerror = function () { finish(opened ? 'failed' : 'blocked'); };
-        socket.onclose = function () {
-          if (!opened) finish('blocked');
-          else if (!settled) finish(parts.length ? '' : 'failed');
-        };
-      });
+      }).catch(function () { finish(phase === 'initializing' ? 'init_failed' : 'socket_create'); });
     });
   }
 
+  var messages = {
+    init_failed: 'Cloud narration could not prepare the connection.',
+    init_timeout: 'Cloud narration timed out while preparing the connection.',
+    socket_create: 'The cloud voice connection could not be created.',
+    connect_timeout: 'The cloud voice connection timed out before it opened.',
+    connect_closed: 'The cloud voice connection closed before it opened.',
+    connect_error: 'An error occurred while connecting to the cloud voice service.',
+    send_failed: 'Cloud narration connected but could not send the speech request.',
+    stream_error: 'Cloud narration encountered a connection error while receiving audio.',
+    stream_closed: 'The cloud voice connection closed before narration finished.',
+    response_timeout: 'Cloud narration connected but timed out waiting for the audio to finish.',
+    response_failed: 'Cloud narration connected but the speech response failed.',
+    empty: 'The cloud voice service returned no usable MP3 audio.',
+    blocked: 'Cloud narration could not connect to the speech service.',
+    timeout: 'The cloud voice request timed out.',
+    failed: 'Cloud narration could not finish.'
+  };
   function message(code) {
-    if (code === 'blocked') return 'The free cloud voice only works in Microsoft Edge right now. Open this page in Edge, or choose a local voice in Audio settings.';
-    if (code === 'timeout') return 'The free cloud voice took too long to answer. Try again, or choose a local voice in Audio settings.';
-    return 'The free cloud voice returned no audio. Try again, or choose a local voice in Audio settings.';
+    if (code === 'canceled') return 'Cloud narration canceled.';
+    var text = typeof code === 'string' && Object.prototype.hasOwnProperty.call(messages, code)
+      ? messages[code] : messages.failed;
+    return text + ' Try again, or choose a local voice in Audio settings.';
   }
 
   root.AudiobookCloudSpeech = {
@@ -156,6 +243,9 @@
     split: split,
     localeFor: localeFor,
     message: message,
-    messageFor: function (error) { return message(String(error && error.message || error)); }
+    messageFor: function (error) {
+      if (error && error.name === 'AbortError') return message('canceled');
+      return message(typeof error === 'string' ? error : error && (error.code || error.message));
+    }
   };
 })(typeof self !== 'undefined' ? self : window);

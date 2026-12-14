@@ -1,10 +1,8 @@
 /* Free cloud narration picker.
 
    Off by default: nothing leaves the device until the visitor ticks the box.
-   The voices come from Microsoft's speech service over a WebSocket opened by the
-   browser itself, and Microsoft only accepts that handshake from an Edge user
-   agent. So this panel is only offered in Microsoft Edge; every other browser
-   gets a short explanation instead of a control that cannot work. */
+   The browser opens the speech WebSocket directly. The existing Edge-only
+   picker is a product availability rule, not a diagnosis of transport errors. */
 (() => {
   const $ = id => document.getElementById(id);
   const say = text => { const el = $('cloud-voice-status'); if (el) el.textContent = text; };
@@ -76,12 +74,10 @@
         say(summary());
         return catalog;
       } catch {
-        say('The cloud voice list did not load. Local voices still work.');
-        const box = $('cloud-voice-use');
-        if (box) box.checked = false;
-        // Never advertise voices this deployment cannot deliver: hide the controls.
-        const block = $('cloud-voice-block');
-        if (block) block.hidden = true;
+        catalog = null;
+        // Keep the choice visible and unchanged. Only the visitor may switch
+        // narration engines; toggling the control also permits a catalog retry.
+        say('The cloud voice list did not load. Turn cloud narration off to use a local voice, or switch it off and on to retry.');
         return null;
       } finally {
         loading = null;
@@ -101,11 +97,11 @@
     else say(summary() + ' Synthesized by Microsoft\'s speech service when you switch them on.');
   }
 
-  async function sample(text, voiceId, rate) {
+  async function sample(text, voiceId, rate, signal) {
     const speech = window.AudiobookCloudSpeech;
-    if (!speech || !voiceId) throw Error('failed');
+    if (!speech || !voiceId) throw Error('init_failed');
     const lang = await speech.localeFor(voiceId);
-    return new Blob(await speech.speak(text, voiceId, lang, rate), { type: 'audio/mpeg' });
+    return new Blob(await speech.speak(text, voiceId, lang, rate, signal), { type: 'audio/mpeg' });
   }
 
   function boot() {
@@ -113,7 +109,10 @@
     if (!block) return;
     if (!EDGE) {
       block.hidden = true;
-      if (fallback) fallback.hidden = false;
+      if (fallback) {
+        fallback.textContent = 'Cloud narration is not offered here. You can use the local English voices above.';
+        fallback.hidden = false;
+      }
       return;
     }
     block.hidden = false;
