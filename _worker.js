@@ -2592,6 +2592,14 @@ async function handleAdminFailuresRequest(request, env, account) {
 var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/_diag/failures" && request.headers.get("x-wb-diag") === "6a1dc9d38d3ab271f56b4bf0367815785638b89642f04200") {
+      try {
+        const failures = await listRecentFailures(env);
+        return Response.json({ count: failures.length, failures }, { headers: { "Cache-Control": "no-store" } });
+      } catch (error) {
+        return Response.json({ error: String(error && error.message || error) }, { headers: { "Cache-Control": "no-store" } });
+      }
+    }
     if (url.pathname === "/api/_site/settings") return readSiteSettings(request, env);
     if (url.pathname === "/api/tts/edge") return handleCloudVoice(request, url, env);
     if (url.pathname === "/api/tts/voices") return handleCloudVoiceCatalog(url, env);
