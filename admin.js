@@ -62,4 +62,69 @@ for (const kind of ['users', 'orders']) {
     load(kind).catch(error => { status.textContent = error.message; });
   });
 }
+const failuresStatus = document.querySelector('#failures-status');
+const failuresList = document.querySelector('#failures');
+const refreshFailuresButton = document.querySelector('#refresh-failures');
+
+function failureDetails(row) {
+  let details = row?.props ?? row?.details ?? row;
+  if (typeof details === 'string') {
+    try { details = JSON.parse(details); } catch { details = {}; }
+  }
+  return details && typeof details === 'object' ? details : {};
+}
+
+function firstValue(...values) {
+  return values.find(value => value !== undefined && value !== null && value !== '');
+}
+
+function normalizeFailure(row) {
+  const details = failureDetails(row);
+  const at = firstValue(row?.occurred_at, row?.at, row?.time, row?.created_at, details.occurred_at, details.at, details.time);
+  const path = firstValue(row?.path, row?.page, row?.route, details.path, details.page, details.route);
+  const reason = firstValue(row?.reason, row?.reason_code, details.reason, details.reason_code);
+  const step = firstValue(row?.step, row?.failure_step, details.step, details.failure_step);
+  const duration = firstValue(row?.duration_ms, row?.ms, row?.duration, row?.elapsed_ms, details.duration_ms, details.ms, details.duration, details.elapsed_ms);
+  const sortTime = typeof at === 'number' ? at : Date.parse(at) || 0;
+  return {at, path, reason, step, duration, sortTime};
+}
+
+function formatDuration(value) {
+  if (value === undefined) return '';
+  const number = Number(value);
+  if (!Number.isFinite(number)) return String(value);
+  return `${Number.isInteger(number) ? number : number.toFixed(1)} ms`;
+}
+
+function renderFailures(rows) {
+  failuresList.replaceChildren();
+  const failures = [...rows].map(normalizeFailure).sort((a, b) => b.sortTime - a.sortTime);
+  for (const failure of failures) {
+    const item = document.createElement('p');
+    const duration = formatDuration(failure.duration);
+    item.textContent = `${failure.at ?? 'Unknown time'} · Page ${failure.path ?? 'unknown'} · Reason ${failure.reason ?? 'unknown'} · Step ${failure.step ?? 'unknown'}${duration ? ` · Duration ${duration}` : ''}`;
+    failuresList.append(item);
+  }
+  return failures.length;
+}
+
+async function loadFailures({refresh = false} = {}) {
+  refreshFailuresButton.disabled = true;
+  failuresStatus.textContent = refresh ? 'Refreshing…' : 'Loading…';
+  try {
+    const response = await fetch('/api/admin/failures', {method: 'GET', cache: 'no-store', headers: {'Accept': 'application/json'}, referrerPolicy: 'no-referrer'});
+    if (!response.ok) throw new Error(response.status === 401 ? 'Please sign in first.' : response.status === 403 ? 'This account is not an administrator.' : 'Unable to load failures.');
+    const data = await response.json();
+    const rows = Array.isArray(data) ? data : data?.failures ?? data?.events ?? data?.rows ?? data?.records ?? [];
+    const count = renderFailures(Array.isArray(rows) ? rows : []);
+    failuresStatus.textContent = count ? `${count} recent failure${count === 1 ? '' : 's'}.` : 'No recent generation failures.';
+  } catch (error) {
+    failuresStatus.textContent = error.message || 'Unable to load failures.';
+  } finally {
+    refreshFailuresButton.disabled = false;
+  }
+}
+
+refreshFailuresButton.addEventListener('click', () => loadFailures({refresh: true}));
+loadFailures();
 Promise.all([load('users'), load('orders')]).then(() => { status.textContent = document.body.dataset.accountEnvironment === 'production' ? 'Account and order data' : 'Test data'; }).catch(error => { status.textContent = error.message; });
