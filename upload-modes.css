@@ -42,3 +42,18 @@
   .cast-actions button { padding: 8px 10px; font-size: .88rem; }
   .cast-toggle { gap: 5px; font-size: .84rem; }
 }
+
+/* Maker page: in the OS dark scheme, keep the written light surfaces on the site's light tokens so text keeps its contrast. */
+@media (prefers-color-scheme: dark) {
+  #workbench .upload-zone { background: var(--paper); color: var(--ink); border-color: var(--muted); }
+  #workbench .upload-zone strong { color: var(--ink); }
+  #workbench .upload-zone span { color: var(--muted); }
+  #workbench .upload-zone:hover,#workbench .upload-zone.drag-over { background: var(--surface); color: var(--ink); border-color: var(--ink); }
+  #workbench .upload-zone:disabled { background: var(--paper); color: var(--muted); }
+  #workbench .quick-paste { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  #workbench .quick-paste summary { color: var(--ink); }
+  #workbench .quick-paste label { color: var(--ink); }
+  #workbench .quick-paste textarea { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  #workbench .file-name { color: var(--ink); }
+  #workbench .quick-note { color: var(--muted); }
+}

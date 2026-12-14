@@ -14,3 +14,14 @@
 .generation-saved { margin: 20px 0; max-width: 820px; font-size: .85rem; }
 .generation-saved button { font-size: .85rem; }
 @media(max-width:720px) { #generation-dialog,#generation-leave-dialog { padding: 18px; font-size: .94rem; line-height: 1.45; } .generation-actions { gap: 8px; bottom: -18px; } .generation-actions button { font-size: .9rem; } }
+/* Maker page: the progress dialog and dock keep the site's light surfaces in the OS dark scheme. */
+@media (prefers-color-scheme: dark) {
+  #generation-dialog,#generation-leave-dialog { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  #generation-dialog :is(h2,p),#generation-leave-dialog :is(h2,p) { color: var(--ink); }
+  #generation-dialog .generation-hint,#generation-dialog .generation-storage,#generation-leave-dialog .generation-hint { color: var(--muted); }
+  #generation-dialog .generation-actions,#generation-leave-dialog .generation-actions { background: var(--surface); border-top-color: var(--line); }
+  #generation-dialog .generation-actions button:first-child,#generation-leave-dialog .generation-actions button:first-child { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  #generation-dock { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  #generation-dock span { color: var(--muted); }
+  .generation-saved { color: var(--ink); }
+}
