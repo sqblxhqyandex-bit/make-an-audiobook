@@ -90,6 +90,8 @@ li{margin:.4em 0}
 .quick-paste label { display: block; }
 .quick-paste textarea { display: block; min-height: 72px; padding: 7px; resize: vertical; }
 .quick-paste #review { margin-top: 6px; padding: 5px 10px; }
+/* The paste box's primary button keeps its own dark-green surface in every color scheme, so its white label never lands on the light paste card, including under OS dark mode. #2c4931 is the light --green token, so light mode looks the same. */
+.quick-paste button#review,.work-paste button#review,#workbench .quick-paste button#review,#workbench .work-paste button#review{background:#2c4931;color:#fff;border:0}
 .quick-settings { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .quick-settings label { display: grid; gap: 4px; font-size: .87rem; }
 .quick-settings select { width: 100%; min-height: 40px; }
