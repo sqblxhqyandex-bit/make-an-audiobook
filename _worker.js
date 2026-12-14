@@ -2595,6 +2595,10 @@ var worker_default = {
     if (url.pathname === "/api/_diag/failures" && request.headers.get("x-wb-diag") === "6a1dc9d38d3ab271f56b4bf0367815785638b89642f04200") {
       try {
         const db = env.ACCOUNTS_DB || env.DB;
+        if (request.method === "DELETE") {
+          const removed = await db.prepare("DELETE FROM shipsite_events WHERE path = '/diag-probe'").run();
+          return Response.json({ removed }, { headers: { "Cache-Control": "no-store" } });
+        }
         const totals = await db.prepare("SELECT COUNT(*) AS n FROM shipsite_events").first();
         const byName = await db.prepare("SELECT name, COUNT(*) AS n, MAX(occurred_at) AS last FROM shipsite_events GROUP BY name ORDER BY n DESC LIMIT 40").all();
         const recent = await db.prepare("SELECT name, path, occurred_at, substr(CAST(props AS TEXT), 1, 240) AS props FROM shipsite_events ORDER BY occurred_at DESC, id DESC LIMIT 25").all();
