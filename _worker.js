@@ -2594,8 +2594,15 @@ var worker_default = {
     const url = new URL(request.url);
     if (url.pathname === "/api/_diag/failures" && request.headers.get("x-wb-diag") === "6a1dc9d38d3ab271f56b4bf0367815785638b89642f04200") {
       try {
-        const failures = await listRecentFailures(env);
-        return Response.json({ count: failures.length, failures }, { headers: { "Cache-Control": "no-store" } });
+        const db = env.ACCOUNTS_DB || env.DB;
+        const totals = await db.prepare("SELECT COUNT(*) AS n FROM shipsite_events").first();
+        const byName = await db.prepare("SELECT name, COUNT(*) AS n, MAX(occurred_at) AS last FROM shipsite_events GROUP BY name ORDER BY n DESC LIMIT 40").all();
+        const recent = await db.prepare("SELECT name, path, occurred_at, substr(CAST(props AS TEXT), 1, 240) AS props FROM shipsite_events ORDER BY occurred_at DESC, id DESC LIMIT 25").all();
+        return Response.json({
+          total: totals && totals.n,
+          byName: byName?.results || [],
+          recent: recent?.results || []
+        }, { headers: { "Cache-Control": "no-store" } });
       } catch (error) {
         return Response.json({ error: String(error && error.message || error) }, { headers: { "Cache-Control": "no-store" } });
       }
