@@ -2589,6 +2589,41 @@ async function handleAdminFailuresRequest(request, env, account) {
     return Response.json({ error: "Failures unavailable" }, { status: 503, headers });
   }
 }
+var EVENT_LIMIT = 200;
+// Read-only view of the newest site events, for an administrator only. It is
+// served as text/plain so it can be inspected from any browser without a
+// rendering step, and it exposes nothing a visitor typed: the table stores a
+// fixed name, a page path and allow-listed props.
+async function handleAdminEventsRequest(request, env, account) {
+  const headers = { "Cache-Control": "no-store" };
+  if (!account || typeof account.sub !== "string") {
+    return new Response("Sign in required", { status: 401, headers });
+  }
+  if (!env?.ADMIN_GOOGLE_SUB || account.sub !== env.ADMIN_GOOGLE_SUB) {
+    return new Response("Forbidden", { status: 403, headers });
+  }
+  if (request.method !== "GET") {
+    return new Response("Method not allowed", { status: 405, headers: { ...headers, Allow: "GET" } });
+  }
+  const db = env.ACCOUNTS_DB || env.DB;
+  if (!db || typeof db.prepare !== "function") {
+    return new Response("Event record unavailable", { status: 503, headers });
+  }
+  const requested = Number(new URL(request.url).searchParams.get("limit"));
+  const limit = Number.isFinite(requested) && requested > 0 ? Math.min(EVENT_LIMIT, Math.trunc(requested)) : 50;
+  try {
+    const result = await db.prepare(
+      `SELECT name, path, props, occurred_at FROM shipsite_events ORDER BY occurred_at DESC, id DESC LIMIT ${limit}`
+    ).all();
+    const rows = Array.isArray(result?.results) ? result.results : [];
+    const lines = rows.map((row) => [row?.occurred_at || "", row?.name || "", row?.path || "", row?.props || ""].map((cell) => String(cell).replace(/\s+/g, " ").slice(0, 300)).join("\t"));
+    const header = "occurred_at\tname\tpath\tprops";
+    return new Response([header, ...lines].join("\n") + "\n", { headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" } });
+  } catch (error) {
+    console.error("Unable to list site events", error);
+    return new Response("Event record unavailable", { status: 503, headers });
+  }
+}
 var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2618,6 +2653,9 @@ var worker_default = {
       }
       if (url.pathname === "/api/admin/failures") {
         return handleAdminFailuresRequest(request, env, account);
+      }
+      if (url.pathname === "/api/admin/events") {
+        return handleAdminEventsRequest(request, env, account);
       }
       return handleAccountRequest(request, env, account);
     }
