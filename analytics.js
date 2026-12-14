@@ -255,5 +255,23 @@ document.addEventListener('click', event => {
     paywall_shown: paywallShown,
     cta_click: ctaClick,
   };
+
+  // The site's own record is written for every funnel step, on every page, with
+  // or without a consent widget: a row carries a fixed name, the page path and
+  // allow-listed props, never an id or book content. The vendor fan-out defined
+  // by the consent block above stays exactly as it was and runs second, so a
+  // blocked vendor call can never lose the site's own row. Before this wrapper
+  // existed, a page whose consent config was missing (the home page) recorded
+  // nothing at all, which is how the failure list went silent.
+  const vendorTrack = typeof window.trackAudiobookEvent === 'function' ? window.trackAudiobookEvent : null;
+  window.trackAudiobookEvent = (name, props) => {
+    try { send(name, currentPath(), props); } catch { /* measurement never blocks the page */ }
+    if (vendorTrack) { try { vendorTrack(name, props); } catch { /* measurement never blocks the page */ } }
+  };
+
+  // One page_view per page load, from this file rather than from an inline copy
+  // in one page's markup: rewriting that markup is what silently stopped the
+  // record for two days.
+  try { pageView(); } catch { /* measurement never blocks the page */ }
 })();
 

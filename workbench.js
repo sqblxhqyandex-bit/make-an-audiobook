@@ -224,7 +224,10 @@
         try{await a.play();}catch{if(request===sampleRequest && note)note.textContent='The cloud sample was generated but could not play. Try again.';}
       }catch(error){
         if(request!==sampleRequest || error.name==='AbortError')return;
-        if(note){note.textContent=cloudFailure(error).message;offerLocalVoice('cloud-voice-status','preview-book');}
+        const failure=cloudFailure(error);
+        // A failed sample is the cheapest signal that the cloud path is down.
+        __track('generation_failed',{step:'sample',reason:failure.cloudReason,path:'cloud'});
+        if(note){note.textContent=failure.message;offerLocalVoice('cloud-voice-status','preview-book');}
       }finally{if(request===sampleRequest){sampleRequest=undefined;$('play-voice').disabled=busy;}}
       return;
     }
@@ -293,6 +296,9 @@
       worker?.terminate();worker=undefined;
       const message=canceled?'Preview canceled.':e.message;
       $('preview-status').textContent=message;
+      // Recorded with the same fixed vocabulary as a full generation failure, so
+      // a broken cloud voice leaves evidence even when the visitor stops at a preview.
+      if(!canceled)__track('generation_failed',{step:'preview',reason:e.cloudReason||reasonOf(e),path:engine()});
       AudiobookGeneration.end(canceled?'canceled':'failed',message);
       if(!canceled && e.cloudReason)offerLocalVoice('preview-status','preview-book');
     }
