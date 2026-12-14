@@ -21,24 +21,51 @@
 <main id="main" class="narrow"><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/guide">Guide</a></li><li><span aria-current="page">Find free EPUB books</span></li></ol></nav>
 <p><a href="/guide">EPUB to audiobook guide</a> · <a href="/guide/free-ebooks/it/" hreflang="it" lang="it">Italiano: ebook gratis in italiano</a></p>
 <h1>Where to find free EPUB books</h1>
-<p class="lead">Looking for a book to listen to? Download a free English EPUB, then try converting one chapter in your browser.</p>
-<h2>Two places to start</h2>
+<p class="lead">One route from a legal book source to a finished audiobook: confirm the rights, pick a format, then open the file in the converter that runs in your browser. No account is needed, and the book text stays on your device.</p>
+
+<h2>First, confirm licensing and public domain status</h2>
+<p>Start with the rights, not the download button. <strong>Public domain ebooks</strong> are the safest starting point: the underlying text is no longer protected by copyright in the country where the library publishes it. In practice the large English-language libraries clear their titles against United States law, so a novel that is public domain in the U.S. can still be protected in another country, and a new annotated or translated edition can carry its own rights even when the original work does not.</p>
+<p>Open the book’s own page and read its rights or licence notice before you download anything. Prefer a source that names the edition it transcribed and says where the text came from; a page that simply offers a file with no provenance is not a source you can check. For the two classic libraries this is quick: Standard Ebooks explains its public-domain policy openly, and Project Gutenberg prints a rights notice under each title. If a notice is missing, ambiguous or says “permission required”, treat the book as off limits.</p>
+<p>Two practical rules follow. Only convert a copy you own or have permission to convert, and never strip DRM: this tool, like the rest of the site, does not remove it, so an encrypted store purchase will not open. The libraries below either host public domain ebooks or clearly licensed downloads, which is why they are the recommended starting points.</p>
+
+<h2>Pick sources by format (EPUB / PDF / TXT)</h2>
+<p>Once the rights are clear, choose the source by the file you want to end up with. The converter accepts EPUB, PDF and TXT, and each format arrives in a different state.</p>
 <ul>
-<li><a href="https://standardebooks.org/ebooks">Standard Ebooks</a> offers carefully formatted editions of classics. Open a book’s page and choose an EPUB download.</li>
-<li><a href="https://www.gutenberg.org/ebooks/">Project Gutenberg</a> lets you search by title or author. Check the language and rights notice on the book’s page, then choose an EPUB from the available formats.</li>
+<li><strong>EPUB.</strong> <a href="https://standardebooks.org/ebooks">Standard Ebooks</a> publishes carefully re-typeset editions of classics; open a title and choose its EPUB download. <a href="https://www.gutenberg.org/ebooks/">Project Gutenberg</a> lets you search by title or author and pick EPUB from the available formats on the book page. An EPUB already knows its own chapter structure, which is why it needs the least repair afterwards.</li>
+<li><strong>PDF.</strong> Archive and university repositories often offer a PDF of a scanned or typeset book, including through the <a href="https://archive.org/">Internet Archive</a>. A PDF of a modern, digitally typeset book usually has selectable text; a scan is a picture of pages and needs OCR elsewhere before any converter can read it. PDFs also become page sections rather than chapters, so expect a review pass.</li>
+<li><strong>TXT.</strong> Project Gutenberg also offers plain text, and many repositories publish cleaned transcriptions as <code>.txt</code>. Plain text is the smallest and most portable choice, but it carries no chapter structure at all — headings survive only if they were typed as readable lines. If the text arrives with broken line breaks, tidy it in a text editor first.</li>
 </ul>
-<h2>Which file should I choose?</h2>
-<p>Choose a readable English <code>.epub</code> file without DRM. If you downloaded a plain text edition, use the <a href="/txt-to-mp3">TXT to MP3 converter</a>. Start with a short work or select a single chapter of a longer book.</p>
-<h2>How to turn a chapter into MP3</h2>
+<p>Start small. A short story or a single chapter of a longer work tells you within minutes whether the file, the chapter detection and the voice all behave as you expect, before you commit an entire book.</p>
+<p>If you would rather listen to a finished recording than make one, LibriVox and the site’s <a href="/free-audiobooks">free audiobooks</a> page list volunteer and public domain recordings you can simply play. Converting is for the titles nobody has recorded yet.</p>
+
+<h2>From a book source to a finished audiobook</h2>
 <ol>
-<li><a href="/#convert">Open the EPUB converter</a> and choose the file you downloaded.</li>
-<li>Check the chapter list and leave selected the chapters you want to hear.</li>
-<li>Generate and save the ZIP. <a href="/guide#download">See how to open and play the numbered MP3s</a>.</li>
+<li><strong>Download and check the file.</strong> Save the EPUB, PDF or TXT to your device and open it once in a reader to confirm the text is intact, in the right language and not a scan.</li>
+<li><strong>Import it into the converter.</strong> EPUB, PDF and TXT all open in the same in-browser workbench. The file is read on your device; nothing is uploaded to a server.</li>
+<li><strong>Review the detected chapters.</strong> The importer lists the sections it found and lets you keep or drop any of them, so title pages, licences and indexes do not have to be narrated.</li>
+<li><strong>Preview a local English voice.</strong> Play the short voice sample, then generate a reading preview from your own first chapter so you hear the actual pronunciation, speed and pacing before the whole book runs.</li>
+<li><strong>Export MP3 or M4B.</strong> Save one continuous MP3, separate MP3 files for the chapters, or a single M4B carrying chapter markers. The download link appears on the final step; save it before closing the page.</li>
 </ol>
-<h2>What does public domain mean here?</h2>
-<p>These libraries focus on works in the U.S. public domain. Rights can vary by edition and country. Check the book’s rights information and use copies you have permission to convert. <a href="https://standardebooks.org/about/standard-ebooks-and-the-public-domain">Read Standard Ebooks’ public-domain policy</a>.</p>
-<p><a class="button" href="/#convert">Convert an EPUB</a></p>
-<p><a href="/guide/ai-audiobook">Learn how an AI audiobook is made</a>.</p><section class="reading-path"><h2>Next steps</h2><div><a href="/"><strong>Audiobook converter</strong></a><a href="/guide"><strong>Conversion guide</strong></a><a href="/guide/play-audiobook-zip"><strong>Play an MP3 ZIP</strong></a></div></section></main>
+
+<h2>Whole-book export versus per-chapter export</h2>
+<p>Both exports come from the same narration, so the choice is about how you will listen rather than about quality. A whole-book export gives you one file: a single MP3 if you want the simplest possible result, or an M4B that keeps the chapter markers inside one container. One file is easy to move to a phone and easy to keep together, and the M4B lets a player that understands chapter metadata jump between chapters. The trade-off is that a long book becomes a long file, and a player without chapter support shows one continuous track.</p>
+<p>Per-chapter MP3s split the same narration into one file per section. That is more robust on old phones, car stereos and anything that simply plays a folder in order, and if one chapter sounds wrong you can regenerate or replace just that piece. The cost is file management: more files to copy, and the listening order lives in the file names rather than in an internal chapter list.</p>
+<p>A practical habit is to export a short book or a couple of chapters first, test the result on the device you actually use, and only then run the whole book. Chapter support and cover art depend on the player, so a tested file is evidence about that player, not a promise about every player.</p>
+
+<h2>Common garbled-text and missing-chapter problems after download</h2>
+<p>Most problems at this stage come from the source file, not from the narration.</p>
+<ul>
+<li><strong>Garbled characters.</strong> Stray boxes or sequences like <code>â€™</code> mean the text was decoded with the wrong character encoding; a plain-text edition saved as Windows-1252 but read as UTF-8 is the usual culprit. Re-save the file as UTF-8 in a text editor and import it again.</li>
+<li><strong>Hyphens and broken words.</strong> Scanned or hard-wrapped text often keeps end-of-line hyphens, so the narration reads “under- stand”. Joining those lines in the text before importing is faster than fixing audio afterwards.</li>
+<li><strong>Running headers and page numbers.</strong> PDFs frequently carry the book title, chapter name and page number into the middle of a sentence. They appear as page sections in the converter, so drop or edit those sections rather than narrating them.</li>
+<li><strong>A missing chapter.</strong> If a chapter never appears in the list, the heading may exist only as a picture, or the whole book may sit in one long file with no headings to detect. Splitting the file or adding clear chapter heading lines before import usually fixes it.</li>
+<li><strong>Sections that look like they vanished.</strong> Publishing details, licences and colophons are often set aside as optional sections that are off by default. Check the additional-sections list before assuming a chapter was lost.</li>
+<li><strong>Nothing to read at all.</strong> A DRM-protected EPUB or a scanned PDF has no usable text, and no amount of retrying will change that. Go back to the source and download a readable copy.</li>
+</ul>
+
+<h2>Connect the book to the tool</h2>
+<p>You now have a legally sourced file and a clean idea of its structure. Open it in the converter, check the chapters, preview the local English voice on your own text, and export MP3 or M4B — all in the browser, with the text never leaving your device.</p>
+<p><a class="button" href="/#convert">Open the converter with your book</a></p><section class="reading-path"><h2>Next steps</h2><div><a href="/"><strong>Audiobook converter</strong></a><a href="/guide"><strong>Conversion guide</strong></a><a href="/guide/play-audiobook-zip"><strong>Play an MP3 ZIP</strong></a></div></section></main>
 <nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/guide/m4b-format">M4B format guide</a><a href="/free-audiobooks">Free audiobooks</a></nav><footer class="site-footer"><div class="site-bar">
 <span>Make an Audiobook</span>
 <nav aria-label="Site information"><a href="/pricing" data-pricing-entry="footer" target="_blank" rel="noopener">Pricing preview</a><a href="/about">About</a><a href="/privacy">Privacy</a><button type="button" class="link-button" data-consent-open>Analytics settings</button><a href="/terms">Terms of use</a><a href="/third-party">Third-party software and source</a><a href="mailto:support@makeanaudiobook.com">Contact</a></nav>
