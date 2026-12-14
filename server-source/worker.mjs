@@ -1,6 +1,7 @@
 import auth, {sessionAccount} from './auth.mjs';
 import {handleAccountRequest, saveSignedInUser} from './accounts.mjs';
 import {createTestCheckout, receiveTestWebhook, createLiveCheckout, receiveLiveWebhook, publicPaymentConfiguration} from './waffo.mjs';
+import {GENERATION_FAILED_EVENT, normalizeGenerationFailedEvent, handleAdminFailuresRequest} from './failures.mjs';
 
 const SITE_EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
 const SITE_EVENT_SID = /^[a-f0-9]{16}$/;
@@ -63,13 +64,21 @@ async function receiveSiteEvent(request, env) {
     const name = typeof payload.name === 'string' ? payload.name : '';
     if (!SITE_EVENT_NAME.test(name)) return siteEventJson({error: 'Invalid event name'}, 400);
     if (SITE_EVENT_WORKER_ONLY.has(name)) return siteEventJson({error: 'Event is written by the payment Worker'}, 400);
-    const path = typeof payload.path === 'string' ? payload.path.slice(0, 512) : '';
-    if (!path) return siteEventJson({error: 'Invalid path'}, 400);
+    let path = typeof payload.path === 'string' ? payload.path.slice(0, 512) : '';
+    const isFailureEvent = name === GENERATION_FAILED_EVENT;
+    if (!isFailureEvent && !path) return siteEventJson({error: 'Invalid path'}, 400);
     const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find(value => value && typeof value.prepare === 'function' && typeof value.batch === 'function');
     if (!db) return siteEventJson({error: 'Event record unavailable'}, 503);
     const sid = typeof payload.sid === 'string' && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null;
     const occurredAt = new Date().toISOString();
-    const props = siteEventProps(payload.props);
+    let props;
+    if (isFailureEvent) {
+      const failure = normalizeGenerationFailedEvent(payload, path);
+      path = failure.path;
+      props = JSON.stringify(failure.props);
+    } else {
+      props = siteEventProps(payload.props);
+    }
     try {
       await db.prepare(
         'INSERT INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)'
@@ -125,6 +134,9 @@ export default {
       if (url.pathname === '/api/waffo/checkout') {
         if (account) await saveSignedInUser(env.ACCOUNTS_DB, account);
         return createLiveCheckout(request, env, account);
+      }
+      if (url.pathname === '/api/admin/failures') {
+        return handleAdminFailuresRequest(request, env, account);
       }
       return handleAccountRequest(request, env, account);
     }
