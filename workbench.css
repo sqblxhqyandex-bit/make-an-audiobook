@@ -19,3 +19,38 @@
 @media(max-width:720px){.general-maker .work-steps{margin:10px auto 12px}.general-maker .work-steps ol{gap:4px}.general-maker .work-steps button{font-size:.68rem;gap:3px}.general-maker .work-steps span{width:26px;height:26px}.general-maker .work-surface{padding:14px 12px}.general-maker .work-surface h2{font-size:1.25rem}.general-maker .work-upload{min-height:112px;gap:2px;padding:10px}.general-maker .work-upload strong{font-size:1.1rem}.general-maker .work-upload small{font-size:.72rem;line-height:1.45}.general-maker .work-paste{margin-top:10px;padding:9px 12px}.general-maker .work-sample{font-size:.88rem;margin-top:5px}.general-maker .work-chapters li{flex-wrap:wrap}.general-maker .work-chapters label{flex-basis:55%}.general-maker .work-footer{flex-wrap:wrap}.general-maker .work-footer button{min-width:0}.general-maker .reading-preview>div{min-width:0}.general-maker .work-summary dl div{gap:8px}}
 .work-steps{display:block}.work-steps ol{width:100%}.quick-home .tool-intro h1{font-size:clamp(1.4rem,3vw,2.2rem)}.work-surface{box-sizing:border-box;padding:30px 38px}.work-surface h2{font-family:Georgia,'Times New Roman',serif}.book-card{margin:14px 0;padding:16px}.work-chapters{max-height:280px}
 @media(max-width:600px){.work-surface{padding:22px 18px;min-height:560px;border-radius:15px}.work-steps{margin:14px 0 20px}.work-steps span{width:30px;height:30px}.work-steps button{font-size:.69rem;gap:6px}.work-upload{min-height:230px;padding:14px}.work-upload small{font-size:.71rem}.work-upload strong{font-size:1.1rem}.work-lead{font-size:.9rem;margin-bottom:20px}.work-privacy{font-size:.74rem}.book-card{padding:14px;gap:14px}.book-card img{height:95px;width:64px}.book-card h3{font-size:1.1rem}.book-card p{font-size:.78rem}.chapter-toolbar{align-items:flex-start;flex-direction:column;gap:5px}.chapter-toolbar div{width:100%;justify-content:space-between}.work-chapters{max-height:290px}.work-chapters li{padding:12px 8px;gap:5px}.work-chapters label{gap:8px;font-size:.84rem}.work-chapters .text-button{font-size:.68rem}.chapter-duration{font-size:.69rem;padding:4px 6px}.work-inline{align-items:stretch;flex-direction:column;gap:10px}.work-footer{gap:9px}.work-footer button{min-width:0;flex:1;font-size:.85rem;padding:12px 8px}.audio-grid{grid-template-columns:1fr;gap:0}.reading-preview{padding:14px}.reading-preview .secondary{width:100%}.work-summary{padding:16px}.work-summary dl div{font-size:.85rem}.workbench .work-hint{font-size:.77rem}}
+/* Maker page: pin the written light surfaces to the site's light tokens when the OS asks for a dark scheme. */
+@media (prefers-color-scheme: dark) {
+  #workbench .work-steps { background: var(--surface); border-bottom-color: var(--line); color: var(--ink); }
+  #workbench .work-steps button { color: var(--muted); }
+  #workbench .work-steps button[aria-current=step] { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  #workbench .work-steps button.done { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  #workbench .work-steps span { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  #workbench .work-steps [aria-current=step] span,#workbench .work-steps .done span { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  #workbench .work-surface { background: var(--surface); border-color: var(--line); color: var(--ink); }
+  #workbench .work-eyebrow,#workbench .work-lead,#workbench .work-privacy,#workbench .work-hint,#workbench .work-status,#workbench .quick-note,#workbench .work-storage { color: var(--muted); }
+  #workbench .work-upload { background: var(--paper); color: var(--ink); border-color: var(--muted); }
+  #workbench .work-upload small { color: var(--muted); }
+  #workbench .work-upload:hover,#workbench .work-upload:focus-visible,#workbench .work-upload.drag-over { background: var(--surface); color: var(--ink); border-color: var(--ink); }
+  #workbench .text-button { color: var(--ink); }
+  #workbench .secondary { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  #workbench textarea,#workbench select,#workbench input:not([type=checkbox]):not([type=file]) { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  #workbench .work-paste { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  #workbench .book-card { background: var(--paper); border-color: var(--line); color: var(--ink); }
+  #workbench .book-card p { color: var(--muted); }
+  #workbench .work-chapters { background: var(--surface); border-color: var(--line); }
+  #workbench .work-chapters li { color: var(--ink); }
+  #workbench .work-chapters li+li { border-top-color: var(--line); }
+  #workbench .chapter-duration { background: var(--paper); color: var(--muted); }
+  #workbench .work-advanced { border-color: var(--line); color: var(--ink); }
+  #workbench .work-advanced p { color: var(--muted); }
+  #workbench .reading-preview { background: var(--paper); color: var(--ink); }
+  #workbench .reading-preview p { color: var(--muted); }
+  #workbench .reading-preview blockquote { border-left-color: var(--muted); }
+  #workbench .work-summary { background: var(--paper); color: var(--ink); }
+  #workbench .work-summary dt { color: var(--muted); }
+  #workbench .work-summary dl div { border-top-color: var(--line); }
+  #workbench .complete-icon { background: var(--paper); color: var(--ink); }
+  #workbench dialog { background: var(--surface); border-color: var(--line); color: var(--ink); }
+  #workbench .editor-close { color: var(--ink); }
+}
