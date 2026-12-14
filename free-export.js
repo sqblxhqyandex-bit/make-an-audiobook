@@ -19,6 +19,87 @@ function updateGenerate() {
 }
 let worker;
 let downloadUrl;
+let currentRawStep = 'init';
+const failureReasonId = 'generation-failure-reason';
+let failureReasonsPromise;
+
+function loadFailureReasons() {
+  if (window.FailureReasons) return Promise.resolve(window.FailureReasons);
+  if (!failureReasonsPromise) {
+    failureReasonsPromise = new Promise(resolve => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve(window.FailureReasons || null);
+      };
+      const script = document.createElement('script');
+      script.src = '/failure-reasons.js';
+      script.async = true;
+      script.onload = done;
+      script.onerror = done;
+      setTimeout(done, 2000);
+      document.head.append(script);
+    });
+  }
+  return failureReasonsPromise.then(() => window.FailureReasons || null);
+}
+loadFailureReasons();
+
+function clearFailureReason() {
+  const element = get(failureReasonId);
+  if (!element) return;
+  element.textContent = '';
+  element.hidden = true;
+}
+function showFailureReason(reasons, reason) {
+  let element = get(failureReasonId);
+  if (!element) {
+    element = document.createElement('p');
+    element.id = failureReasonId;
+    element.className = 'failure-reason';
+    element.setAttribute('role', 'status');
+    element.setAttribute('aria-live', 'polite');
+    element.hidden = true;
+    exportStatus.insertAdjacentElement('afterend', element);
+  }
+  element.textContent = reasons && typeof reasons.copyFor === 'function'
+    ? reasons.copyFor(reason)
+    : 'Generation failed. You can retry with the same chapters.';
+  element.hidden = false;
+}
+function normalizedFailure(reasons, error, fallbackStep) {
+  if (reasons && typeof reasons.classifyError === 'function') return reasons.classifyError(error, fallbackStep);
+  if (error && error.name === 'AbortError') return { reason: 'cancelled', step: 'unknown' };
+  return { reason: 'unknown', step: 'unknown' };
+}
+function reportGenerationFailure(reason, step, durationMs) {
+  const path = (() => {
+    try { return String(location.pathname || '/').slice(0, 128) || '/'; } catch { return '/'; }
+  })();
+  const props = { reason, step };
+  if (Number.isFinite(durationMs)) props.duration_ms = Math.max(0, Math.round(durationMs / 500) * 500);
+  try {
+    if (window.shipsiteEvents && typeof window.shipsiteEvents.send === 'function') {
+      window.shipsiteEvents.send('generation_failed', path, props);
+      return;
+    }
+  } catch { /* fall back to the direct sender */ }
+  try {
+    const body = JSON.stringify({ name: 'generation_failed', path, props });
+    if (typeof navigator.sendBeacon === 'function') {
+      const blob = new Blob([body], { type: 'application/json' });
+      if (navigator.sendBeacon('/api/_site/events', blob)) return;
+    }
+    fetch('/api/_site/events', {
+      method: 'POST',
+      body,
+      keepalive: true,
+      credentials: 'omit',
+      headers: { 'Content-Type': 'application/json' }
+    }).catch(() => {});
+  } catch { /* measurement never blocks the page */ }
+}
 
 function clearDownload() {
   window.AudiobookGeneration?.invalidate();
@@ -27,6 +108,7 @@ function clearDownload() {
   link.removeAttribute('href');
   link.hidden = true;
   exportStatus.textContent = '';
+  clearFailureReason();
   button.textContent = 'Generate MP3 ZIP';
   if (compact) button.hidden = false;
 }
@@ -248,6 +330,10 @@ if (trySample) trySample.onclick = () => {
 button.onclick = async () => {
   const selected = chapters.filter(chapter => chapter.checkbox.checked);
   if (!selected.length) { exportStatus.textContent = 'Select a chapter first.'; return; }
+  const startedAt = typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+  currentRawStep = 'init';
   const controls = [button, source, fileInput, chooseFile, reviewButton, ...chapters.map(chapter => chapter.checkbox)];
   controls.push(exportVoice, exportSpeed);
   if (trySample) controls.push(trySample);
@@ -263,16 +349,51 @@ button.onclick = async () => {
   AudiobookGeneration.start({cancel: () => cancelButton.click(), download: () => link.click()});
   try {
     exportStatus.textContent = 'Loading local voice model…';
+    if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') {
+      const unsupported = new Error('generation_unsupported');
+      unsupported.workerCode = 'browser_unsupported';
+      unsupported.workerStep = 'init';
+      throw unsupported;
+    }
     worker ??= new Worker('/free-export-worker.js?v=20261209b&settings=progress-1');
     const zip = await new Promise((resolve, reject) => {
-      cancelButton.onclick = () => reject(new DOMException('Canceled', 'AbortError'));
+      cancelButton.onclick = () => {
+        const canceled = new Error('generation_cancelled');
+        canceled.name = 'AbortError';
+        canceled.workerStep = currentRawStep;
+        reject(canceled);
+      };
       worker.onmessage = ({data}) => {
         AudiobookGeneration.message(data);
-        if (data.status) exportStatus.textContent = data.status;
-        if (data.error) reject(new Error(data.error));
+        const phase = data.progress?.phase;
+        if (phase === 'packaging') currentRawStep = 'packaging';
+        else if (phase === 'generating') currentRawStep = 'generating';
+        else if (phase === 'preparing' && currentRawStep !== 'model_download') currentRawStep = 'preparing';
+        if (typeof data.status === 'string') {
+          exportStatus.textContent = data.status;
+          if (data.status.startsWith('Downloading voice model') || data.status.startsWith('Preparing voice model') || data.status.startsWith('Initializing voice model')) currentRawStep = 'model_download';
+          else if (data.status.startsWith('Packaging')) currentRawStep = 'packaging';
+          else if (data.status.startsWith('Generating section') || data.status.startsWith('Reusing saved section')) currentRawStep = 'generating';
+        }
+        if (data.error) {
+          const failure = new Error('generation_worker_failure');
+          if (data.error && typeof data.error === 'object') {
+            failure.workerCode = typeof data.error.code === 'string' ? data.error.code : 'worker_error';
+            failure.workerStep = typeof data.error.step === 'string' ? data.error.step : currentRawStep;
+          } else {
+            failure.workerCode = typeof data.error === 'string' ? data.error : 'worker_error';
+            failure.workerStep = currentRawStep;
+          }
+          reject(failure);
+        }
         if (data.zip) resolve(data.zip);
       };
-      worker.onerror = () => reject(new Error('Local audio worker could not run.'));
+      worker.onerror = () => {
+        const failure = new Error('generation_worker_failure');
+        failure.workerCode = 'worker_error';
+        failure.workerStep = currentRawStep || 'worker';
+        reject(failure);
+      };
       worker.postMessage({
         chapters: selected.map(({title, text}) => ({title, text})),
         voice: exportVoice.value,
@@ -287,11 +408,18 @@ button.onclick = async () => {
   } catch (error) {
     worker?.terminate();
     worker = undefined;
-    AudiobookGeneration.end(error.name === 'AbortError' ? 'canceled' : 'failed', error.name === 'AbortError' ? 'Conversion canceled. Saved completed sections can be reused.' : 'Generation failed. Saved completed sections can be reused when you retry.');
+    const reasons = await loadFailureReasons();
+    const failure = normalizedFailure(reasons, error, currentRawStep);
+    const reason = failure.reason;
+    const step = failure.step;
+    showFailureReason(reasons, reason);
+    const finishedAt = typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now();
+    reportGenerationFailure(reason, step, finishedAt - startedAt);
+    AudiobookGeneration.end(reason === 'cancelled' ? 'canceled' : 'failed', reason === 'cancelled' ? 'Conversion canceled. Saved completed sections can be reused.' : 'Generation failed. Saved completed sections can be reused when you retry.');
     button.textContent = 'Retry generation';
-    exportStatus.textContent = error.name === 'AbortError'
-      ? 'Generation canceled. You can retry with the same chapters.'
-      : 'Generation failed: ' + error.message + ' You can retry with the same chapters.';
+    exportStatus.textContent = reason === 'cancelled' ? 'Generation canceled.' : 'Generation failed.';
   } finally {
     const restoreFocus = compact && document.activeElement === cancelButton;
     cancelButton.hidden = true;
