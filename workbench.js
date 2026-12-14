@@ -9,8 +9,8 @@
   function reasonOf(error) {
     if (!error) return 'unknown';
     if (error.name === 'AbortError') return 'canceled';
-    const text = String(error.code || error.message || error.name || 'error').toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_+|_+$/g, '');
-    return text.split('_').slice(0, 4).join('_').slice(0, 48) || 'error';
+    // Never derive analytics properties from exception text, URLs or file names.
+    return error.cloudReason || 'error';
   }
   const formatOf = () => $('output-format').value === 'm4b' ? 'm4b' : 'mp3';
   const fileCountOf = () => ['zip','podcast'].includes($('output-format').value) ? 'multi' : 'single';
@@ -28,6 +28,71 @@
   const engineLabel=()=>cloudOn()?'Cloud · free':AudiobookModes.label(mode());
   const cloudVoiceId=()=>($('cloud-narrator')?.value||'').trim();
   const selectedVoices={fast:'af_heart',enhanced:'af_heart'};let previousMode='fast';
+  let recoveryPanel, sampleRequest;
+  // The narration worker currently sends the public message rather than the
+  // code. Match only known messages/codes from the shared speech module.
+  const cloudReasons=['init_failed','init_timeout','socket_create','connect_timeout','connect_closed','connect_error','send_failed','stream_error','stream_closed','response_timeout','response_failed','empty','blocked','timeout','failed'];
+  function cloudFailure(value){
+    const speech=window.AudiobookCloudSpeech;
+    const raw=typeof value==='string'?value:value?.code||value?.message;
+    const code=cloudReasons.find(key=>key===raw || (speech && speech.message(key)===raw)) || 'failed';
+    const error=Error(speech?.message(code)||'Cloud narration could not finish. Retry or choose a local voice.');
+    error.cloudReason=code;
+    if(!cloudVoiceId()){
+      error.cloudReason='cloud_voice_missing';
+      error.message='Choose a cloud voice in Audio settings, or choose a local English voice below.';
+    }
+    return error;
+  }
+  function clearRecovery(){recoveryPanel?.remove();recoveryPanel=undefined;}
+  function resetSample(){
+    sampleRequest?.abort();sampleRequest=undefined;
+    const audio=$('voice-preview');audio.pause();
+    if(audio.dataset.cloudUrl){URL.revokeObjectURL(audio.dataset.cloudUrl);delete audio.dataset.cloudUrl;}
+    audio.src=AudiobookModes.sample(mode(),$('export-voice').value);
+    if(!busy)$('play-voice').disabled=false;
+  }
+  function offerLocalVoice(statusId,actionId){
+    clearRecovery();
+    const panel=document.createElement('div');panel.className='work-settings voice-recovery';
+    const label=document.createElement('label');label.textContent='Choose a local English voice';
+    const select=document.createElement('select');select.id='voice-recovery';label.htmlFor=select.id;
+    const hint=document.createElement('p');hint.className='work-hint';hint.id='voice-recovery-hint';
+    select.setAttribute('aria-describedby',hint.id);
+    const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Select a local voice…';placeholder.disabled=true;select.append(placeholder);
+    const choices=new Map();
+    if(typeof Worker==='function' && typeof WebAssembly==='object' && typeof AudioContext==='function'){
+      for(const option of $('narration-mode').options){
+        const localMode=option.value;
+        if(option.disabled || !['fast','enhanced'].includes(localMode))continue;
+        for(const [id,name] of AudiobookModes.voices(localMode)){
+          const item=document.createElement('option');item.value=localMode+':'+id;
+          item.textContent=(localMode==='fast'?'Fast':'Enhanced')+' · '+name;
+          select.append(item);choices.set(item.value,{localMode,id});
+        }
+      }
+    }
+    select.value='';
+    if(choices.size){
+      hint.textContent='Your text and chapter choices stay here. Fast downloads about 9 MB on first use; Enhanced about 92 MB. Select a voice, then click '+(actionId==='generate'?'Generate audiobook.':'Generate reading preview.');
+      panel.append(label,select,hint);
+    }else{
+      hint.textContent='Local narration is unavailable in this environment. Your text and chapter choices are unchanged. You can retry cloud narration.';panel.append(hint);
+    }
+    select.onchange=()=>{
+      const choice=choices.get(select.value);
+      if(!choice || busy || importing || !cloudOn() || recoveryPanel!==panel)return;
+      // Commit only the visitor’s explicit selection. Use the existing change
+      // handlers to reset previews, output, mode state and cloud controls.
+      const box=$('cloud-voice-use');box.checked=false;box.dispatchEvent(new Event('change',{bubbles:true}));
+      if(mode()!==choice.localMode){$('narration-mode').value=choice.localMode;$('narration-mode').dispatchEvent(new Event('change',{bubbles:true}));}
+      $('export-voice').value=choice.id;$('export-voice').dispatchEvent(new Event('change',{bubbles:true}));
+      if(step===4)summary($('generation-summary'));
+      $(actionId==='generate'?'export-status':'preview-status').textContent='Local voice selected. Your chapters are unchanged. Click '+(actionId==='generate'?'Generate audiobook':'Generate reading preview')+' to continue.';
+      $(actionId).focus();
+    };
+    recoveryPanel=panel;$(statusId).after(panel);
+  }
   function voiceOptions(){
     $('export-voice').replaceChildren();
     for(const [value,label] of AudiobookModes.voices(mode())){const o=document.createElement('option');o.value=value;o.textContent=label;$('export-voice').append(o);}
@@ -48,6 +113,7 @@
   const fileStem = () => (book?.title || 'audiobook').replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,100) || 'audiobook';
   function invalidate() {
     if (busy) return;
+    clearRecovery();$('export-status').textContent='';
     AudiobookGeneration.invalidate();$('generate').textContent='Generate audiobook';
     if (outputUrl) URL.revokeObjectURL(outputUrl);
     if (resultAudioUrl) URL.revokeObjectURL(resultAudioUrl);
@@ -146,33 +212,67 @@
     if(cloudOn()){
       const id=cloudVoiceId(),note=$('cloud-voice-status');
       if(!id){if(note)note.textContent='Choose a cloud voice first.';return;}
+      clearRecovery();sampleRequest?.abort();const request=sampleRequest=new AbortController();
       $('play-voice').disabled=true;if(note)note.textContent='Making a cloud voice sample…';
       try{
-        const blob=await window.AudiobookCloud.sample('This is how this voice will read your book.',id,window.AudiobookCloud?.rate(speed())||0);
+        const blob=await window.AudiobookCloud.sample('This is how this voice will read your book.',id,window.AudiobookCloud?.rate(speed())||0,request.signal);
+        if(request!==sampleRequest || !cloudOn() || id!==cloudVoiceId())return;
         const url=URL.createObjectURL(blob);
         if(a.dataset.cloudUrl)URL.revokeObjectURL(a.dataset.cloudUrl);
         a.dataset.cloudUrl=url;a.src=url;a.playbackRate=1;
         if(note)note.textContent='Cloud sample ready. One sentence was sent to make it.';
-        await a.play();
-      }catch(error){if(note)note.textContent=window.AudiobookCloudSpeech?.messageFor?.(error)||'The cloud voice did not answer. Try again, or use a local voice.';}
-      finally{$('play-voice').disabled=false;}
+        try{await a.play();}catch{if(request===sampleRequest && note)note.textContent='The cloud sample was generated but could not play. Try again.';}
+      }catch(error){
+        if(request!==sampleRequest || error.name==='AbortError')return;
+        if(note){note.textContent=cloudFailure(error).message;offerLocalVoice('cloud-voice-status','preview-book');}
+      }finally{if(request===sampleRequest){sampleRequest=undefined;$('play-voice').disabled=busy;}}
       return;
     }
     try{a.dataset.cloudUrl&&(URL.revokeObjectURL(a.dataset.cloudUrl),delete a.dataset.cloudUrl,a.src=AudiobookModes.sample(mode(),$('export-voice').value));a.playbackRate=speed();await a.play();}catch(e){$('preview-status').textContent='Voice sample could not play. Try again.';}
   };
-  addEventListener('cloud-voice-change',()=>{invalidate();invalidatePreview();$('voice-preview').pause();$('export-status').textContent='';delete $('voice-preview').dataset.cloudUrl;if(book)renderChapters();voiceEvent('cloud-voice');});
+  addEventListener('cloud-voice-change',()=>{
+    if(busy)return;
+    worker?.terminate();worker=undefined;
+    invalidate();invalidatePreview();resetSample();voiceEvent('cloud-voice');
+  });
   for(const id of ['dialogue-voices','export-voice','export-speed','read-parentheses','read-brackets','output-format','podcast-base'])$(id).addEventListener('change',()=>{
-    invalidate();invalidatePreview();$('voice-preview').pause();$('voice-preview').src=AudiobookModes.sample(mode(),$('export-voice').value);$('podcast-options').hidden=$('output-format').value!=='podcast';if(book)renderChapters();
+    invalidate();invalidatePreview();resetSample();$('podcast-options').hidden=$('output-format').value!=='podcast';if(book && id==='export-speed')renderChapters();
     if(id==='export-voice'||id==='export-speed'||id==='dialogue-voices')voiceEvent(id);
   });
   function validatePodcast(){if($('output-format').value==='podcast')AudiobookOutput.podcastBase($('podcast-base').value);}
-  function setBusy(value){busy=value;document.querySelectorAll('#workbench button,#workbench input,#workbench select,#workbench textarea,#workbench summary').forEach(el=>{if(el.tagName==='SUMMARY')return;el.disabled=value;});if(!value){document.querySelectorAll('.work-steps [data-go]').forEach(el=>el.disabled=Number(el.dataset.go)>1&&!book||Number(el.dataset.go)>2&&!selected().length||Number(el.dataset.go)===5&&!lastOutput);$('chapters-next').disabled=!selected().length;const m=$('output-format').querySelector('[value=m4b]');m.disabled=!m.dataset.supported;}}
+  function setBusy(value){
+    if(value){clearRecovery();resetSample();}
+    busy=value;
+    document.querySelectorAll('#workbench button,#workbench input,#workbench select,#workbench textarea,#workbench summary').forEach(el=>{if(el.tagName!=='SUMMARY')el.disabled=value;});
+    if(!value){
+      document.querySelectorAll('.work-steps [data-go]').forEach(el=>el.disabled=Number(el.dataset.go)>1&&!book||Number(el.dataset.go)>2&&!selected().length||Number(el.dataset.go)===5&&!lastOutput);
+      $('chapters-next').disabled=!selected().length;
+      const m=$('output-format').querySelector('[value=m4b]');m.disabled=!m.dataset.supported;
+      for(const id of ['cloud-language','cloud-narrator']){const el=$(id);if(el)el.disabled=!cloudOn()||!el.options.length;}
+    }
+  }
   async function synthesize(items,onMessage,cancelId){
+    const cloud=cloudOn();
+    if(cloud && !cloudVoiceId())throw cloudFailure('failed');
     worker??=new Worker('/narration-worker.js?v=20261211a');
+    const current=worker;
     return new Promise((resolve,reject)=>{
-      $(cancelId).onclick=()=>{worker?.terminate();worker=undefined;reject(new DOMException('Canceled','AbortError'));};
-      worker.onmessage=({data})=>{onMessage(data);if(data.error)reject(Error(data.error));if(data.zip)resolve(data.zip);};worker.onerror=()=>reject(Error('Local audio worker could not run.'));
-      worker.postMessage({engine:engine(),multiVoice:cloudOn()?false:$('dialogue-voices').checked,chapters:items.map(({title,text})=>({title,text})),voice:cloudOn()?'':$('export-voice').value,cloudVoice:cloudOn()?cloudVoiceId():void 0,speed:speed()});
+      let settled=false;
+      const finish=(error,blob)=>{
+        if(settled)return;settled=true;
+        current.onmessage=current.onerror=null;
+        $(cancelId).onclick=null;
+        if(error)reject(error);else resolve(blob);
+      };
+      $(cancelId).onclick=()=>{current.terminate();if(worker===current)worker=undefined;finish(new DOMException('Canceled','AbortError'));};
+      current.onmessage=({data})=>{
+        if(settled || current!==worker)return;
+        if(data.error){finish(cloud?cloudFailure(data.error):Error(data.error));return;}
+        if(data.zip){finish(null,data.zip);return;}
+        onMessage(data);
+      };
+      current.onerror=()=>finish(Error('The audio worker could not run. Try again.'));
+      current.postMessage({engine:engine(),multiVoice:cloud?false:$('dialogue-voices').checked,chapters:items.map(({title,text})=>({title,text})),voice:cloud?'':$('export-voice').value,cloudVoice:cloud?cloudVoiceId():void 0,speed:speed()});
     });
   }
   $('preview-book').onclick=async()=>{
@@ -181,9 +281,22 @@
     invalidatePreview();let excerpt=items[0].text.slice(0,320);if(excerpt.length<items[0].text.length)excerpt=excerpt.replace(/\s+\S*$/,'');
     $('preview-excerpt').textContent=excerpt;$('preview-excerpt').hidden=false;$('voice-preview').pause();setBusy(true);$('cancel-preview').disabled=false;$('cancel-preview').hidden=false;
     AudiobookGeneration.start({engine:engine(),cancel:()=>$('cancel-preview').click(),inline:true});
-    try{const blob=await synthesize([{title:'Reading preview',text:excerpt}],data=>{AudiobookGeneration.message(data);if(data.status)$('preview-status').textContent=data.status;},'cancel-preview');const zip=await JSZip.loadAsync(blob);const audio=await zip.file('001.mp3').async('blob');previewUrl=URL.createObjectURL(new Blob([audio],{type:'audio/mpeg'}));$('book-preview').src=previewUrl;$('book-preview').hidden=false;$('preview-status').textContent=cloudOn()?'Your text, read by the selected cloud voice at the selected speed.':$('dialogue-voices').checked?'Your text, with experimental dialogue voices and the selected speed.':'Your text, with the selected narrator and speed.';AudiobookGeneration.end('canceled','Reading preview ready.');}
-    catch(e){if(e.name!=='AbortError')$('preview-book').textContent='Retry reading preview';worker?.terminate();worker=undefined;$('preview-status').textContent=e.name==='AbortError'?'Preview canceled.':e.message;AudiobookGeneration.end('canceled','Reading preview stopped.');}
-    finally{$('cancel-preview').hidden=true;setBusy(false);}
+    let previewCanceled=false;
+    try{const blob=await synthesize([{title:'Reading preview',text:excerpt}],data=>{AudiobookGeneration.message(data);if(data.status)$('preview-status').textContent=data.status;},'cancel-preview');
+      $('cancel-preview').onclick=()=>{previewCanceled=true;};
+      const zip=await JSZip.loadAsync(blob);const audio=await zip.file('001.mp3').async('blob');
+      if(previewCanceled)throw new DOMException('Canceled','AbortError');
+      previewUrl=URL.createObjectURL(new Blob([audio],{type:'audio/mpeg'}));$('book-preview').src=previewUrl;$('book-preview').hidden=false;$('preview-status').textContent=cloudOn()?'Your text, read by the selected cloud voice at the selected speed.':$('dialogue-voices').checked?'Your text, with experimental dialogue voices and the selected speed.':'Your text, with the selected narrator and speed.';AudiobookGeneration.end('canceled','Reading preview ready.');}
+    catch(e){
+      const canceled=previewCanceled||e.name==='AbortError';
+      if(!canceled)$('preview-book').textContent='Retry reading preview';
+      worker?.terminate();worker=undefined;
+      const message=canceled?'Preview canceled.':e.message;
+      $('preview-status').textContent=message;
+      AudiobookGeneration.end(canceled?'canceled':'failed',message);
+      if(!canceled && e.cloudReason)offerLocalVoice('preview-status','preview-book');
+    }
+    finally{$('cancel-preview').onclick=null;$('cancel-preview').hidden=true;setBusy(false);}
   };
   $('generate').onclick=async()=>{
     if(busy)return;let items;try{items=effective();validatePodcast();if(!items.length)throw Error('Select readable text first.');}catch(e){setStatus(e.message);__track('tool_blocked',{step:'generate',reason:reasonOf(e)});return;}
@@ -200,10 +313,19 @@
       if(result.preview){resultAudioUrl=URL.createObjectURL(result.preview);$('result-player').src=resultAudioUrl;$('result-player').hidden=false;$('result-player-label').textContent=['zip','podcast'].includes($('output-format').value)?'Listen to the first selected chapter. The ZIP contains all selected chapters.':'Listen to your audiobook.';$('result-player-label').hidden=false;}
       summary($('result-summary'),Math.floor(result.duration/60)+' min '+Math.round(result.duration%60)+' sec');
       $('export-status').textContent='Audiobook ready.';__track('generation_succeeded');__track('generation_completed',{step:'generate',chapters:tracks.length,duration:durationBucket(result.duration),path:engine(),format:formatOf(),files:fileCountOf()});AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);setTimeout(supportPrompt,700);
-    }catch(e){if(e.name!=='AbortError')$('generate').textContent='Retry generation';__track(e.name==='AbortError'?'generation_canceled':'generation_failed',{step:'generate',reason:reasonOf(e),path:engine(),format:formatOf()});worker?.terminate();worker=undefined;AudiobookGeneration.end(e.name==='AbortError'?'canceled':'failed',e.name==='AbortError'?'Conversion canceled. Completed sections can be reused.':'Conversion failed. Completed sections can be reused.');$('export-status').textContent=e.name==='AbortError'?'Generation canceled. You can retry.':'Generation failed: '+e.message;}
-    finally{$('cancel').hidden=true;$('generate').hidden=false;setBusy(false);}
+    }catch(e){
+      const stopped=canceled||e.name==='AbortError';
+      if(!stopped)$('generate').textContent='Retry generation';
+      __track(stopped?'generation_canceled':'generation_failed',{step:'generate',reason:stopped?'canceled':reasonOf(e),path:engine(),format:formatOf()});
+      worker?.terminate();worker=undefined;
+      const message=stopped?'Generation canceled. You can retry.':e.cloudReason?e.message:'Generation failed: '+e.message;
+      AudiobookGeneration.end(stopped?'canceled':'failed',message);
+      $('export-status').textContent=message;
+      if(!stopped && e.cloudReason)offerLocalVoice('export-status','generate');
+    }
+    finally{$('cancel').onclick=null;$('cancel').hidden=true;$('generate').hidden=false;setBusy(false);}
   };
-  window.addEventListener('pagehide',()=>{worker?.terminate();worker=undefined;});
+  window.addEventListener('pagehide',()=>{sampleRequest?.abort();sampleRequest=undefined;worker?.terminate();worker=undefined;});
   // Keep recovery details available without placing them in the main work surface.
   const storage=document.querySelector('.generation-saved');if(storage)$('storage-container').append(storage);
   AudiobookOutput.supportedM4b().then(supported=>{m4bSupported=supported;const el=$('output-format').querySelector('[value=m4b]');el.disabled=!supported;el.dataset.supported=supported?'yes':'';el.textContent=supported?'M4B with chapters and cover':'M4B — unavailable in this browser';$('m4b-support').textContent=supported?'M4B embeds chapter names and an available cover. An extra local AAC encoder loads only if needed.':'M4B packaging is unavailable in this browser. MP3 downloads work without it.';});
