@@ -53,7 +53,11 @@ export function normalizeGenerationFailedEvent(payload, fallbackPath = '') {
     step: failureCode(pick('step')),
     page,
   };
-  const durationMs = failureDuration(pick('durationMs'));
+  const engine = failureCode(pick('path'));
+  if (engine !== 'unknown') props.path = engine;
+  const format = failureCode(pick('format'));
+  if (format !== 'unknown') props.format = format;
+  const durationMs = failureDuration(pick('durationMs') ?? pick('duration_ms'));
   if (durationMs !== null) props.durationMs = durationMs;
   const timestamp = failureTimestamp(pick('timestamp'));
   if (timestamp !== null) props.timestamp = timestamp;
@@ -74,9 +78,11 @@ export async function listRecentFailures(env) {
       id: typeof row?.id === 'string' ? row.id : '',
       createdAt: typeof row?.occurred_at === 'string' ? row.occurred_at : '',
       page: failurePage(props.page, typeof row?.path === 'string' ? row.path : ''),
+      path: failureCode(props.path),
+      format: failureCode(props.format),
       reason: failureCode(props.reason),
       step: failureCode(props.step),
-      durationMs: failureDuration(props.durationMs),
+      durationMs: failureDuration(props.durationMs ?? props.duration_ms),
     };
   });
 }

@@ -1,7 +1,9 @@
 importScripts('/dialogue-rules.js?v=9fb771fb776f');
+importScripts('/failure-reasons.js?v=20261215a');
 importScripts('/model-delivery.js', '/generation-checkpoints.js?v=c051a43e506b');
 importScripts('/cloud-speech.js?v=20261211a');
 let model;
+let failureStep = 'init';
 const fastVoices=new Set(['af_heart','am_puck','bf_isabella','bm_fable']);
 let reportedPercent = -1;
 function reportModelProgress(event) {
@@ -111,19 +113,22 @@ self.onmessage = async ({data}) => {
         progress('generating',index);
       } else {
         if(engine==='fast'){
+          failureStep='model_download';
           library=await import('/fast-engine.js?v=8a8e35e21895');
           postMessage({status:'Preparing Fast voice model…'});
           try{await library.prepare(status=>postMessage({status}));}catch(error){throw Error(error.message+' Fast stopped; no larger model was downloaded. Retry, or explicitly choose Enhanced in Audio settings.');}
+          failureStep='worker';
         }else{
         if (!library) library = await import('./kokoro-candidate.js');
         const {KokoroTTS, env} = library;
         env.wasmPaths = new URL('/runtime/ort-3.5.1/', self.location.origin).href;
         if (!model) {
+          failureStep='model_download';
           progress('preparing',index);
           postMessage({status: 'Preparing voice model download…'});
           model = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {dtype:'q8',device:'wasm',progress_callback:reportModelProgress});
         }
-
+        failureStep='worker';
         }
         synthesisStarted ??= performance.now();
         postMessage({status: 'Generating section ' + (index + 1) + ' of ' + selected.length + '…'});
@@ -154,10 +159,28 @@ self.onmessage = async ({data}) => {
       zip.file(file,await audioBlob.arrayBuffer()); tracks.push({file,title:chapter.title});
     }
     zip.file('chapters.json',JSON.stringify(tracks,null,2)+'\n');
+    failureStep='export';
     postMessage({status:'Packaging your MP3 ZIP…'});
     progress('packaging',selected.length-1,{packagingPercent:0});
     const blob = await zip.generateAsync({type:'blob'}, update => progress('packaging',selected.length-1,{packagingPercent:update.percent}));
     progress('complete',selected.length-1);
     postMessage({zip:blob});
-  } catch(error) { postMessage({error:error.message}); }
+  } catch(error) {
+    let reason='worker_error', step=failureStep;
+    try{
+      if(self.FailureReasons){
+        const classified=self.FailureReasons.classifyError(error,failureStep);
+        reason=classified.reason;step=classified.step;
+      }
+    }catch{}
+    if(reason==='unknown'){
+      const message=String(error&&error.message||'').toLowerCase();
+      if(failureStep==='model_download')reason='model_download_failed';
+      else if((error&&error.name==='RangeError')||/out of memory|allocation failed|allocate.*memory/.test(message))reason='out_of_memory';
+      else if(/quota|storage full|insufficient storage/.test(message))reason='storage_quota';
+      else if(/not supported|unsupported|webassembly|sharedarraybuffer/.test(message))reason='unsupported_browser';
+      else reason='worker_error';
+    }
+    postMessage({error:error&&error.message?error.message:'Generation failed.',workerCode:reason,workerStep:step});
+  }
 };

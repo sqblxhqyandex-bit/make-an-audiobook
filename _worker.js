@@ -2564,9 +2564,11 @@ async function listRecentFailures(env) {
       id: typeof row?.id === "string" ? row.id : "",
       createdAt: typeof row?.occurred_at === "string" ? row.occurred_at : "",
       page: failurePage(props.page, typeof row?.path === "string" ? row.path : ""),
+      path: failureCode(props.path),
+      format: failureCode(props.format),
       reason: failureCode(props.reason),
       step: failureCode(props.step),
-      durationMs: failureDuration(props.durationMs)
+      durationMs: failureDuration(props.durationMs ?? props.duration_ms)
     };
   });
 }

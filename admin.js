@@ -81,12 +81,14 @@ function firstValue(...values) {
 function normalizeFailure(row) {
   const details = failureDetails(row);
   const at = firstValue(row?.occurred_at, row?.at, row?.time, row?.created_at, details.occurred_at, details.at, details.time);
-  const path = firstValue(row?.path, row?.page, row?.route, details.path, details.page, details.route);
+  const page = firstValue(row?.page, row?.page_path, row?.route, details.page, details.route);
+  const engine = firstValue(row?.path, details.path);
+  const format = firstValue(row?.format, details.format);
   const reason = firstValue(row?.reason, row?.reason_code, details.reason, details.reason_code);
   const step = firstValue(row?.step, row?.failure_step, details.step, details.failure_step);
-  const duration = firstValue(row?.duration_ms, row?.ms, row?.duration, row?.elapsed_ms, details.duration_ms, details.ms, details.duration, details.elapsed_ms);
+  const duration = firstValue(row?.durationMs, row?.duration_ms, row?.ms, row?.duration, row?.elapsed_ms, details.durationMs, details.duration_ms, details.ms, details.duration, details.elapsed_ms);
   const sortTime = typeof at === 'number' ? at : Date.parse(at) || 0;
-  return {at, path, reason, step, duration, sortTime};
+  return {at, page, engine, format, reason, step, duration, sortTime};
 }
 
 function formatDuration(value) {
@@ -102,7 +104,9 @@ function renderFailures(rows) {
   for (const failure of failures) {
     const item = document.createElement('p');
     const duration = formatDuration(failure.duration);
-    item.textContent = `${failure.at ?? 'Unknown time'} · Page ${failure.path ?? 'unknown'} · Reason ${failure.reason ?? 'unknown'} · Step ${failure.step ?? 'unknown'}${duration ? ` · Duration ${duration}` : ''}`;
+    const path = failure.engine && failure.engine !== 'unknown' ? ` · Path ${failure.engine}` : '';
+    const format = failure.format && failure.format !== 'unknown' ? ` · Format ${failure.format}` : '';
+    item.textContent = `${failure.at ?? 'Unknown time'} · Page ${failure.page ?? 'unknown'} · Reason ${failure.reason ?? 'unknown'} · Step ${failure.step ?? 'unknown'}${path}${format}${duration ? ` · Duration ${duration}` : ''}`;
     failuresList.append(item);
   }
   return failures.length;

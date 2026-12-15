@@ -12,6 +12,43 @@
     // Never derive analytics properties from exception text, URLs or file names.
     return error.cloudReason || 'error';
   }
+  // Local generation failures use the shared fixed vocabulary in failure-reasons.js.
+  // It is loaded on demand so existing pages need no extra script tag.
+  let failureReasons = null, failureReasonsRequest = null;
+  function loadFailureReasons() {
+    if (window.FailureReasons) { failureReasons = window.FailureReasons; return Promise.resolve(failureReasons); }
+    if (!failureReasonsRequest) {
+      failureReasonsRequest = new Promise(resolve => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          failureReasons = window.FailureReasons || null;
+          resolve(failureReasons);
+        };
+        const script = document.createElement('script');
+        script.src = '/failure-reasons.js?v=20261215a';
+        script.async = true;
+        script.onload = done;
+        script.onerror = done;
+        setTimeout(done, 2000);
+        document.head.append(script);
+      });
+    }
+    return failureReasonsRequest;
+  }
+  loadFailureReasons();
+  function generationReason(error) {
+    if (!error) return 'unknown';
+    if (error.cloudReason) return error.cloudReason;
+    if (error.name === 'AbortError') return 'cancelled';
+    const reasons = failureReasons || window.FailureReasons;
+    if (error.workerCode) {
+      return reasons && typeof reasons.mapWorkerCode === 'function' ? reasons.mapWorkerCode(error.workerCode) : String(error.workerCode);
+    }
+    if (reasons && typeof reasons.classifyError === 'function') return reasons.classifyError(error, 'worker').reason;
+    return 'error';
+  }
   const formatOf = () => $('output-format').value === 'm4b' ? 'm4b' : 'mp3';
   const fileCountOf = () => ['zip','podcast'].includes($('output-format').value) ? 'multi' : 'single';
   const durationBucket = seconds => {const m = Number(seconds) || 0;return m < 60 ? 'under-1m' : m < 300 ? '1-5m' : m < 900 ? '5-15m' : m < 3600 ? '15-60m' : '60m-plus';};
@@ -257,7 +294,7 @@
   async function synthesize(items,onMessage,cancelId){
     const cloud=cloudOn();
     if(cloud && !cloudVoiceId())throw cloudFailure('failed');
-    worker??=new Worker('/narration-worker.js?v=20261211a');
+    worker??=new Worker('/narration-worker.js?v=20261215a');
     const current=worker;
     return new Promise((resolve,reject)=>{
       let settled=false;
@@ -270,11 +307,17 @@
       $(cancelId).onclick=()=>{current.terminate();if(worker===current)worker=undefined;finish(new DOMException('Canceled','AbortError'));};
       current.onmessage=({data})=>{
         if(settled || current!==worker)return;
-        if(data.error){finish(cloud?cloudFailure(data.error):Error(data.error));return;}
+        if(data.error){
+          if(cloud){finish(cloudFailure(data.error));return;}
+          const failure=Error(typeof data.error==='string'?data.error:'Local narration could not finish.');
+          if(data.workerCode)failure.workerCode=String(data.workerCode);
+          if(data.workerStep)failure.failureStep=String(data.workerStep);
+          finish(failure);return;
+        }
         if(data.zip){finish(null,data.zip);return;}
         onMessage(data);
       };
-      current.onerror=()=>finish(Error('The audio worker could not run. Try again.'));
+      current.onerror=()=>{const failure=Error('The audio worker could not run. Try again.');failure.workerCode='worker_error';failure.failureStep='worker';finish(failure);};
       current.postMessage({engine:engine(),multiVoice:cloud?false:$('dialogue-voices').checked,chapters:items.map(({title,text})=>({title,text})),voice:cloud?'':$('export-voice').value,cloudVoice:cloud?cloudVoiceId():void 0,speed:speed()});
     });
   }
@@ -298,7 +341,7 @@
       $('preview-status').textContent=message;
       // Recorded with the same fixed vocabulary as a full generation failure, so
       // a broken cloud voice leaves evidence even when the visitor stops at a preview.
-      if(!canceled)__track('generation_failed',{step:'preview',reason:e.cloudReason||reasonOf(e),path:engine()});
+      if(!canceled)__track('generation_failed',{step:'preview',reason:generationReason(e),path:engine()});
       AudiobookGeneration.end(canceled?'canceled':'failed',message);
       if(!canceled && e.cloudReason)offerLocalVoice('preview-status','preview-book');
     }
@@ -322,7 +365,7 @@
     }catch(e){
       const stopped=canceled||e.name==='AbortError';
       if(!stopped)$('generate').textContent='Retry generation';
-      __track(stopped?'generation_canceled':'generation_failed',{step:'generate',reason:stopped?'canceled':reasonOf(e),path:engine(),format:formatOf()});
+      __track(stopped?'generation_canceled':'generation_failed',{step:'generate',reason:stopped?'canceled':generationReason(e),path:engine(),format:formatOf()});
       worker?.terminate();worker=undefined;
       const message=stopped?'Generation canceled. You can retry.':e.cloudReason?e.message:'Generation failed: '+e.message;
       AudiobookGeneration.end(stopped?'canceled':'failed',message);
