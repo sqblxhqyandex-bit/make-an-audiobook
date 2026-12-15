@@ -73,6 +73,51 @@
 <h3>Which files work?</h3>
 <p>DRM-free EPUB, text-based PDF, TXT, DOCX, Markdown and supported .ABM review archives. For plain text or a pasted passage, use the <a href="/txt-to-mp3">TXT to MP3 converter</a>.</p>
 
+<h2>Short answer: how an AI audiobook is made here</h2>
+<p>An ai audiobook is made in three steps: import a DRM-free EPUB, text-based PDF, TXT, DOCX or Markdown file; choose a voice; then generate and download MP3 or M4B. The narration runs in your browser with local neural voices, so the book text stays on your device unless you turn on the optional Edge cloud voices.</p>
+<p>If you searched for audiobook ai, the short version is that this is a text-to-speech tool, not a writing tool. It does not write or rewrite your manuscript, and it does not add music or sound effects. You can create audio book with ai by importing text you already own or are allowed to convert, listening to a short preview, and exporting only after the pronunciation and pacing sound right.</p>
+<p>The same page also works as an ai audiobook maker for plain text: paste a passage or choose a file, pick one narrator or the narration + male + female dialogue mode, and export MP3 or M4B.</p>
+
+<h2>One real run: the same manuscript with narration + male + female dialogue</h2>
+<p>In a public-site test recorded for the timing page, the same 290-character original scene was generated twice after the model had already been downloaded: once with a single narrator and once with the narrator + male + female dialogue mode. The single-narrator run was ready after 35.4 seconds and produced 19.8 seconds of audio. The three-voice run was ready after 46.4 seconds and produced 22.0 seconds of audio.</p>
+<p>A longer 874-character scene with the same three voice types took 105.2 seconds and produced 65.8 seconds of audio. These are small observed runs on one device, not a promised speed or a long-book benchmark; they show the trade-off you can expect when dialogue is split across voices rather than read by one narrator.</p>
+<p>For a real book, run one dialogue-heavy chapter first. Check who is speaking, listen for a voice that does not match the cue, and only then generate the rest.</p>
+
+<h2>Audio drama and dialogue: when auto-assignment goes wrong and how to fix it</h2>
+<p>The automatic rules split quoted speech from narration and use cues such as &ldquo;he said&rdquo; or &ldquo;she asked&rdquo; to choose the male or female voice. They do not know every character, and names alone are not treated as proof. A quotation with no nearby cue, a pronoun such as &ldquo;they&rdquo;, or a conflicting cue stays with the narrator so no line goes silent.</p>
+<p>When a line is assigned to the wrong voice, open the <a href="/guide/multi-voice-audiobook">multi-voice cast editor</a> and change that line or set a character name once for every line that belongs to that name. The editor shows clear assignments, gender-not-stated lines and no-cue lines separately, so you can fix the uncertain ones first.</p>
+<p>If you want to know how to convert a book into an audio drama with ai, use the same three voice types, review the dialogue before generating, and keep the narrator for prose. This is not a full cast recording: every male character shares one male voice and every female character shares one female voice.</p>
+
+<h2>Local voices vs Edge free cloud voices: 142 languages, and where your text is sent</h2>
+<p>The local neural voices run in the browser tab. Fast has four English voices and shares about 9 MB of voice weights. Enhanced uses the Kokoro set with seven voices and about 92 MB of weights, and it generates much more slowly. Both local sets are free to use, and narration happens on your device.</p>
+<p>In Microsoft Edge, the maker can also offer free cloud voices in 142 languages. That route is optional and off by default. When you switch it on, the selected text goes from your browser straight to Microsoft&rsquo;s speech service, not through our servers; the local route never sends your book text to a narration server.</p>
+<p>For an English book, compare a local voice and a cloud voice on the same paragraph before choosing. If you need a language the local Fast or Enhanced voices do not cover, Edge cloud voices are the route to check.</p>
+
+<h2>How long a generation takes: real local waits and the ~9 MB first model download</h2>
+<p>The first local run includes a one-time model download of about 9 MB for Fast, or about 92 MB for Enhanced Kokoro. The browser also loads the speech runtime and initializes the model. Later runs in the same browser normally reuse the cached model, but the speech still has to be generated on your device.</p>
+<p>In one Windows desktop Chrome test on 27 November 2026, a short PDF page that produced 2.0 seconds of audio took 169.2 seconds on a fresh browser with the first model download and 5.3 seconds with the model cached. Those figures include download and initialization, and they are historical observations rather than a speed guarantee.</p>
+<p>Multi-voice runs can take longer because the passage is split into more synthesis segments. Start with one chapter or a single PDF page, keep the tab open while it works, and read the <a href="/guide/audiobook-generation-time">generation time guide</a> before committing to a whole book.</p>
+
+<h2>What it cannot do: no cloning real voices, no background music or sound effects</h2>
+<p>This converter does not clone a real person&rsquo;s voice, does not record you, and does not create a unique voice for every character. It uses a small set of built-in voices plus the optional Edge cloud voices, and the three-voice mode shares one male and one female dialogue voice across all characters.</p>
+<p>It also does not add background music, sound effects, ambient tracks or an audio-drama mix. The output is spoken narration only, packaged as MP3, M4B or the available chapter and podcast archives. It does not run OCR or remove DRM either, so a scanned PDF without a text layer or a locked file will not import.</p>
+
+<h2>AI audiobook FAQ</h2>
+<h3>Do I need an account?</h3>
+<p>No. Import, narration and packaging happen in the browser tab without sign-in.</p>
+<h3>Can I turn a book into an audio drama?</h3>
+<p>You can split narration, male dialogue and female dialogue with the multi-voice mode and fix the assignments in the cast editor. It is still a three-voice narration, not a full cast recording with different voices for every character.</p>
+<h3>Which voices can I use?</h3>
+<p>Fast gives four English local voices; Enhanced Kokoro gives seven local voices and is slower; Edge cloud voices add 142 languages when available. All are described on the voice comparison page and in the sections above.</p>
+<h3>What can I export?</h3>
+<p>MP3, M4B with chapter markers, a chapter MP3 ZIP, or a podcast ZIP with MP3 files and RSS XML.</p>
+<h3>Is my text uploaded?</h3>
+<p>With local voices, no: the book is read in the browser tab. With Edge cloud voices switched on, the selected text goes to Microsoft&rsquo;s speech service.</p>
+
+<h2>Next step: put your manuscript in and listen</h2>
+<p>Open the converter with one chapter, choose Fast, and generate a short reading preview. If the chapter has dialogue, compare a single narrator with the narration + male + female mode, then export MP3 or M4B once the result sounds right. The manuscript stays on your device for local narration.</p>
+<p><a class="button" href="/#convert">Put your manuscript in and listen</a></p>
+
 <section class="reading-path"><h2>Next steps</h2><div><a href="/"><strong>Audiobook converter</strong></a><a href="/guide/audiobook-voices"><strong>Compare English voices</strong></a><a href="/guide/audiobook-generation-time"><strong>Generation time</strong></a><a href="/guide/multi-voice-audiobook"><strong>Multi-voice editor</strong></a></div></section></main>
 <nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/guide/m4b-format">M4B format guide</a><a href="/free-audiobooks">Free audiobooks</a></nav><footer class="site-footer"><div class="site-bar">
 <span>Make an Audiobook</span>
