@@ -45,7 +45,7 @@ form.onsubmit = event => {
     ? passages.map(passage => ({text: passage.text, voice: voices[passage.voiceType]}))
     : [{text, voice: voices.Narrator}];
   try {
-    worker = new Worker('/narration-worker.js?v=20261211a');
+    worker = new Worker('/narration-worker.js?v=20261216a');
     const current = worker;
     generate.disabled = true;
     cancel.hidden = false;

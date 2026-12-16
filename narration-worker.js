@@ -114,9 +114,14 @@ self.onmessage = async ({data}) => {
       } else {
         if(engine==='fast'){
           failureStep='model_download';
-          library=await import('/fast-engine.js?v=8a8e35e21895');
+          library=await import('/fast-engine.js?v=20261216a');
           postMessage({status:'Preparing Fast voice model…'});
-          try{await library.prepare(status=>postMessage({status}));}catch(error){throw Error(error.message+' Fast stopped; no larger model was downloaded. Retry, or explicitly choose Enhanced in Audio settings.');}
+          try{await library.prepare(status=>postMessage({status}));}catch(error){
+            const failed=Error((error&&error.message?error.message:'Fast voice model unavailable.')+' Fast stopped; no larger model was downloaded. Retry, or explicitly choose Enhanced in Audio settings.');
+            if(error&&error.workerCode)failed.workerCode=error.workerCode;
+            failed.failureStep=error&&error.failureStep||(error&&error.workerCode==='model_download_failed'?'model_download':'worker');
+            throw failed;
+          }
           failureStep='worker';
         }else{
         if (!library) library = await import('./kokoro-candidate.js');
@@ -175,10 +180,10 @@ self.onmessage = async ({data}) => {
     }catch{}
     if(reason==='unknown'){
       const message=String(error&&error.message||'').toLowerCase();
-      if(failureStep==='model_download')reason='model_download_failed';
-      else if((error&&error.name==='RangeError')||/out of memory|allocation failed|allocate.*memory/.test(message))reason='out_of_memory';
+      if((error&&error.name==='RangeError')||/out of memory|allocation failed|allocate.*memory/.test(message))reason='out_of_memory';
       else if(/quota|storage full|insufficient storage/.test(message))reason='storage_quota';
       else if(/not supported|unsupported|webassembly|sharedarraybuffer/.test(message))reason='unsupported_browser';
+      else if(failureStep==='model_download'||/download|failed to fetch|networkerror|load failed|unavailable|checksum|timed out|timeout/.test(message))reason='model_download_failed';
       else reason='worker_error';
     }
     postMessage({error:error&&error.message?error.message:'Generation failed.',workerCode:reason,workerStep:step});

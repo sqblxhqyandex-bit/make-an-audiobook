@@ -250,7 +250,7 @@
       const id=cloudVoiceId(),note=$('cloud-voice-status');
       if(!id){if(note)note.textContent='Choose a cloud voice first.';return;}
       clearRecovery();sampleRequest?.abort();const request=sampleRequest=new AbortController();
-      $('play-voice').disabled=true;if(note)note.textContent='Making a cloud voice sample…';
+      const sampleStarted=performance.now();$('play-voice').disabled=true;if(note)note.textContent='Making a cloud voice sample…';
       try{
         const blob=await window.AudiobookCloud.sample('This is how this voice will read your book.',id,window.AudiobookCloud?.rate(speed())||0,request.signal);
         if(request!==sampleRequest || !cloudOn() || id!==cloudVoiceId())return;
@@ -263,7 +263,7 @@
         if(request!==sampleRequest || error.name==='AbortError')return;
         const failure=cloudFailure(error);
         // A failed sample is the cheapest signal that the cloud path is down.
-        __track('generation_failed',{step:'sample',reason:failure.cloudReason,path:'cloud'});
+        __track('generation_failed',{step:'sample',reason:failure.cloudReason,path:'cloud',duration_ms:Math.round(performance.now()-sampleStarted)});
         if(note){note.textContent=failure.message;offerLocalVoice('cloud-voice-status','preview-book');}
       }finally{if(request===sampleRequest){sampleRequest=undefined;$('play-voice').disabled=busy;}}
       return;
@@ -294,7 +294,7 @@
   async function synthesize(items,onMessage,cancelId){
     const cloud=cloudOn();
     if(cloud && !cloudVoiceId())throw cloudFailure('failed');
-    worker??=new Worker('/narration-worker.js?v=20261215a');
+    worker??=new Worker('/narration-worker.js?v=20261216a');
     const current=worker;
     return new Promise((resolve,reject)=>{
       let settled=false;
@@ -324,7 +324,7 @@
   $('preview-book').onclick=async()=>{
     if(busy)return;let items;
     try{items=effective();if(!items.length)throw Error('Select a chapter with readable text.');}catch(e){$('preview-status').textContent=e.message;return;}
-    invalidatePreview();let excerpt=items[0].text.slice(0,320);if(excerpt.length<items[0].text.length)excerpt=excerpt.replace(/\s+\S*$/,'');
+    const previewStarted=performance.now();invalidatePreview();let excerpt=items[0].text.slice(0,320);if(excerpt.length<items[0].text.length)excerpt=excerpt.replace(/\s+\S*$/,'');
     $('preview-excerpt').textContent=excerpt;$('preview-excerpt').hidden=false;$('voice-preview').pause();setBusy(true);$('cancel-preview').disabled=false;$('cancel-preview').hidden=false;
     AudiobookGeneration.start({engine:engine(),cancel:()=>$('cancel-preview').click(),inline:true});
     let previewCanceled=false;
@@ -341,7 +341,7 @@
       $('preview-status').textContent=message;
       // Recorded with the same fixed vocabulary as a full generation failure, so
       // a broken cloud voice leaves evidence even when the visitor stops at a preview.
-      if(!canceled)__track('generation_failed',{step:'preview',reason:generationReason(e),path:engine()});
+      if(!canceled)__track('generation_failed',{step:'preview',reason:generationReason(e),path:engine(),duration_ms:Math.round(performance.now()-previewStarted)});
       AudiobookGeneration.end(canceled?'canceled':'failed',message);
       if(!canceled && e.cloudReason)offerLocalVoice('preview-status','preview-book');
     }
@@ -349,7 +349,7 @@
   };
   $('generate').onclick=async()=>{
     if(busy)return;let items;try{items=effective();validatePodcast();if(!items.length)throw Error('Select readable text first.');}catch(e){setStatus(e.message);__track('tool_blocked',{step:'generate',reason:reasonOf(e)});return;}
-    invalidate();invalidatePreview();$('voice-preview').pause();setBusy(true);$('export-status').textContent='Preparing '+engineLabel()+' narration…';__track('generation_started',{step:'generate',chapters:items.length,path:engine(),format:formatOf(),speed:speed()});$('generate').hidden=true;$('cancel').hidden=false;$('cancel').disabled=false;const job=++run;
+    invalidate();invalidatePreview();$('voice-preview').pause();setBusy(true);$('export-status').textContent='Preparing '+engineLabel()+' narration…';const generateStarted=performance.now();__track('generation_started',{step:'generate',chapters:items.length,path:engine(),format:formatOf(),speed:speed()});$('generate').hidden=true;$('cancel').hidden=false;$('cancel').disabled=false;const job=++run;
     let canceled=false;const stop=()=>{canceled=true;worker?.terminate();worker=undefined;run++;};
     AudiobookGeneration.start({engine:engine(),cancel:()=>$('cancel').click(),inline:true,download:()=>$('export-link').click()});
     try{
@@ -365,7 +365,7 @@
     }catch(e){
       const stopped=canceled||e.name==='AbortError';
       if(!stopped)$('generate').textContent='Retry generation';
-      __track(stopped?'generation_canceled':'generation_failed',{step:'generate',reason:stopped?'canceled':generationReason(e),path:engine(),format:formatOf()});
+      __track(stopped?'generation_canceled':'generation_failed',{step:'generate',reason:stopped?'canceled':generationReason(e),path:engine(),format:formatOf(),chapters:items.length,duration_ms:Math.round(performance.now()-generateStarted)});
       worker?.terminate();worker=undefined;
       const message=stopped?'Generation canceled. You can retry.':e.cloudReason?e.message:'Generation failed: '+e.message;
       AudiobookGeneration.end(stopped?'canceled':'failed',message);

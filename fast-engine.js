@@ -17,18 +17,23 @@ async function weights(report){
    const r=await fetch(url,{cache:'no-store',signal:abort.signal});if(!r.ok)throw Error('Fast voice model download failed (HTTP '+r.status+').');
    const chunks=[];let size=0,last=-1;const reader=r.body.getReader();for(;;){const {value,done}=await reader.read();if(done)break;chunks.push(value);size+=value.length;if(size>BYTES)throw Error('Fast model size mismatch.');const percent=Math.floor(size/BYTES*100);if(percent!==last){last=percent;report('Downloading Fast voice model… '+percent+'%');}}
    b=await new Blob(chunks).arrayBuffer();if(!await valid(b))throw Error('Fast model checksum mismatch.');break;
-  }catch(error){lastError=error;abort.abort();if(attempt===3)throw Error((error.name==='AbortError'?'Fast voice model download timed out.':error.message)+' Check your connection and retry.');}
+  }catch(error){lastError=error;abort.abort();if(attempt===3){const failed=Error((error.name==='AbortError'?'Fast voice model download timed out.':error.message)+' Check your connection and retry.');failed.workerCode='model_download_failed';failed.failureStep='model_download';throw failed;}}
   finally{clearTimeout(timeout);}
   await new Promise(resolve=>setTimeout(resolve,500*attempt));
  }
- if(!b)throw lastError;
+ if(!b){const failed=Error(lastError&&lastError.message||'Fast voice model download failed.');failed.workerCode='model_download_failed';failed.failureStep='model_download';throw failed;}
  try{await cache?.put(url,new Response(b,{headers:{'Content-Type':'application/octet-stream'}}));}catch{}
  return b;
 }
 export async function prepare(report=()=>{}){
  if(session)return;if(loading)return loading;
  loading=(async()=>{ort.env.wasm.wasmPaths=new URL('/fast/runtime/',location.origin).href;ort.env.wasm.numThreads=crossOriginIsolated?Math.min(4,Math.max(1,Math.floor(navigator.hardwareConcurrency/2))):1;
-  const r=await fetch('/fast/config.json');if(!r.ok)throw Error('Fast voice settings unavailable.');configuration=await r.json();const b=await weights(report);report('Initializing Fast voice model…');session=await ort.InferenceSession.create(b,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  try{const r=await fetch('/fast/config.json');if(!r.ok)throw Error('Fast voice settings unavailable.');configuration=await r.json();}catch(error){const failed=Error(error&&error.message||'Fast voice settings unavailable.');failed.workerCode='worker_error';failed.failureStep='init';throw failed;}
+  const b=await weights(report);report('Initializing Fast voice model…');
+  try{session=await ort.InferenceSession.create(b,{executionProviders:['wasm'],graphOptimizationLevel:'all'});}
+  catch(error){const message=String(error&&error.message||'').toLowerCase();const failed=Error(error&&error.message||'Fast voice model could not start.');
+   failed.workerCode=error&&error.name==='RangeError'||/out of memory|allocation failed|allocate.*memory/.test(message)?'out_of_memory':/not supported|unsupported|webassembly|sharedarraybuffer|simd|thread/.test(message)?'unsupported_browser':'worker_error';
+   failed.failureStep='worker';throw failed;}
  })().finally(()=>{loading=null;});return loading;
 }
 async function* sentence(text,voice,speed){
