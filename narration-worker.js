@@ -1,7 +1,7 @@
 importScripts('/dialogue-rules.js?v=9fb771fb776f');
 importScripts('/failure-reasons.js?v=20261215a');
 importScripts('/model-delivery.js', '/generation-checkpoints.js?v=c051a43e506b');
-importScripts('/cloud-speech.js?v=20261211a');
+importScripts('/cloud-speech.js?v=20261216b');
 let model;
 let failureStep = 'init';
 const fastVoices=new Set(['af_heart','am_puck','bf_isabella','bm_fable']);

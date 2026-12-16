@@ -12,7 +12,7 @@
 
   var SOCKET = 'wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1';
   var TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-  var VERSION = '1-155.0.4283.45';
+  var VERSION = '2-155.0.4283.45';
   var FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
   var CHUNK = 900;
   var TIMEOUT = 25e3;
@@ -35,15 +35,162 @@
     return catalogPromise.then(function (map) { return map.get(voice) || 'en-US'; });
   }
 
-  function signature() {
+  // Sec-MS-GEC v2 token (<16 hex>-<64 hex>). Microsoft started rejecting the
+  // v1 64-hex token with 403 on the Edge speech WebSocket in October 2026.
+  // The v2 token combines a SHA-256 digest with a CS64 digest of the same
+  // 5-minute time-window string; constants match the public edge-tts 7.3+
+  // implementation of the Edge Read Aloud client.
+  var SHA_INITIAL = [0x6A09E667,0xBB67AE85,0x3C6EF372,0xA54FF53A,0x510E527F,0x9B05688C,0x1F83D9AB,0x5BE0CD19];
+  var SHA_STATE = [0xFD9FBEA2,0x91243CE7,0xBE499094,0xCD2E1E0A,0x6C006F49,0x04BD35AB,0xFEB0A7E4,0x03EFFBD2];
+  var SHA_SCHEDULE = [0xEB24BF9E,0x1558691F,0xA0C09EE2,0x0CFA32BA,0xA622EE8C,0xD1DD9491,0xC0DD25A0,0xF9E70AB6,0xF0C31573,0x7058CE4E,0x7188E606,0x00E5AB33,0xD258B060,0x72766564];
+  var SHA_ROUND = [0x428A2F98,0x71374491,0xB5C0FBCF,0xE9B5DBA5,0x3956C25B,0x59F111F1,0x923F82A4,0xAB1C5ED5,0xD807AA98,0x12835B01,0x243185BE,0x550C7DC3,0x72BE5D74,0x80DEB1FE,0x9BDC06A7,0xC19BF174,0xE49B69C1,0xEFBE4786,0x0FC19DC6,0x240CA1CC,0x2DE92C6F,0x4A7484AA,0x5CB0A9DC,0x76F988DA,0x983E5152,0xA831C66D,0xB00327C8,0xBF597FC7,0xC6E00BF3,0xD5A79147,0x06CA6351,0x14292967,0x27B70A85,0x2E1B2138,0x4D2C6DFC,0x53380D13,0x650A7354,0x766A0ABB,0x81C2C92E,0x92722C85,0xA2BFE8A1,0xA81A664B,0xC24B8B70,0xC76C51A3,0xD192E819,0xD6990624,0xF40E3585,0x106AA070,0x19A4C116,0x1E376C08,0x2748774C,0x34B0BCB5,0x391C0CB3,0x4ED8AA4A,0x5B9CCA4F,0x682E6FF3,0x748F82EE,0x78A5636F,0x84C87814,0x8CC70208,0x90BEFFFA,0xA4506CEB,0xBEF9A3F7,0xC67178F2];
+  var SHA_BLOCK = SHA_ROUND.slice(0, 14).concat([0xC9DC06A7], SHA_ROUND.slice(15));
+  var SHA_SIGMA0_ADJ = 0x059C0B80, SHA_SIGMA1_ADJ = 0x000B92C0;
+  var CS_COEFF = [[0xE82E91B1,0xB32700D0],[0x44DE24C6,0x88DFF51D],[0x3BEB65BC,0x29514038],[0xC89C5933,0xB328CBDF],[0x8D1EC211,0xD405B4D5],[0x314EF5D5,0x26E55F3C],[0xE92491B1,0x607801C6],[0xF0A5B9D5,0x82B2C1FB],[0x06064CF3,0xFA51A3DA],[0xDA79FA60,0x207CC464],[0xBED20560,0x3C3C74F3],[0x89F9C9F8,0xD2D14B61],[0x35FA38C6,0xBB04A2C1],[0xCB49E3C6,0xC5626167]];
+  var CS_FACTOR = 0x82893933, CS_ADJ0 = 0xF2F90B1A, CS_ADJ1 = 0x0B1A0000;
+  var TOKEN_CACHE = { bucket: -1, value: '' };
+  function rotr(x, n) { return ((x >>> n) | (x << (32 - n))) >>> 0; }
+  function rol16(x) { return ((x << 16) | (x >>> 16)) >>> 0; }
+  function shaSigma0(x) { return (rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3)) >>> 0; }
+  function shaSigma1(x) { return (rotr(x, 17) ^ rotr(x, 19) ^ (x >>> 10)) >>> 0; }
+  function imul(a, b) { return Math.imul(a || 0, b || 0) >>> 0; }
+  function shaRounds(state, words, first) {
+    var a = state[0], b = state[1], c = state[2], d = state[3], e = state[4], f = state[5], g = state[6], h = state[7];
+    var constants = first === 14 ? SHA_BLOCK : SHA_ROUND;
+    for (var i = first; i < 64; i++) {
+      var s1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+      var ch = ((e & f) ^ ((~e) & g)) >>> 0;
+      var t1 = (h + s1 + ch + constants[i] + words[i]) >>> 0;
+      var s0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+      var maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+      var t2 = (s0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    return [a, b, c, d, e, f, g, h];
+  }
+  function shaExpand(words, first) {
+    for (var i = first; i < 64; i++) words.push((shaSigma1(words[i - 2]) + words[i - 7] + shaSigma0(words[i - 15]) + words[i - 16]) >>> 0);
+  }
+  function shaInitState(d7) {
+    var w = [];
+    for (var z = 0; z < 16; z++) w.push(0);
+    w[14] = ((d7[0] << 16) | (d7[1] << 8) | d7[2]) >>> 0;
+    w[15] = ((d7[3] << 24) | (d7[4] << 16) | (d7[5] << 8) | d7[6]) >>> 0;
+    for (var i = 16; i < 30; i++) {
+      var v = SHA_SCHEDULE[i - 16];
+      if (i - 2 >= 14) v += i === 16 ? (shaSigma1(w[i - 2]) ^ SHA_SIGMA1_ADJ) : shaSigma1(w[i - 2]);
+      if (i - 7 >= 14) v += w[i - 7];
+      if (i - 15 >= 14) v += i === 29 ? (shaSigma0(w[i - 15]) ^ SHA_SIGMA0_ADJ) : shaSigma0(w[i - 15]);
+      w.push(v >>> 0);
+    }
+    w.push((shaSigma1(w[28]) + w[23] + shaSigma0(w[15]) + w[14] + 0xC9DC06A7 - SHA_ROUND[14]) >>> 0);
+    shaExpand(w, 31);
+    var work = shaRounds(SHA_STATE, w, 14);
+    return SHA_INITIAL.map(function (x, i) { return (x + work[i]) >>> 0; });
+  }
+  function shaDigest(data) {
+    var len = 57 + data.length, pad = data.slice(7);
+    pad.push(0x80);
+    var zeros = ((55 - len) % 64 + 64) % 64;
+    for (var z = 0; z < zeros; z++) pad.push(0);
+    var bits = len * 8;
+    pad.push(0, 0, 0, 0, (bits >>> 24) & 255, (bits >>> 16) & 255, (bits >>> 8) & 255, bits & 255);
+    var state = shaInitState(data.slice(0, 7));
+    for (var off = 0; off < pad.length; off += 64) {
+      var w = [];
+      for (var i = 0; i < 16; i++) {
+        var o = off + i * 4;
+        w.push(((pad[o] << 24) | (pad[o + 1] << 16) | (pad[o + 2] << 8) | pad[o + 3]) >>> 0);
+      }
+      shaExpand(w, 16);
+      var work = shaRounds(state, w, 0);
+      state = state.map(function (x, i) { return (x + work[i]) >>> 0; });
+    }
+    return state;
+  }
+  function hexLE(word) {
+    return [word & 255, (word >>> 8) & 255, (word >>> 16) & 255, (word >>> 24) & 255]
+      .map(function (x) { return x.toString(16).padStart(2, '0'); }).join('').toUpperCase();
+  }
+  function cs64Digest(data, digestBytes) {
+    function wordAt(o) { return ((digestBytes[o] | (digestBytes[o + 1] << 8) | (digestBytes[o + 2] << 16) | (digestBytes[o + 3] << 24)) >>> 0); }
+    var keyA = (wordAt(0) | 1) >>> 0, keyB = (wordAt(4) | 1) >>> 0;
+    var factors = [imul(keyA, CS_FACTOR), imul(keyB, CS_FACTOR)];
+    var terms = [], offsets = [];
+    for (var i = 0; i < CS_COEFF.length; i++) {
+      terms.push(imul(CS_COEFF[i][0], factors[i % 2]));
+      offsets.push(CS_COEFF[i][1]);
+    }
+    var raw = [0].concat(data), padded = raw.slice();
+    while (padded.length % 4) padded.push(0);
+    var words = [];
+    for (var j = 0; j < padded.length; j += 4) words.push(((padded[j] | (padded[j + 1] << 8) | (padded[j + 2] << 16) | (padded[j + 3] << 24)) >>> 0));
+    if (words.length % 2) words.push(0);
+    words.forEach(function (w, idx) {
+      var term = imul(w, idx % 2 === 0 ? keyA : keyB);
+      var off = imul(rol16(w), idx % 2 === 0 ? 0xEF0569FB : 0xC31713DB);
+      if (idx === 0) {
+        term = (term + imul(CS_ADJ0, factors[0])) >>> 0;
+        off = (off + CS_ADJ1) >>> 0;
+      }
+      terms.push(term);
+      offsets.push(off);
+    });
+    var swapAcc = 0, swapLast = 0, state = 0, acc = 0;
+    for (var k = 0; k < terms.length; k += 2) {
+      var x = terms[k], y = terms[k + 1];
+      var t = rol16((offsets[k] + x) >>> 0);
+      var q = imul(t, 0x76F50F34);
+      swapAcc = (swapAcc + imul(rol16(q), 0xC3EFEA97) + q) >>> 0;
+      t = rol16((offsets[k + 1] + y) >>> 0);
+      q = imul(t, 0x1881CE3C);
+      swapLast = (imul(rol16(q), 0x35BD1EC9) + q) >>> 0;
+      swapAcc = (swapAcc + swapLast) >>> 0;
+      state = (imul(state, keyA) + x) >>> 0;
+      state = imul(rol16(state), 0xCF98B111);
+      state = imul(rol16(state), 0x87085B9F);
+      state = imul(rol16(state), 0x12CEB96D);
+      state = imul(rol16(state), 0x257E1D83);
+      acc = (acc + state) >>> 0;
+      t = (imul(state, keyB) + y) >>> 0;
+      t = imul(rol16(t), 0xA27416F5);
+      t = imul(rol16(t), 0xD38396FF);
+      state = imul(rol16(imul(rol16(t), 0x7C932B89)), 0xBFA49F69);
+      acc = (acc + state) >>> 0;
+    }
+    return hexLE((swapLast ^ state) >>> 0) + hexLE((swapAcc ^ acc) >>> 0);
+  }
+  function gecToken() {
     var ticks = Math.floor(Date.now() / 1000) + 11644473600;
     ticks -= ticks % 300;
-    ticks *= 1e7;
-    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(ticks) + TOKEN)).then(function (digest) {
-      var bytes = new Uint8Array(digest), hex = '';
-      for (var i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0');
-      return hex.toUpperCase();
+    if (TOKEN_CACHE.bucket === ticks) return TOKEN_CACHE.value;
+    var text = String(ticks * 10000000) + TOKEN;
+    var data = [];
+    for (var i = 0; i < text.length; i++) data.push(text.charCodeAt(i));
+    var digestWords = shaDigest(data);
+    var bytes = new Uint8Array(32);
+    digestWords.forEach(function (v, idx) {
+      bytes[idx * 4] = v >>> 24; bytes[idx * 4 + 1] = (v >>> 16) & 255;
+      bytes[idx * 4 + 2] = (v >>> 8) & 255; bytes[idx * 4 + 3] = v & 255;
     });
+    var hex = '';
+    for (var h = 0; h < bytes.length; h++) hex += bytes[h].toString(16).padStart(2, '0');
+    var value = cs64Digest(data, bytes) + '-' + hex.toUpperCase();
+    TOKEN_CACHE = { bucket: ticks, value: value };
+    return value;
+  }
+  function signature() { return Promise.resolve(gecToken()); }
+
+  // Edge Read Aloud expects JavaScript-style UTC timestamps, not ISO strings.
+  // The SSML header carries the same value with a trailing Z (Edge's own quirk).
+  var DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function edgeStamp(iso) {
+    var d = new Date();
+    function p(n) { return String(n).padStart(2, '0'); }
+    return DAYS[d.getUTCDay()] + ' ' + MONTHS[d.getUTCMonth()] + ' ' + p(d.getUTCDate()) + ' ' + d.getUTCFullYear()
+      + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds())
+      + ' GMT+0000 (Coordinated Universal Time)';
   }
 
   function escape(text) {
@@ -170,15 +317,15 @@
           phase = 'streaming';
           deadline('response_timeout');
           try {
-            socket.send('X-Timestamp:' + new Date().toISOString()
+            socket.send('X-Timestamp:' + edgeStamp()
               + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n'
               + JSON.stringify({ context: { synthesis: { audio: {
                 metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' },
                 outputFormat: FORMAT
-              } } } }));
+              } } } }) + '\r\n');
             if (phase !== 'streaming') return;
             socket.send('X-RequestId:' + identifier()
-              + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + new Date().toISOString()
+              + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + edgeStamp() + 'Z'
               + '\r\nPath:ssml\r\n\r\n' + ssml(text, voice, lang, rate));
           } catch (_) { finish('send_failed'); }
         };
