@@ -2,6 +2,7 @@ import auth, {sessionAccount} from './auth.mjs';
 import {handleAccountRequest, saveSignedInUser} from './accounts.mjs';
 import {createTestCheckout, receiveTestWebhook, createLiveCheckout, receiveLiveWebhook, publicPaymentConfiguration} from './waffo.mjs';
 import {GENERATION_FAILED_EVENT, normalizeGenerationFailedEvent, handleAdminFailuresRequest} from './failures.mjs';
+import {handleGuestMessageRequest, handleAdminMessagesRequest} from './messages.mjs';
 
 const SITE_EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
 const SITE_EVENT_SID = /^[a-f0-9]{16}$/;
@@ -115,6 +116,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/_site/settings') return readSiteSettings(request, env);
     if (url.pathname === '/api/_site/events') return receiveSiteEvent(request, env);
+    if (url.pathname === '/api/messages') return handleGuestMessageRequest(request, env);
     if (url.pathname === '/api/test/waffo/webhook') return receiveTestWebhook(request, env);
     if (url.pathname === '/api/waffo/webhook') return url.origin === env.AUTH_ORIGIN ? receiveLiveWebhook(request, env) : Response.json({error:'Webhook unavailable'}, {status:503});
     if (url.pathname.startsWith('/api/account/') || url.pathname.startsWith('/api/admin/') || url.pathname === '/api/test/waffo/checkout' || url.pathname === '/api/waffo/checkout') {
@@ -134,6 +136,9 @@ export default {
       if (url.pathname === '/api/waffo/checkout') {
         if (account) await saveSignedInUser(env.ACCOUNTS_DB, account);
         return createLiveCheckout(request, env, account);
+      }
+      if (url.pathname === '/api/admin/messages') {
+        return handleAdminMessagesRequest(request, env, account);
       }
       if (url.pathname === '/api/admin/failures') {
         return handleAdminFailuresRequest(request, env, account);
