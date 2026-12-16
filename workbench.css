@@ -53,4 +53,7 @@
   #workbench .complete-icon { background: var(--paper); color: var(--ink); }
   #workbench dialog { background: var(--surface); border-color: var(--line); color: var(--ink); }
   #workbench .editor-close { color: var(--ink); }
+  /* EPUB to M4B sample prompt: keep the observed dark-green surface readable by setting the foreground on the background layer and letting inner text inherit. */
+  #workbench[data-default-output="m4b"] .work-surface .work-sample { background: #2c4931; color: #fff; }
+  #workbench[data-default-output="m4b"] .work-surface .work-sample .text-button { color: inherit; }
 }
