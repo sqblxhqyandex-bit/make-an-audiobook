@@ -7,7 +7,9 @@
 .github/
 .wrangler/
 node_modules/
-dist/
+# Anchor to the repo root: rsync treats an unanchored "dist/" as any nested
+# directory named dist and was dropping spellophone/dist from the upload.
+/dist/
 .deployignore
 README.md
 
