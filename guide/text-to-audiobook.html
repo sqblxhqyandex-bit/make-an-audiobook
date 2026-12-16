@@ -36,6 +36,33 @@ By morning the platform was quiet.</pre>
 <p>A standalone line like <code>Chapter 2</code> inside quoted material also matches the heading rule. Join that reference into the surrounding sentence if you do not want a split. The rule does not understand a book’s meaning, so review the detected sections.</p>
 <h2>Clean up copied text</h2>
 <ul><li>Remove repeated page headers, page numbers and navigation text you do not want spoken.</li><li>Keep paragraph boundaries, but repair line-wrap breaks inside a sentence when they interrupt the intended reading.</li><li>Save a text file as UTF-8 if punctuation appears garbled, or paste the correctly displayed passage directly.</li><li>Keep only the sections you want in the audio. The converter exports selected sections in their original order.</li></ul>
+<h2>A three-chapter example with the files you should get</h2>
+<p>The two-chapter sample above is the quickest text to audiobook test. When you want a slightly longer txt to audiobook check, use three short chapters and confirm the file list before generating:</p>
+<pre>Chapter 1
+The harbour lights came on at dusk.
+
+Chapter 2
+A gull waited on the empty pier.
+
+Chapter 3
+The ferry sounded its horn twice.</pre>
+<p>With all three headings detected and checked, the MP3 chapter ZIP holds <code>001.mp3</code>, <code>002.mp3</code>, <code>003.mp3</code> and <code>chapters.json</code>. Each MP3 is one chapter, in the order you kept. This is also the simplest way to create audiobooks from text you already own: keep the chapters short, check the list, then generate.</p>
+<h2>How long the narration will run before you start</h2>
+<p>Before generating, read the approximate listening length shown for the selected chapters. It estimates the finished audio, not the processing time: a slow device can spend longer making the audio than listening to it. A short text file to audiobook test gives you a real duration for your voice and speed, which you can compare with the estimate before running the whole book. Reading speed changes it too, so 1.5× shortens the finished listen and 0.75× lengthens it.</p>
+<p>Generation time is a separate question. The first run downloads the voice model and later runs can reuse it; measured examples are on <a href="/guide/audiobook-generation-time">audiobook generation time</a>.</p>
+<h2>Choosing an export: one MP3, MP3 chapters (ZIP) or M4B</h2>
+<p>The same narration can be packaged three ways, using the same selected chapters and voice.</p>
+<ul><li><strong>One MP3</strong> — a single continuous track for simple players. Good when you want one file and do not need chapter markers.</li><li><strong>MP3 chapters (ZIP)</strong> — one MP3 per selected chapter plus <code>chapters.json</code>. Extract the ZIP before opening the tracks; this suits players that have no chapter support.</li><li><strong>M4B</strong> — one audiobook file with chapter markers and a cover for compatible players. In some browsers the M4B option is unavailable; if it is disabled, choose MP3 or the chapter ZIP.</li></ul>
+<p>Pick the format your player actually handles, then save the download before closing the tab.</p>
+<h2>Preview an excerpt from your own text first</h2>
+<p>Before a full run, hear a short excerpt from your own text with the chosen voice and speed. Open the <a href="/txt-to-mp3">TXT to MP3 converter</a> — TXT 转 MP3 转换器：按 Chapter 标题切成章节、勾选要读的章节，导出 MP3 章节 ZIP、单个 MP3 或整本 M4B — choose a narrator and reading speed, then use the reading preview on the first selected chapter.</p>
+<p>Listen for names, numbers and punctuation, and fix the text if something reads awkwardly. The preview uses the same settings as the full run, so it is the fastest way to catch a bad split or a misread word before generating everything.</p>
+<h2>Non-English text, punctuation and UTF-8</h2>
+<p>Save your manuscript as UTF-8 so accented letters, curly quotes, ellipses and em dashes survive. If you see garbled characters such as <code>â€™</code> instead of an apostrophe, the file was probably saved in a legacy encoding; re-save it as UTF-8 or paste the clean text into the converter. Check the first chapter in the reader before generating, because punctuation that looks odd in the list will also be read aloud.</p>
+<p>Only the local voices here are English, so a French, German or other non-English text may sound mispronounced with them. In Microsoft Edge the tool also offers free cloud voices in other languages; that option sends your text to Microsoft’s speech service, not to our servers. Leftover page numbers, running headers and navigation text are read aloud just like prose, so remove them before you start.</p>
+<h2>Keep a review copy of the chapter list</h2>
+<p>Before generating, keep a record of the detected chapters and which sections you left checked. The converter can export text for review as an <code>.ABM</code> file, a ZIP containing <code>manifest.json</code> and <code>chapters/*.txt</code>; edit those text files, keep their names and folder structure, zip the contents back up, rename to <code>.abm</code> and open it in the tool to resume from your edited chapters.</p>
+<p>Store that review copy together with the audio you download. The exported ZIP includes <code>chapters.json</code> alongside the MP3 files, so keeping the chapter list with your audio lets you match each track back to the source text and re-run only the chapters that need a fix.</p>
 <h2>Choose the right starting point</h2>
 <p>For an EPUB, use the <a href="/#epub-to-audiobook">EPUB to audiobook converter</a>; it reads the book’s stored spine order rather than applying this TXT heading rule. For a <a href="/pdf-to-audiobook">pdf to audiobook</a> conversion, readable pages of a text-based PDF become sections. If a PDF has no selectable text, it needs OCR elsewhere first.</p>
 <p><a class="button" href="/txt-to-mp3">Open the TXT converter</a> · <a href="/guide/play-audiobook-zip">Understand the downloaded files</a></p>
