@@ -7,6 +7,6 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "node build.mjs && node scripts/check-converter-entrypoints.mjs"
+    "build": "node build.mjs && node scripts/check-published-assets.mjs && node scripts/check-converter-entrypoints.mjs"
   }
 }

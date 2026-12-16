@@ -1,8 +1,12 @@
 # Paths in this repository that must never reach the published site.
 # Used by .github/workflows/deploy.yml:
-#   rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
+#   rsync -a --exclude=/dist/ --exclude-from=.deployignore ./ dist/
 # Keep this file the single source of truth for the published file set so the
 # platform preview build and the production deploy publish the same files.
+#
+# An unanchored pattern (no leading "/") matches at EVERY depth: "dist/" once
+# dropped spellophone/dist and 404'd the engines. Always anchor repo-root names,
+# and let scripts/check-published-assets.mjs gate the deploy on the result.
 .git/
 .github/
 .wrangler/
@@ -11,7 +15,7 @@ node_modules/
 # directory named dist and was dropping spellophone/dist from the upload.
 /dist/
 .deployignore
-README.md
+/README.md
 
 # Backend source for _worker.js: kept in git, not served.
 server-source/

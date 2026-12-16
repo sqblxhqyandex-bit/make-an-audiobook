@@ -29,6 +29,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the upload folder
         run: rsync -a --exclude=/dist/ --exclude-from=.deployignore ./ dist/
+      - name: Check the published file set
+        run: node scripts/check-published-assets.mjs
       - name: Resolve the D1 database
         id: d1
         env:
@@ -238,7 +240,7 @@ jobs:
       - name: Every key page must answer
         run: |
           failed=0
-          for path in / /pdf-to-audiobook /m4b-audiobook-creator /privacy /cloud-speech.js /cloud-voice.js /cloud-voices.json; do
+          for path in / /pdf-to-audiobook /m4b-audiobook-creator /privacy /cloud-speech.js /cloud-voice.js /cloud-voices.json /workbench.js /narration-worker.js /lib/site-config.json /spellophone/dist/browser.js /spellophone/wasm/espeak-ng.wasm /spellophone/espeak-ng-data/manifest.json /fast/config.json; do
             code=000
             for attempt in 1 2 3 4 5; do
               code=$(curl -s -o /dev/null -w '%{http_code}' "$PREVIEW_URL$path" || echo 000)
@@ -262,6 +264,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the upload folder
         run: rsync -a --exclude=/dist/ --exclude-from=.deployignore ./ dist/
+      - name: Check the published file set
+        run: node scripts/check-published-assets.mjs
       - name: Resolve the D1 database
         id: d1
         env:
