@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the upload folder
-        run: rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
+        run: rsync -a --exclude=/dist/ --exclude-from=.deployignore ./ dist/
       - name: Resolve the D1 database
         id: d1
         env:
@@ -261,7 +261,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the upload folder
-        run: rsync -a --exclude=dist --exclude-from=.deployignore ./ dist/
+        run: rsync -a --exclude=/dist/ --exclude-from=.deployignore ./ dist/
       - name: Resolve the D1 database
         id: d1
         env:
