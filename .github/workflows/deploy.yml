@@ -244,11 +244,17 @@ jobs:
             exit 0
           fi
           failed=0
+          out_file="$(mktemp)"
           for file in "${files[@]}"; do
             echo "Applying $file"
-            $WRANGLER d1 execute --config server-source/wrangler.d1.jsonc "$D1_DATABASE" --remote --yes --file="$file"
-            code=$?
+            $WRANGLER d1 execute --config server-source/wrangler.d1.jsonc "$D1_DATABASE" --remote --yes --file="$file" 2>&1 | tee "$out_file"
+            code=${PIPESTATUS[0]}
             if [ "$code" -ne 0 ]; then
+              if grep -q "Authentication error" "$out_file"; then
+                echo "::warning title=D1 migration::$file failed with Authentication error: CLOUDFLARE_API_TOKEN has no D1 permission, so remaining migrations were skipped. The deploy continues."
+                failed=$((failed + 1))
+                break
+              fi
               echo "::warning title=D1 migration::$file failed with exit code $code; continuing with the next file so the deploy is not blocked."
               failed=$((failed + 1))
             fi
@@ -513,11 +519,17 @@ jobs:
             exit 0
           fi
           failed=0
+          out_file="$(mktemp)"
           for file in "${files[@]}"; do
             echo "Applying $file"
-            $WRANGLER d1 execute --config server-source/wrangler.d1.jsonc "$D1_DATABASE" --remote --yes --file="$file"
-            code=$?
+            $WRANGLER d1 execute --config server-source/wrangler.d1.jsonc "$D1_DATABASE" --remote --yes --file="$file" 2>&1 | tee "$out_file"
+            code=${PIPESTATUS[0]}
             if [ "$code" -ne 0 ]; then
+              if grep -q "Authentication error" "$out_file"; then
+                echo "::warning title=D1 migration::$file failed with Authentication error: CLOUDFLARE_API_TOKEN has no D1 permission, so remaining migrations were skipped. The deploy continues."
+                failed=$((failed + 1))
+                break
+              fi
               echo "::warning title=D1 migration::$file failed with exit code $code; continuing with the next file so the deploy is not blocked."
               failed=$((failed + 1))
             fi
