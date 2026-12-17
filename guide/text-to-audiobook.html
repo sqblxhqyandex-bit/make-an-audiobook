@@ -39,6 +39,43 @@ By morning the platform was quiet.</pre>
 <h2>Choose the right starting point</h2>
 <p>For an EPUB, use the <a href="/#epub-to-audiobook">EPUB to audiobook converter</a>; it reads the book’s stored spine order rather than applying this TXT heading rule. For a <a href="/pdf-to-audiobook">pdf to audiobook</a> conversion, readable pages of a text-based PDF become sections. If a PDF has no selectable text, it needs OCR elsewhere first.</p>
 <p><a class="button" href="/txt-to-mp3">Open the TXT converter</a> · <a href="/guide/play-audiobook-zip">Understand the downloaded files</a></p>
+<section>
+<h2>Three ways to paste or upload text</h2>
+<p>You can start a text to audiobook job without installing anything: every option below runs in your browser and leads to the same workflow.</p>
+<ul><li><strong>Paste text directly.</strong> Use the paste box for a chapter, an article or a passage copied from another app. Pasting is the quickest way to test a voice before committing to a longer book.</li><li><strong>Upload a plain TXT file.</strong> Save it as UTF-8 and keep one heading per chapter line. The <a href="/txt-to-mp3">TXT to MP3 converter</a> detects <code>Chapter 1</code>, <code>Chapter 2</code> and similar headings so you can choose which sections to narrate.</li><li><strong>Upload a formatted document.</strong> EPUB, text-based PDF, DOCX and Markdown files are read in their stored order, so chapters arrive as sections you can keep or skip. Image-only PDFs need OCR elsewhere first.</li></ul>
+<p>Whichever route you choose, review the extracted text and chapter list before generating. That review is what separates a clean audiobook from one with repeated headers or broken sentences.</p>
+</section>
+<section>
+<h2>Long text and chapters: how much can you generate at once</h2>
+<p>There is no single fixed word count that works on every device. Generation happens locally in the browser, so available memory, the browser you use and the length of the selected sections decide how smoothly a long job runs. Single chapters are reliable everywhere; full-length books are best generated section by section and exported in their original order.</p>
+<p>Chapter boundaries do most of the work. When your text uses clear headings, each section can be checked individually, regenerated on its own and exported in the right sequence. If a book is very long, split it into two or three parts and keep the heading pattern consistent across them.</p>
+<p>M4B export carries up to 255 chapter markers at once, which is more than most books need. If your document has more sections than that, group small passages together before generating. For a sense of how long a job takes, see the guide on <a href="/guide/audiobook-generation-time">audiobook generation time</a>.</p>
+</section>
+<section>
+<h2>Choosing a voice: single narrator or multiple characters</h2>
+<p>A single narrator is the usual choice when you want to create audiobooks from text and keep one consistent voice from the first page to the last. Pick the English voice that fits the material — a calm, even tone for nonfiction, a livelier tone for fiction — and preview it on a real paragraph from your document rather than a test sentence.</p>
+<p>If you want a different voice for dialogue or a second section, generate each part with its own voice and export separate files, then join them in the order the text appears. A text to audio book with one speaker per section is easier to review in the chapter list and avoids surprises when a listener switches apps.</p>
+<p>Listen to the preview twice: once for pace and once for pronunciation of names, places and technical terms. If a word sounds wrong, respell it in the text or adjust the passage, preview again, then generate the full selection.</p>
+</section>
+<section>
+<h2>Export formats and duration estimates</h2>
+<p>Each export suits a different way of listening:</p>
+<ul><li><strong>Single MP3</strong> — one continuous track that plays almost anywhere.</li><li><strong>Chapter MP3 ZIP</strong> — one MP3 per selected section plus a <code>chapters.json</code> list; extract the ZIP before listening.</li><li><strong>M4B</strong> — one file with embedded chapter markers and cover support for players that read audiobook metadata. See the <a href="/guide/m4b-format">M4B format guide</a> for details.</li></ul>
+<p>Duration estimates follow from the text, not the format. A typical English narration voice reads roughly 140–160 words per minute, so 1,000 words is about 6–7 minutes, 10,000 words is about an hour, and a 60,000-word novel lands around 6½–7 hours. Slower speed settings push the total up; faster settings shorten it. Use the chapter list to estimate each section before generating, and keep in mind that the same text in MP3 or M4B has essentially the same duration.</p>
+</section>
+<section>
+<h2>FAQ: how numbers, abbreviations and chapter titles are read</h2>
+<article><h3>How are numbers read?</h3><p>Numbers are spoken the way they appear in the text, so <code>1998</code> may be read as a year or as a quantity depending on context, and a bare <code>42</code> reads as a number. Write out anything ambiguous, such as "chapter one" or "nineteen ninety-eight", when the reading needs to be exact.</p></article>
+<article><h3>What about abbreviations like Dr. or e.g.?</h3><p>Abbreviations are read as written, and the engine may treat them as a word or as letters. Test a preview with the abbreviations that matter — names, units, acronyms — and spell them out if the spoken result is wrong.</p></article>
+<article><h3>Are chapter titles spoken aloud?</h3><p>Headings are part of the narration, so <code>Chapter 1</code> is spoken at the start of its section. If you want the chapter name only in the file metadata, keep the heading out of the narrated text or remove it from the section before generating.</p></article>
+<article><h3>How do I turn text into audiobook files with several chapters?</h3><p>Put each chapter heading on its own line, detect the chapters, keep them in order, and generate all selected sections in one job.</p></article>
+<article><h3>Can I check a chapter before generating the whole book?</h3><p>Yes. Generate one short section first, play it in your usual player, and confirm the voice and pacing before running the rest.</p></article>
+</section>
+<section>
+<h2>Start your text to audiobook</h2>
+<p>Ready to turn text into audiobook files? Open the <a href="/txt-to-mp3">text to audiobook tool</a>, paste or upload your text, pick an English voice, preview it on a paragraph, then generate MP3 or M4B files and download them to your device. Everything runs in your browser, so the finished files stay with you.</p>
+<p><a class="button" href="/txt-to-mp3">Open the text to audiobook tool</a> · <a href="/guide/m4b-format">Compare MP3 and M4B</a></p>
+</section>
 <section class="reading-path"><h2>Next steps</h2><div><a href="/txt-to-mp3"><strong>TXT to MP3</strong></a><a href="/pdf-to-audiobook"><strong>PDF to audiobook</strong></a><a href="/guide/play-audiobook-zip"><strong>Play an MP3 ZIP</strong></a></div></section></main>
 
 <nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/guide/m4b-format">M4B format guide</a><a href="/free-audiobooks">Free audiobooks</a></nav><footer class="site-footer"><div class="site-bar">
