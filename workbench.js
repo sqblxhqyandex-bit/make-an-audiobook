@@ -361,7 +361,7 @@
       lastOutput=result;lastTracks=tracks;outputUrl=URL.createObjectURL(result.blob);$('export-link').href=outputUrl;$('export-link').download='audiobook.'+result.extension;const downloadLabel=document.createElement('span');downloadLabel.setAttribute('data-clarity-unmask','true');downloadLabel.textContent='Download audiobook ('+result.label+')';$('export-link').replaceChildren(downloadLabel);$('export-link').hidden=false;
       if(result.preview){resultAudioUrl=URL.createObjectURL(result.preview);$('result-player').src=resultAudioUrl;$('result-player').hidden=false;$('result-player-label').textContent=['zip','podcast'].includes($('output-format').value)?'Listen to the first selected chapter. The ZIP contains all selected chapters.':'Listen to your audiobook.';$('result-player-label').hidden=false;}
       summary($('result-summary'),Math.floor(result.duration/60)+' min '+Math.round(result.duration%60)+' sec');
-      $('export-status').textContent='Audiobook ready.';__track('generation_succeeded');__track('generation_completed',{step:'generate',chapters:tracks.length,duration:durationBucket(result.duration),path:engine(),format:formatOf(),files:fileCountOf()});AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);setTimeout(supportPrompt,700);
+      $('export-status').textContent='Audiobook ready.';__track('generation_succeeded');__track('generation_completed',{step:'generate',chapters:tracks.length,duration:durationBucket(result.duration),path:engine(),format:formatOf(),files:fileCountOf()});AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);revealDownload();
     }catch(e){
       const stopped=canceled||e.name==='AbortError';
       if(!stopped)$('generate').textContent='Retry generation';
@@ -378,15 +378,33 @@
   // Keep recovery details available without placing them in the main work surface.
   const storage=document.querySelector('.generation-saved');if(storage)$('storage-container').append(storage);
   AudiobookOutput.supportedM4b().then(supported=>{m4bSupported=supported;const el=$('output-format').querySelector('[value=m4b]');el.disabled=!supported;el.dataset.supported=supported?'yes':'';el.textContent=supported?'M4B with chapters and cover':'M4B — unavailable in this browser';$('m4b-support').textContent=supported?'M4B embeds chapter names and an available cover. An extra local AAC encoder loads only if needed.':'M4B packaging is unavailable in this browser. MP3 downloads work without it.';});
+  // The moment an audiobook is ready, saving it is the visitor's next action:
+  // put the download button above the long summary, keep it in view on small
+  // screens, and keep the optional support ask out of the way until a file is saved.
+  function arrangeCompleteStep(){
+    const step5=document.querySelector('[data-step="5"]'),summaryBox=$('result-summary'),link=$('export-link');
+    if(step5&&summaryBox&&link&&step5.contains(summaryBox)&&step5.contains(link)&&summaryBox.parentNode===link.parentNode
+      &&(link.compareDocumentPosition(summaryBox)&Node.DOCUMENT_POSITION_PRECEDING))summaryBox.parentNode.insertBefore(link,summaryBox);
+    if(step5&&!step5.querySelector('.support-inline')){
+      const note=document.createElement('p');note.className='work-hint support-inline';
+      note.innerHTML='Free to use? <a href="/account#support-project" target="_blank" rel="noopener" data-support-link>Optional: support this project — US$3</a>. It unlocks nothing; the converter stays free.';
+      const footer=step5.querySelector('.work-footer');if(footer)footer.before(note);else step5.append(note);
+    }
+  }
+  function revealDownload(){
+    arrangeCompleteStep();
+    requestAnimationFrame(()=>{const link=$('export-link');if(!link||link.hidden)return;const r=link.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)link.scrollIntoView({block:'center'});});
+  }
+  arrangeCompleteStep();
   $('export-link').addEventListener('click',event=>{
     if(!lastOutput){event.preventDefault();__track('tool_blocked',{step:'export',reason:'no_result'});return;}
     event.preventDefault();
     const share={step:'export',format:formatOf(),files:fileCountOf()};
     __track('export_started',share);
-    try{const link=document.createElement('a');link.href=$('export-link').href;link.download=fileStem()+'.'+lastOutput.extension;link.click();__track('export_completed',share);}
+    try{const link=document.createElement('a');link.href=$('export-link').href;link.download=fileStem()+'.'+lastOutput.extension;link.click();__track('export_completed',share);setTimeout(supportPrompt,800);}
     catch(e){__track('export_failed',{...share,reason:reasonOf(e)});}
   });
-  // Voluntary support prompt: shown once per page life, after a successful generation only.
+  // Optional support prompt: once per page life, only after the visitor has saved a download.
   let supportShown=false;
   function supportPrompt(){
     if(supportShown)return;supportShown=true;
@@ -396,7 +414,7 @@
     wrap.innerHTML='<div class="support-prompt-box" tabindex="-1">'+
       '<button type="button" class="support-prompt-close" data-support-close aria-label="Close">&times;</button>'+
       '<p class="eyebrow">One small ask</p>'+
-      '<h2 id="support-prompt-title">Your audiobook is ready</h2>'+
+      '<h2 id="support-prompt-title">Enjoying your audiobook?</h2>'+
       '<p>This converter is free and runs entirely in your browser. If it saved you time, you can support its upkeep with a one-time payment.</p>'+
       '<p class="support-prompt-note">A US$3 support payment is voluntary. You are charged once, it never renews, and it unlocks nothing — the free converter keeps working exactly the same.</p>'+
       '<div class="support-prompt-actions">'+
