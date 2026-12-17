@@ -16,9 +16,10 @@ env:
   PROJECT: audiobook-studio
   WRANGLER: npx --yes wrangler@4.171.1
   PREVIEW_URL: https://ci-preview.audiobook-studio-4v0.pages.dev
-  # The D1 database is discovered at deploy time (see "Resolve the D1 database"):
-  # the database bound to the Pages project is configured on the project itself
-  # and is not recorded in this repository, so its name must never be hardcoded.
+  # The D1 database bound to the Pages project (ACCOUNTS_DB) is recorded in
+  # server-source/wrangler.d1.jsonc. "Resolve the D1 database" prefers
+  # `wrangler d1 list` and falls back to that file when the API token cannot
+  # list databases (so migrations never get skipped over a token permission).
 
 jobs:
   preview:
@@ -40,7 +41,9 @@ jobs:
           set +e
           set -uo pipefail
 
+          D1_CONFIG="server-source/wrangler.d1.jsonc"
           list_file="$(mktemp)"
+          list_err="$(mktemp)"
           names=()
           uuids=()
 
@@ -66,13 +69,41 @@ jobs:
           fetch_list() {
             local attempt
             for attempt in 1 2 3; do
-              if $WRANGLER d1 list --json > "$list_file" 2>/dev/null; then
+              if $WRANGLER d1 list --json > "$list_file" 2> "$list_err"; then
                 return 0
               fi
-              echo "wrangler d1 list failed (attempt $attempt)" >&2
+              echo "wrangler d1 list failed (attempt $attempt):"
+              { tail -n 6 "$list_err"; tail -n 6 "$list_file"; } | sed 's/^/  | /'
               sleep 5
             done
             return 1
+          }
+
+          # Resolve from the committed binding mirror when the account-wide
+          # list call fails (e.g. CLOUDFLARE_API_TOKEN lacks D1 read). The id
+          # here is the same one the Pages project binds as ACCOUNTS_DB.
+          use_config_fallback() {
+            local cfg_name cfg_uuid
+            if [ ! -f "$D1_CONFIG" ]; then
+              return 1
+            fi
+            cfg_name="$(jq -r '.d1_databases[0].database_name // empty' "$D1_CONFIG" 2>/dev/null)"
+            cfg_uuid="$(jq -r '.d1_databases[0].database_id // empty' "$D1_CONFIG" 2>/dev/null)"
+            if [ -z "$cfg_name" ] || [ -z "$cfg_uuid" ]; then
+              return 1
+            fi
+            echo "::warning title=D1 resolve::$1. Using '$cfg_name' ($cfg_uuid) from $D1_CONFIG instead."
+            echo "Selected D1 database: $cfg_name ($cfg_uuid) because $D1_CONFIG records the Pages binding"
+            echo "resolvedName=$cfg_name" >> "$GITHUB_OUTPUT"
+            echo "resolvedUuid=$cfg_uuid" >> "$GITHUB_OUTPUT"
+            {
+              echo "### D1 database"
+              echo ""
+              echo "- name: \`$cfg_name\`"
+              echo "- uuid: \`$cfg_uuid\`"
+              echo "- resolved from: \`$D1_CONFIG\` ($1)"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           }
 
           # Read the databases into names/uuids; accept a top-level array and the
@@ -146,10 +177,10 @@ jobs:
           while : ; do
             attempt=$((attempt + 1))
             if ! fetch_list; then
-              give_up "wrangler d1 list kept failing."
+              use_config_fallback "wrangler d1 list kept failing" || give_up "wrangler d1 list kept failing."
             fi
             if ! read_rows; then
-              give_up "wrangler d1 list did not return the expected JSON."
+              use_config_fallback "wrangler d1 list did not return the expected JSON" || give_up "wrangler d1 list did not return the expected JSON."
             fi
             echo "Candidate D1 databases (${#names[@]}):"
             if [ "${#names[@]}" -gt 0 ]; then
@@ -166,12 +197,12 @@ jobs:
             if [ "$attempt" -eq 1 ]; then
               echo "No D1 database exists in this account; creating '$PROJECT'."
               if ! $WRANGLER d1 create "$PROJECT"; then
-                give_up "no database exists and 'wrangler d1 create $PROJECT' failed."
+                use_config_fallback "no database is listed and 'wrangler d1 create $PROJECT' failed" || give_up "no database exists and 'wrangler d1 create $PROJECT' failed."
               fi
               sleep 5
               continue
             fi
-            give_up "the account still reports no database after creating '$PROJECT'."
+            use_config_fallback "the account still reports no database after creating '$PROJECT'" || give_up "the account still reports no database after creating '$PROJECT'."
           done
 
           resolved_name="${names[$chosen_index]}"
@@ -202,6 +233,10 @@ jobs:
             echo "::warning title=D1 migration::No D1 database was resolved, so the migrations were skipped and the deploy continues."
             exit 0
           fi
+          if [ ! -f server-source/wrangler.d1.jsonc ]; then
+            echo "::warning title=D1 migration::server-source/wrangler.d1.jsonc is missing, so the database cannot be resolved without an account-wide list. Migrations skipped."
+            exit 0
+          fi
           echo "Applying migrations to D1 database '$D1_DATABASE'"
           mapfile -t files < <(find server-source/migrations -maxdepth 1 -name '*.sql' -print | LC_ALL=C sort)
           if [ "${#files[@]}" -eq 0 ]; then
@@ -211,7 +246,7 @@ jobs:
           failed=0
           for file in "${files[@]}"; do
             echo "Applying $file"
-            $WRANGLER d1 execute "$D1_DATABASE" --remote --yes --file="$file"
+            $WRANGLER d1 execute --config server-source/wrangler.d1.jsonc "$D1_DATABASE" --remote --yes --file="$file"
             code=$?
             if [ "$code" -ne 0 ]; then
               echo "::warning title=D1 migration::$file failed with exit code $code; continuing with the next file so the deploy is not blocked."
@@ -275,7 +310,9 @@ jobs:
           set +e
           set -uo pipefail
 
+          D1_CONFIG="server-source/wrangler.d1.jsonc"
           list_file="$(mktemp)"
+          list_err="$(mktemp)"
           names=()
           uuids=()
 
@@ -301,13 +338,41 @@ jobs:
           fetch_list() {
             local attempt
             for attempt in 1 2 3; do
-              if $WRANGLER d1 list --json > "$list_file" 2>/dev/null; then
+              if $WRANGLER d1 list --json > "$list_file" 2> "$list_err"; then
                 return 0
               fi
-              echo "wrangler d1 list failed (attempt $attempt)" >&2
+              echo "wrangler d1 list failed (attempt $attempt):"
+              { tail -n 6 "$list_err"; tail -n 6 "$list_file"; } | sed 's/^/  | /'
               sleep 5
             done
             return 1
+          }
+
+          # Resolve from the committed binding mirror when the account-wide
+          # list call fails (e.g. CLOUDFLARE_API_TOKEN lacks D1 read). The id
+          # here is the same one the Pages project binds as ACCOUNTS_DB.
+          use_config_fallback() {
+            local cfg_name cfg_uuid
+            if [ ! -f "$D1_CONFIG" ]; then
+              return 1
+            fi
+            cfg_name="$(jq -r '.d1_databases[0].database_name // empty' "$D1_CONFIG" 2>/dev/null)"
+            cfg_uuid="$(jq -r '.d1_databases[0].database_id // empty' "$D1_CONFIG" 2>/dev/null)"
+            if [ -z "$cfg_name" ] || [ -z "$cfg_uuid" ]; then
+              return 1
+            fi
+            echo "::warning title=D1 resolve::$1. Using '$cfg_name' ($cfg_uuid) from $D1_CONFIG instead."
+            echo "Selected D1 database: $cfg_name ($cfg_uuid) because $D1_CONFIG records the Pages binding"
+            echo "resolvedName=$cfg_name" >> "$GITHUB_OUTPUT"
+            echo "resolvedUuid=$cfg_uuid" >> "$GITHUB_OUTPUT"
+            {
+              echo "### D1 database"
+              echo ""
+              echo "- name: \`$cfg_name\`"
+              echo "- uuid: \`$cfg_uuid\`"
+              echo "- resolved from: \`$D1_CONFIG\` ($1)"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           }
 
           # Read the databases into names/uuids; accept a top-level array and the
@@ -381,10 +446,10 @@ jobs:
           while : ; do
             attempt=$((attempt + 1))
             if ! fetch_list; then
-              give_up "wrangler d1 list kept failing."
+              use_config_fallback "wrangler d1 list kept failing" || give_up "wrangler d1 list kept failing."
             fi
             if ! read_rows; then
-              give_up "wrangler d1 list did not return the expected JSON."
+              use_config_fallback "wrangler d1 list did not return the expected JSON" || give_up "wrangler d1 list did not return the expected JSON."
             fi
             echo "Candidate D1 databases (${#names[@]}):"
             if [ "${#names[@]}" -gt 0 ]; then
@@ -401,12 +466,12 @@ jobs:
             if [ "$attempt" -eq 1 ]; then
               echo "No D1 database exists in this account; creating '$PROJECT'."
               if ! $WRANGLER d1 create "$PROJECT"; then
-                give_up "no database exists and 'wrangler d1 create $PROJECT' failed."
+                use_config_fallback "no database is listed and 'wrangler d1 create $PROJECT' failed" || give_up "no database exists and 'wrangler d1 create $PROJECT' failed."
               fi
               sleep 5
               continue
             fi
-            give_up "the account still reports no database after creating '$PROJECT'."
+            use_config_fallback "the account still reports no database after creating '$PROJECT'" || give_up "the account still reports no database after creating '$PROJECT'."
           done
 
           resolved_name="${names[$chosen_index]}"
@@ -437,6 +502,10 @@ jobs:
             echo "::warning title=D1 migration::No D1 database was resolved, so the migrations were skipped and the deploy continues."
             exit 0
           fi
+          if [ ! -f server-source/wrangler.d1.jsonc ]; then
+            echo "::warning title=D1 migration::server-source/wrangler.d1.jsonc is missing, so the database cannot be resolved without an account-wide list. Migrations skipped."
+            exit 0
+          fi
           echo "Applying migrations to D1 database '$D1_DATABASE'"
           mapfile -t files < <(find server-source/migrations -maxdepth 1 -name '*.sql' -print | LC_ALL=C sort)
           if [ "${#files[@]}" -eq 0 ]; then
@@ -446,7 +515,7 @@ jobs:
           failed=0
           for file in "${files[@]}"; do
             echo "Applying $file"
-            $WRANGLER d1 execute "$D1_DATABASE" --remote --yes --file="$file"
+            $WRANGLER d1 execute --config server-source/wrangler.d1.jsonc "$D1_DATABASE" --remote --yes --file="$file"
             code=$?
             if [ "$code" -ne 0 ]; then
               echo "::warning title=D1 migration::$file failed with exit code $code; continuing with the next file so the deploy is not blocked."

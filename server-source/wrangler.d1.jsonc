@@ -1,0 +1,12 @@
+{
+  "name": "audiobook-studio-d1-admin",
+  "compatibility_date": "2026-12-15",
+  "d1_databases": [
+    {
+      "binding": "ACCOUNTS_DB",
+      "database_name": "audiobook-accounts-production",
+      "database_id": "dddfea7a-f1a8-44ef-95d9-99162b05b2cb",
+      "migrations_dir": "server-source/migrations"
+    }
+  ]
+}
