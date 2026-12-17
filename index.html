@@ -20,6 +20,7 @@
 <link rel='stylesheet' href='/workbench.css?v=2'>
 <link rel='stylesheet' href='/dialogue.css?v=86dd24e91a08'>
 <link rel='stylesheet' href='/page-layout.css?v=28f091b13bdf'>
+<link rel='stylesheet' href='/guest-message.css?v=1'>
 <script type='importmap'>{"imports":{"mediabunny":"/vendor/mediabunny/mediabunny.mjs"}}</script>
 <script>
 /* This site's own analytics settings. The loader below is the only place that
@@ -197,7 +198,7 @@ window.siteConfig.analyticsTags = {
 </section>
 <section class='home-hero'>
 <h2>Make an audiobook for free</h2>
-<p>Open an EPUB, PDF, Word, Markdown or text file, choose a voice, listen to a sample, then save the finished audiobook as MP3 or M4B. The converter is free, and local narration keeps your book on your device. For documents, see the <a href='/pdf-to-audiobook'>pdf to audiobook</a> page. To turn a whole ebook into narrated audio, see the <a href='/ebook-to-audiobook'>ebook to audiobook</a>.</p>
+<p>Open an EPUB, PDF, Word, Markdown or text file, choose a voice, listen to a sample, then save the finished audiobook as MP3 or M4B. The converter is free, and local narration keeps your book on your device. For documents, see the <a href='/pdf-to-audiobook'>pdf to audiobook</a> page. To turn a whole ebook into narrated audio, see the <a href='/ebook-to-audiobook'>ebook to audiobook</a>. Starting from scratch? Read <a href='/guide/how-to-make-an-audiobook-for-free'>how to make an audiobook for free</a>, or open the <a href='/audiobook-maker'>audiobook maker</a> directly.</p>
 <p class='home-note'>No account, no upload and no watermark. Chapters and headings keep the book's reading order.</p>
 </section>
 
@@ -262,8 +263,10 @@ window.siteConfig.analyticsTags = {
 <a href='/privacy'>Privacy</a>
 <a href='/terms'>Terms</a>
 <a href='/third-party'>Third-party notices</a>
+<a href='#guest-message'>留言反馈</a>
 </nav>
 <p>Make an Audiobook runs entirely in your browser. Questions or problems: <a href='mailto:support@makeanaudiobook.com'>support@makeanaudiobook.com</a>.</p>
+<section id='guest-message' class='guest-message' data-guest-message aria-label='访客留言'></section>
 </footer>
 <script defer src='/analytics.js?v=20261214a'></script>
 <script src='/vendor/jszip.min.js?v=20261209a'></script>
@@ -281,5 +284,6 @@ window.siteConfig.analyticsTags = {
 <script defer src='/dialogue-controls.js?v=b656d246bd6c'></script>
 <script defer src='/cast-script.js?v=e67d123d71b0'></script>
 <script defer src='/cast-handoff.js?v=4dbf52316796'></script>
+<script defer src='/guest-message.js?v=1'></script>
 </body>
 </html>

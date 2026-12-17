@@ -3,6 +3,7 @@
   "include": [
     "/api/auth/*",
     "/api/account/*",
+    "/api/messages",
     "/api/admin/*",
     "/api/test/waffo/*",
     "/api/waffo/*",

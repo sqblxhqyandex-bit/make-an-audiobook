@@ -132,3 +132,82 @@ async function loadFailures({refresh = false} = {}) {
 refreshFailuresButton.addEventListener('click', () => loadFailures({refresh: true}));
 loadFailures();
 Promise.all([load('users'), load('orders')]).then(() => { status.textContent = document.body.dataset.accountEnvironment === 'production' ? 'Account and order data' : 'Test data'; }).catch(error => { status.textContent = error.message; });
+
+const messagePageSize = 50;
+const messagesStatus = document.querySelector('#messages-status');
+const messagesList = document.querySelector('#messages');
+const moreMessagesButton = document.querySelector('#more-messages');
+const searchMessagesForm = document.querySelector('#search-messages');
+const messageCategorySelect = document.querySelector('#category-messages');
+const messageQueryInput = document.querySelector('#query-messages');
+let messageOffset = 0;
+let messageCategory = 'all';
+let messageQuery = '';
+let messageRequestId = 0;
+
+function messageCategoryLabel(category) {
+  if (category === 'bug') return 'Bug report';
+  if (category === 'suggestion') return 'Suggestion';
+  if (category === 'other') return 'Other';
+  return category || 'Other';
+}
+
+function renderMessages(rows) {
+  for (const row of rows) {
+    const item = document.createElement('article');
+    item.className = 'card';
+    item.style.margin = '12px 0';
+    const meta = document.createElement('p');
+    meta.textContent = `${row.created_at || 'Unknown time'} · ${messageCategoryLabel(row.category)} · Page ${row.page_path || '/'}`;
+    const content = document.createElement('p');
+    content.textContent = row.content || '';
+    content.style.whiteSpace = 'pre-wrap';
+    const contact = document.createElement('p');
+    contact.className = 'note';
+    contact.textContent = row.contact ? `Contact: ${row.contact}` : 'Contact: not provided';
+    item.append(meta, content, contact);
+    messagesList.append(item);
+  }
+}
+
+async function loadMessages({append = true} = {}) {
+  const requestId = ++messageRequestId;
+  moreMessagesButton.disabled = true;
+  messagesStatus.textContent = append && messagesList.children.length ? 'Loading more…' : 'Loading…';
+  try {
+    const params = new URLSearchParams({offset: String(messageOffset), limit: String(messagePageSize)});
+    if (messageCategory && messageCategory !== 'all') params.set('category', messageCategory);
+    if (messageQuery) params.set('q', messageQuery);
+    const response = await fetch(`/api/admin/messages?${params}`, {method: 'GET', headers: {'Accept': 'application/json'}, cache: 'no-store', referrerPolicy: 'no-referrer'});
+    if (!response.ok) throw new Error(response.status === 401 ? 'Please sign in first.' : response.status === 403 ? 'This account is not an administrator.' : 'Unable to load messages.');
+    const data = await response.json();
+    if (requestId !== messageRequestId) return;
+    const rows = Array.isArray(data?.messages) ? data.messages : [];
+    if (!append) messagesList.replaceChildren();
+    renderMessages(rows);
+    messageOffset += rows.length;
+    moreMessagesButton.hidden = rows.length < messagePageSize;
+    const total = messagesList.children.length;
+    messagesStatus.textContent = total ? `${total} message${total === 1 ? '' : 's'} shown.` : 'No messages found.';
+  } catch (error) {
+    if (requestId !== messageRequestId) return;
+    messagesStatus.textContent = error.message || 'Unable to load messages.';
+  } finally {
+    if (requestId === messageRequestId) moreMessagesButton.disabled = false;
+  }
+}
+
+function applyMessageFilters() {
+  messageCategory = messageCategorySelect.value;
+  messageQuery = messageQueryInput.value.trim();
+  messageOffset = 0;
+  loadMessages({append: false});
+}
+
+searchMessagesForm.addEventListener('submit', event => {
+  event.preventDefault();
+  applyMessageFilters();
+});
+messageCategorySelect.addEventListener('change', applyMessageFilters);
+moreMessagesButton.addEventListener('click', () => loadMessages({append: true}));
+loadMessages({append: false});
