@@ -124,13 +124,23 @@ jobs:
           # Pick one database by deterministic rules and explain the choice.
           # Sets chosen_index (or -1) and reason.
           choose() {
-            local total i best name kind needle rule lower_project
+            local total i best name kind needle rule lower_project cfg_db
+            local -a rules
             chosen_index=-1
             reason=""
             total=${#names[@]}
             if [ "$total" -eq 0 ]; then return 0; fi
             lower_project="$(printf '%s' "$PROJECT" | tr '[:upper:]' '[:lower:]')"
-            for rule in "exact:$lower_project" "contains:audiobook" "contains:shipsite" "contains:events"; do
+            rules=("exact:$lower_project" "contains:audiobook" "contains:shipsite" "contains:events")
+            # The database bound to the Pages project wins over name heuristics.
+            cfg_db=""
+            if [ -f "$D1_CONFIG" ]; then
+              cfg_db="$(jq -r '.d1_databases[0].database_name // empty' "$D1_CONFIG" 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+            fi
+            if [ -n "$cfg_db" ]; then
+              rules=("exact:$cfg_db" "${rules[@]}")
+            fi
+            for rule in "${rules[@]}"; do
               kind="${rule%%:*}"
               needle="${rule#*:}"
               best=-1
@@ -153,7 +163,7 @@ jobs:
               if [ "$best" -ge 0 ]; then
                 chosen_index=$best
                 case "$kind" in
-                  exact) reason="its name matches the Pages project name '$PROJECT'" ;;
+                  exact) reason="its name matches '$needle'" ;;
                   *) reason="its name contains '$needle'" ;;
                 esac
                 return 0
@@ -399,13 +409,23 @@ jobs:
           # Pick one database by deterministic rules and explain the choice.
           # Sets chosen_index (or -1) and reason.
           choose() {
-            local total i best name kind needle rule lower_project
+            local total i best name kind needle rule lower_project cfg_db
+            local -a rules
             chosen_index=-1
             reason=""
             total=${#names[@]}
             if [ "$total" -eq 0 ]; then return 0; fi
             lower_project="$(printf '%s' "$PROJECT" | tr '[:upper:]' '[:lower:]')"
-            for rule in "exact:$lower_project" "contains:audiobook" "contains:shipsite" "contains:events"; do
+            rules=("exact:$lower_project" "contains:audiobook" "contains:shipsite" "contains:events")
+            # The database bound to the Pages project wins over name heuristics.
+            cfg_db=""
+            if [ -f "$D1_CONFIG" ]; then
+              cfg_db="$(jq -r '.d1_databases[0].database_name // empty' "$D1_CONFIG" 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+            fi
+            if [ -n "$cfg_db" ]; then
+              rules=("exact:$cfg_db" "${rules[@]}")
+            fi
+            for rule in "${rules[@]}"; do
               kind="${rule%%:*}"
               needle="${rule#*:}"
               best=-1
@@ -428,7 +448,7 @@ jobs:
               if [ "$best" -ge 0 ]; then
                 chosen_index=$best
                 case "$kind" in
-                  exact) reason="its name matches the Pages project name '$PROJECT'" ;;
+                  exact) reason="its name matches '$needle'" ;;
                   *) reason="its name contains '$needle'" ;;
                 esac
                 return 0
