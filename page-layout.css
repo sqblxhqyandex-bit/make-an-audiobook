@@ -56,3 +56,19 @@ main.cast-page{max-width:var(--page-width)}
  .site-header .site-bar,.site-footer .site-bar{padding-inline:14px}
  .quick-home>.seo-copy>section{padding:18px}
 }
+@media(max-width:720px){
+ .quick-home .tool-intro h1{font-size:clamp(1.4rem,5.6vw,1.9rem)}
+ .quick-home .tool-intro p{font-size:.88rem;margin-block:5px 10px}
+ #workbench{margin-top:12px}
+ #workbench .work-steps{padding:5px 4px}
+ #workbench .work-steps button{min-height:36px;padding:4px 2px}
+ #workbench .work-surface{padding-top:12px}
+ #workbench [data-step="1"]>h2{margin-top:0;margin-bottom:8px;font-size:1.18rem}
+}
+@media(max-width:420px){
+ .quick-home:has(.tool-intro){padding-top:10px}
+ .quick-home .tool-intro h1{font-size:1.45rem}
+ #workbench [data-step="1"] .work-eyebrow,
+ #workbench [data-step="1"] .work-lead{display:none}
+ #workbench [data-step="1"]>h2{margin-bottom:8px}
+}
