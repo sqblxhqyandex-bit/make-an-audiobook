@@ -5,10 +5,9 @@
 // site 404'd every engine module. This check reads the built dist/ and fails
 // the build in three cases:
 //   1. a critical runtime asset is missing or empty;
-//   2. a git-tracked file that the deploy rules keep is missing from dist/;
-//   3. .deployignore has an unanchored rule that also hits nested tracked files.
+//   2. a repository source file that the deploy rules keep is missing from dist/;
+//   3. .deployignore has an unanchored rule that also hits nested source files.
 // An optional directory argument lets tests point it at a copy of dist/.
-import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -159,26 +158,35 @@ for (const directory of ['spellophone/dist', 'spellophone/wasm', 'spellophone/es
   }
 }
 
-let tracked = [];
-try {
-  tracked = execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8'})
-    .split('\0').filter(Boolean);
-} catch (error) {
-  failures.push('cannot list tracked files with git: ' + error.message);
+// List repository source files from the working copy itself. Preview and
+// release runners unpack the commit without .git metadata, so the build must
+// not depend on `git ls-files`. Skip root-level build output and dependency
+// directories; nested directories such as spellophone/dist stay included.
+function listSourceFiles(directory = root, prefix = '') {
+  const out = [];
+  for (const entry of readdirSync(directory, {withFileTypes: true})) {
+    const path = prefix ? prefix + '/' + entry.name : entry.name;
+    if (entry.isDirectory()) {
+      if (path === '.git' || path === '.wrangler' || path === 'dist' || entry.name === 'node_modules') continue;
+      out.push(...listSourceFiles(join(directory, entry.name), path));
+    } else if (entry.isFile()) {
+      out.push(path);
+    }
+  }
+  return out;
 }
 
-if (tracked.length) {
-  lintPatterns(tracked);
-  for (const path of tracked) {
-    if (isTooling(path)) continue;
-    if (patterns.some(pattern => matches(pattern, path))) continue;
-    if (!published.has(path)) failures.push(`tracked file missing from dist/ (would 404): ${path}`);
-  }
+const tracked = listSourceFiles();
+lintPatterns(tracked);
+for (const path of tracked) {
+  if (isTooling(path)) continue;
+  if (patterns.some(pattern => matches(pattern, path))) continue;
+  if (!published.has(path)) failures.push(`source file missing from dist/ (would 404): ${path}`);
 }
 
 if (failures.length) {
   console.error('Published asset checks failed:\n' + failures.map(message => `  - ${message}`).join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Published assets OK: ${critical.length} critical assets, ${tracked.length} tracked files checked, ${published.size} files in dist/.`);
+  console.log(`Published assets OK: ${critical.length} critical assets, ${tracked.length} source files checked, ${published.size} files in dist/.`);
 }
