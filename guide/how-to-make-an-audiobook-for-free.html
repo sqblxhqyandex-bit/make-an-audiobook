@@ -38,6 +38,60 @@
 <p class='lead'>A step-by-step guide for turning a book file or pasted text into a downloadable audiobook in your browser. It explains what is genuinely free here, what you can export, and where the limits are, then hands you to the tool when you are ready.</p>
 
 <section>
+<h2>Answer first: make an audiobook for free in four steps</h2>
+<p>If you searched for how to make an audiobook for free, the short answer is four steps: open the browser tool, add text or a book file, keep the chapters you want, and export the finished audio. No account and no install are needed because narration runs locally in the browser tab.</p>
+<ol>
+<li><strong>Open the book or paste text.</strong> Start from an EPUB, a text-based PDF, DOCX, Markdown, TXT or pasted text.</li>
+<li><strong>Check the chapters.</strong> Keep or remove sections, and rename or trim a chapter if the extracted text needs a fix before narration.</li>
+<li><strong>Pick a local English voice and preview.</strong> Play a short sample, then generate a reading preview from your own selected text.</li>
+<li><strong>Export and save.</strong> Choose one MP3, a chapter MP3 ZIP or an M4B with chapter markers, then save the download before closing the tab.</li>
+</ol>
+<p>You can make an audiobook for free from a short passage or a longer manuscript, and this page also explains how to make an audiobook free of hidden steps: chapter review, voice preview and packaging happen in one browser workflow.</p>
+</section>
+
+<section>
+<h2>What free covers here: on-device voices, chapters and export</h2>
+<p>Free here means the converter runs in your browser without an account. On-device English voices narrate the text on your device, chapter review lets you control what is read, and export is included so you can take the audio with you.</p>
+<p>The first local narration downloads a small English speech model of about 9 MB, which is normally cached after that. Local voices do not send your text to a narration server; a separately chosen Edge cloud voice is the one exception and is optional.</p>
+<p>This site does not host a library of ready-made recordings. It makes narration from text you supply. Keep the tab open during a run, and save the download when it appears because there is no server copy or email delivery.</p>
+</section>
+
+<section>
+<h2>A worked example: one short public-domain text to MP3</h2>
+<p>For a quick end-to-end test, use the repository's short two-chapter sample <code>samples/chaptered-text.txt</code>, the site's original demonstration text. Only narrate material you have permission to use; a public-domain text or this included demonstration sample is enough to check the workflow before committing to a longer book.</p>
+<pre>Chapter 1
+The last train left at midnight.
+
+Chapter 2
+By morning the platform was quiet.</pre>
+<ol>
+<li>Open the audiobook maker and choose the TXT file, or paste those two chapters into the paste box.</li>
+<li>Run the chapter review. You should see two sections, Chapter 1 and Chapter 2, in that order.</li>
+<li>Choose a local Fast English voice such as Heart and preview a sentence from the selected text.</li>
+<li>Generate the audio. For MP3 with chapter marks, choose the Chapter MP3 ZIP export to get <code>001.mp3</code>, <code>002.mp3</code> and <code>chapters.json</code>; choose M4B if you want embedded chapter markers in one file. A single MP3 is one continuous track.</li>
+<li>Play the MP3 files or M4B, confirm the chapter breaks, and save the download before closing the tab.</li>
+</ol>
+<p>The sample is deliberately short: it confirms that the headings split into chapters, that the local voice is downloaded and cached, and that the MP3 export lands on your device before you narrate a full manuscript.</p>
+</section>
+
+<section>
+<h2>Mistakes that cost you time: cover, chapter breaks, file size</h2>
+<ul>
+<li><strong>Cover:</strong> M4B packaging supports a cover image up to 3 MB. A missing, oversized or unsupported cover can leave you with plain audio or a failed package, so test the export before a long run.</li>
+<li><strong>Chapter breaks:</strong> The TXT splitter expects <code>Chapter</code> followed by a number or Roman numeral on its own line. Labels such as <code>Chapter One</code> or headings buried inside a sentence do not trigger a split. Review the chapter list before generating.</li>
+<li><strong>File size and pages:</strong> Files are limited to 50 MB and PDFs to 200 pages. A scanned PDF needs OCR first, and DRM-protected EPUBs or password-protected PDFs are not opened.</li>
+<li><strong>Leaving the tab or losing the download:</strong> A long job needs the tab open, and a phone is slower than a desktop. Save the finished MP3, ZIP or M4B before closing the page because there is no server copy.</li>
+</ul>
+<p>Fixing the cover, chapter headings and source limits before narration saves more time than retrying after a long run.</p>
+</section>
+
+<section>
+<h2>Start free in the browser</h2>
+<p>Ready to try it? <a href='/audiobook-maker.html'>Open the audiobook maker</a> to turn text or a supported file into a chaptered audiobook with the site's in-browser local free voice, then export MP3 or M4B. The local workflow needs no account: review the chapters, preview a voice and save the download while the tab stays open.</p>
+<p class='note'>Keep the source within the file and page limits, and save the result to your device before closing the page.</p>
+</section>
+
+<section>
 <h2>What is actually free on this site</h2>
 <p>The audiobook converter is free to use, and you do not need an account. You can open a supported book file or paste text, choose an English voice, preview a short passage and download the finished audio. The work happens in the browser tab on your device; the book text is not sent to a narration server.</p>
 <p>Free here does not mean a catalog of ready-made recordings. This site does not host other people's audiobooks or stream a library. It makes new narration from text you supply. If you are looking for public-domain recordings or places to find free books to convert, the <a href='/free-audiobooks'>free audiobooks page</a> covers that separately.</p>

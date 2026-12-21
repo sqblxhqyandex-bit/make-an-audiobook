@@ -110,3 +110,51 @@ main.cast-page{max-width:var(--page-width)}
  .quick-home .book-card{flex-wrap:wrap}
  .quick-home .chapter-toolbar>div{display:flex;flex-wrap:wrap;gap:4px 10px}
 }
+
+/* Shared tool-surface contract: one short hint after the H1, the tool itself,
+   and explanation/answer copy below it. */
+main.tool-surface-page,
+.quick-home.tool-surface-page{padding-top:clamp(10px,2.5vw,28px)}
+.tool-intro .tool-hint,
+.quick-home .tool-intro .tool-hint{margin:.35em 0 0;max-width:none;color:var(--muted);font-size:.94rem;line-height:1.45}
+.tool-surface{height:auto;max-height:none;overflow:visible;min-width:0}
+#workbench.tool-surface{height:auto;max-height:none;overflow:visible;min-width:0;margin-top:clamp(6px,1.5vw,12px)}
+.tool-answers{display:block;min-width:0}
+.quick-home>.tool-answers{max-width:1120px;margin-inline:auto}
+.tool-answers>.home-section,.tool-answers>.reading-path{max-width:1120px;margin-inline:auto}
+@media(max-width:720px){
+ .tool-surface-body>.home-header{padding-top:6px;padding-bottom:6px;gap:3px 10px}
+ .tool-surface-body>.site-header.quick-header .site-bar{padding-top:6px;padding-bottom:6px;padding-inline:12px}
+ .tool-surface-body>.home-header .home-nav,
+ .tool-surface-body>.site-header.quick-header nav{font-size:.8rem;gap:2px 12px}
+ .tool-surface-page .tool-intro .tool-hint,
+ .quick-home .tool-intro .tool-hint{font-size:.86rem;line-height:1.35;margin-top:.25em}
+ #workbench.tool-surface{margin-top:6px;border-radius:14px}
+ #workbench.tool-surface .work-steps{padding:5px 6px;gap:3px}
+ #workbench.tool-surface .work-steps button{min-height:34px;padding:5px 7px;font-size:.78rem}
+ #workbench.tool-surface .work-surface{padding:12px 14px}
+ #workbench.tool-surface .work-surface>h2{margin-top:0;margin-bottom:8px;font-size:1.15rem}
+ #workbench.tool-surface .upload-zone,
+ #workbench.tool-surface .work-upload{min-height:84px}
+}
+@media(max-width:480px){
+ .tool-surface-body>.home-header{padding:5px 10px;gap:2px 8px}
+ .tool-surface-body>.site-header.quick-header .site-bar{padding:5px 10px;gap:4px 10px}
+ .tool-surface-body>.home-header .home-brand,
+ .tool-surface-body>.site-header.quick-header .brand{font-size:1rem}
+ .tool-surface-body>.home-header .home-nav,
+ .tool-surface-body>.site-header.quick-header nav{font-size:.74rem;gap:2px 8px}
+ main.quick-home.tool-surface-page{padding-top:10px}
+ #workbench.tool-surface{margin-top:5px;border-radius:12px}
+ #workbench.tool-surface .work-steps{padding:4px 4px;gap:2px;flex-wrap:nowrap}
+ #workbench.tool-surface .work-steps ol{display:flex;flex-wrap:nowrap;gap:2px;width:100%;padding:0;margin:0;list-style:none}
+ #workbench.tool-surface .work-steps li{flex:1;min-width:0;margin:0}
+ #workbench.tool-surface .work-steps button{flex:1 1 0;min-width:0;min-height:32px;padding:4px 2px;font-size:.68rem}
+ #workbench.tool-surface .work-steps li>button{flex:none;width:100%}
+ #workbench.tool-surface .work-surface{padding:10px 12px}
+ #workbench.tool-surface .work-surface>h2{margin-bottom:6px;font-size:1.08rem}
+ #workbench.tool-surface .upload-zone,
+ #workbench.tool-surface .work-upload{min-height:78px;padding:10px}
+ main.tool-surface-page .tool-intro h1{font-size:clamp(1.25rem,6.2vw,1.5rem);line-height:1.15}
+ .tool-surface-page .tool-intro .tool-hint{font-size:.82rem;line-height:1.3}
+}

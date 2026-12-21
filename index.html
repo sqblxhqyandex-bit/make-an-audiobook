@@ -120,7 +120,7 @@ window.siteConfig.analyticsTags = {
 .home-footer p{margin:0}
 </style>
 </head>
-<body>
+<body class='tool-surface-body'>
 <header class='home-header'>
 <a class='home-brand' href='/'>Make an Audiobook</a>
 <nav class='home-nav' aria-label='Primary'>
@@ -133,9 +133,9 @@ window.siteConfig.analyticsTags = {
 <a href='/pricing'>Pricing</a>
 </nav>
 </header>
-<main id='main' class='home-wrap quick-home'>
-<div class='tool-intro'><h1>Turn a book into an audiobook in your browser</h1></div>
-<section id='workbench' class='workbench general-maker' aria-label='Audiobook workbench'>
+<main id='main' class='home-wrap quick-home tool-surface-page'>
+<div class='tool-intro'><h1>Turn a book into an audiobook in your browser</h1><p class='tool-hint'>Open a file or paste text, then export MP3 or M4B.</p></div>
+<section id='workbench' class='workbench general-maker tool-surface' aria-label='Audiobook workbench'>
   <nav class='work-steps' aria-label='Conversion steps'><ol>
     <li><button data-go='1' aria-current='step'><span>1</span>Open</button></li>
     <li><button data-go='2' disabled><span>2</span>Chapters</button></li>
@@ -196,6 +196,7 @@ window.siteConfig.analyticsTags = {
   <details id='work-storage' class='work-storage'><summary>Privacy &amp; saved progress on this device</summary><div id='storage-container'></div><p>Completed audio includes your spoken content. Clear saved progress on a shared device. <a href='/privacy#saved-conversion'>Storage and privacy details</a>.</p></details>
   <dialog id='chapter-editor' data-clarity-mask='true'><form method='dialog'><button class='editor-close' aria-label='Close editor'>×</button></form><h2>Chapter text</h2><label for='chapter-title-edit'>Title</label><input id='chapter-title-edit' type='text'><label for='chapter-text-edit'>Text to narrate</label><textarea id='chapter-text-edit' rows='12'></textarea><button id='save-chapter'>Save changes</button></dialog>
 </section>
+<div class='tool-answers'>
 <section class='home-hero'>
 <h2>Make an audiobook for free</h2>
 <p>Open an EPUB, PDF, Word, Markdown or text file, choose a voice, listen to a sample, then save the finished audiobook as MP3 or M4B. The converter is free, and local narration keeps your book on your device. For documents, see the <a href='/pdf-to-audiobook'>pdf to audiobook</a> page. To turn a whole ebook into narrated audio, see the <a href='/ebook-to-audiobook'>ebook to audiobook</a>. Starting from scratch? Read <a href='/guide/how-to-make-an-audiobook-for-free'>how to make an audiobook for free</a>, or open the <a href='/audiobook-maker'>audiobook maker</a> directly.</p>
@@ -252,6 +253,7 @@ window.siteConfig.analyticsTags = {
 <li><a class='home-card' href='/free-audiobooks'><strong>Free audiobooks</strong><span>Public-domain books you can convert and keep.</span></a></li>
 </ul>
 </section>
+</div>
 </main>
 
 <footer class='home-footer'>
