@@ -2165,6 +2165,17 @@ var TEST_PRODUCT = "PROD_1pVctsx7eRYnJFBNaCbYcE";
 function response(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
+async function recordSiteEvent(db, name, props, seed) {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
+    const id = "evt_" + Array.from(new Uint8Array(digest).slice(0, 8), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    await db.prepare(
+      "INSERT OR IGNORE INTO shipsite_events (id, name, path, props, occurred_at) VALUES (?, ?, ?, ?, ?)"
+    ).bind(id, name, "/account", JSON.stringify(props), (/* @__PURE__ */ new Date()).toISOString()).run();
+  } catch (error) {
+    console.error("Unable to record payment site event", error);
+  }
+}
 function paymentConfig(env, mode) {
   if (mode === "test" && env.WAFFO_ENV === "test") return { mode, store: TEST_STORE, product: TEST_PRODUCT, provider: "waffo-test" };
   if (mode === "prod" && env.WAFFO_ENV === "prod" && /^STO_[A-Za-z0-9]+$/.test(env.WAFFO_LIVE_STORE_ID || "")) {
@@ -2214,6 +2225,7 @@ async function createCheckout(request, env, account, mode, clientOverride) {
       throw new Error("Unexpected checkout URL");
     }
     await db.prepare("UPDATE orders SET checkout_session_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(result.sessionId, orderId).run();
+    await recordSiteEvent(db, "checkout_started", { plan_id: config.product, offer_id: "support-project", order_id: orderId, provider: config.provider }, `checkout_started:${config.provider}:${orderId}`);
     return response({ checkoutUrl: checkoutUrl.href });
   } catch {
     await db.prepare("UPDATE orders SET status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'").bind(orderId).run();
@@ -2270,6 +2282,9 @@ async function receiveWebhook(request, env, mode, verifier) {
     `UPDATE orders SET provider_order_id = ?, amount_minor = ?, status = 'completed', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND provider = '${config.provider}' AND status IN ('pending', 'failed') AND (provider_order_id IS NULL OR provider_order_id = ?) AND EXISTS (SELECT 1 FROM payment_events WHERE provider = '${config.provider}' AND event_type = ? AND event_id = ? AND order_id = ?)`
   ).bind(data.orderId, amountMinor, orderId, data.orderId, event.eventType, event.eventId, orderId);
   await env.ACCOUNTS_DB.batch([record, update]);
+  const amountProps = amountMinor == null ? {} : { amount_minor: amountMinor };
+  if (isRefund) await recordSiteEvent(env.ACCOUNTS_DB, "refund", { order_id: orderId, provider: config.provider, ...amountProps }, `refund:${config.provider}:${event.eventId}`);
+  else await recordSiteEvent(env.ACCOUNTS_DB, "purchase", { order_id: orderId, provider: config.provider, ...amountProps }, `purchase:${config.provider}:${event.eventId}`);
   return response({ received: true });
 }
 
