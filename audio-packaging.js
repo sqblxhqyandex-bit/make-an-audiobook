@@ -25,9 +25,24 @@
   }
   async function loadLame(){if(window.lamejs)return;await new Promise((done,fail)=>{const s=document.createElement('script');s.src='/vendor/lame.min.js';s.onload=done;s.onerror=()=>fail(Error('Could not load the MP3 encoder.'));document.head.append(s);});}
   async function packageAudio({zip,tracks,book,format,base,canceled,onProgress}){
-    const context=new AudioContext({sampleRate:24000});let total=0;const blobs=[],parts=[];let encoder,media,output,source,offset=0;
+    let context=null;const ctx=()=>context??(context=new AudioContext({sampleRate:24000}));
+    // The narration worker already writes 96 kbps CBR MP3; duration is derived
+    // from the byte count instead of decoding the whole chapter into PCM.
+    const mp3Seconds=bytes=>bytes.byteLength/12000;
+    let total=0;const blobs=[],parts=[];let encoder,media,output,source,offset=0;
     const check=()=>{if(canceled())throw new DOMException('Canceled','AbortError');};
     try{
+      // A single-chapter MP3 needs no decode/re-encode pass: returning the
+      // worker's own bytes avoids allocating hundreds of MB of PCM for long
+      // chapters and avoids a second lossy encode.
+      if(format==='mp3'&&tracks.length===1){
+        check();onProgress('Preparing your MP3 file…');
+        const bytes=await zip.file(tracks[0].file).async('arraybuffer');
+        check();
+        const blob=new Blob([bytes],{type:'audio/mpeg'});
+        tracks[0].duration=mp3Seconds(bytes);tracks[0].bytes=bytes.byteLength;
+        return {blob,preview:blob,extension:'mp3',label:'MP3',duration:tracks[0].duration};
+      }
       if(format==='mp3'){await loadLame();encoder=new lamejs.Mp3Encoder(1,24000,96);}
       if(format==='m4b'){
         if(!await supportedM4b())throw Error('M4B packaging is unavailable in this browser. Choose MP3.');
@@ -42,7 +57,9 @@
       for(const [i,t]of tracks.entries()){
         check();onProgress('Preparing '+(i+1)+' of '+tracks.length+' audio files…');
         const bytes=await zip.file(t.file).async('arraybuffer'),blob=new Blob([bytes],{type:'audio/mpeg'});blobs.push(blob);
-        const audio=await context.decodeAudioData(bytes.slice(0));t.duration=audio.duration;t.bytes=bytes.byteLength;total+=audio.duration;
+        let audio=null;
+        if(encoder||source){audio=await ctx().decodeAudioData(bytes.slice(0));t.duration=audio.duration;}else{t.duration=mp3Seconds(bytes);}
+        t.bytes=bytes.byteLength;total+=t.duration;
         if(encoder){const samples=audio.getChannelData(0);for(let p=0;p<samples.length;p+=1152){const pcm=Int16Array.from(samples.subarray(p,p+1152),x=>Math.round(Math.max(-1,Math.min(1,x))*32767));const encoded=encoder.encodeBuffer(pcm);if(encoded.length)parts.push(new Int8Array(encoded));if(p%115200===0){await wait();check();}}}
         if(source){await source.add(audio);offset+=audio.duration;check();}
         await wait();
@@ -57,7 +74,7 @@
         zip.file('PODCAST-README.txt','Upload podcast.xml and all MP3 files to '+folder+' before subscribing to '+new URL('podcast.xml',folder).href+'. This download does not host or publish a podcast. Anyone with the feed URL may access it. Only host material you have permission to distribute.');
       }
       check();onProgress('Packaging your download…');const blob=await zip.generateAsync({type:'blob'});check();return {blob,preview:blobs[0],extension:'zip',label:format==='podcast'?'Podcast ZIP':'MP3 ZIP',duration:total};
-    }finally{await context.close();if(output&&output.state!=='finalized')try{await output.cancel();}catch{}}
+    }finally{if(context)await context.close();if(output&&output.state!=='finalized')try{await output.cancel();}catch{}}
   }
   window.AudiobookOutput={supportedM4b,podcastBase,packageAudio};
 })();
