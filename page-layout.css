@@ -72,3 +72,41 @@ main.cast-page{max-width:var(--page-width)}
  #workbench [data-step="1"] .work-lead{display:none}
  #workbench [data-step="1"]>h2{margin-bottom:8px}
 }
+/* Tool pages: keep inputs inside the viewport and stack result blocks below the tool. */
+.quick-converter{grid-template-columns:minmax(0,1fr)}
+.quick-converter>*{min-width:0}
+.quick-output{border-inline-start:0;border-top:1px solid var(--line)}
+.quick-home .tool-intro,.quick-home .workbench,.quick-home>.seo-copy{min-width:0}
+.quick-home .work-surface{min-width:0;max-width:100%}
+.quick-home :is(.work-steps,.work-steps ol,.work-upload,.work-paste,.quick-paste,.audio-grid,.quick-settings,.work-settings,.narration-mode,.reading-preview,.work-footer,.chapter-toolbar,.work-inline,.work-actions,.work-summary,.book-card,.book-card>div,.dialogue-options,.work-status,#file-name){min-width:0;max-width:100%}
+.quick-home :is(input,select,textarea,button,.button,a.download){max-width:100%}
+.quick-home :is(.work-steps,.work-steps ol,.chapter-toolbar,.work-inline,.work-footer,.work-actions,.work-sample,.quick-actions,.auth-bar){flex-wrap:wrap}
+.quick-home :is(.work-surface,.work-summary,.book-card,.reading-preview,.preview-excerpt,.work-hint,.work-lead,.work-privacy,.quick-note,#file-name,#status,p,li,pre,code){overflow-wrap:anywhere}
+.quick-home .seo-copy pre{white-space:pre-wrap;max-width:100%}
+.quick-home .work-steps button{min-width:0;white-space:normal}
+.quick-home .work-upload{white-space:normal}
+.quick-home .work-upload :is(strong,span,small){overflow-wrap:anywhere}
+.quick-home .work-footer> :is(button,a){min-width:0}
+.format-directory{flex-wrap:wrap;min-width:0}
+.format-directory a{max-width:100%;overflow-wrap:anywhere}
+#chapter-editor{max-width:min(720px,calc(100vw - 28px))}
+#chapter-editor :is(input,textarea,select,button){max-width:100%}
+@media(max-width:480px){
+ .quick-home :is(.audio-grid,.quick-settings,.work-settings,.narration-mode){grid-template-columns:minmax(0,1fr)}
+ .quick-home .reading-preview{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+}
+@media(max-width:420px){
+ main.quick-home .tool-intro h1{font-size:clamp(1.35rem,6vw,1.85rem);line-height:1.12;margin:0}
+ .quick-home .tool-intro p{font-size:.88rem;line-height:1.4;margin:4px 0 8px;max-width:none}
+ .quick-home:has(.tool-intro){padding-top:10px}
+ .quick-home .work-steps{padding:4px 3px;gap:2px;flex-wrap:wrap}
+ main.quick-home #workbench .work-steps{flex-wrap:wrap;min-width:0}
+ .quick-home .work-steps button{min-height:34px;padding:4px 6px;font-size:.78rem}
+ .quick-home .work-surface{padding:10px 10px 14px}
+ .quick-home .work-eyebrow{margin:0 0 2px;font-size:.7rem}
+ .quick-home .work-lead,.quick-home .work-privacy{font-size:.88rem;line-height:1.4;margin-block:4px 8px}
+ .quick-home .work-upload{width:100%;min-height:96px;padding:12px 10px}
+ .quick-home .work-footer> :is(button,a){flex:1 1 auto}
+ .quick-home .book-card{flex-wrap:wrap}
+ .quick-home .chapter-toolbar>div{display:flex;flex-wrap:wrap;gap:4px 10px}
+}
