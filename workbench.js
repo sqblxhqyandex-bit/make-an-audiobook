@@ -61,6 +61,22 @@
     }
     return fallback || 'unknown';
   };
+  // Worker messages are matched against fixed patterns only, so the stored value
+  // is a short token and never the exception text itself.
+  function detailFromMessage(text) {
+    const m = String(text || '').toLowerCase();
+    if (!m) return '';
+    if (/out of memory|aborted\s*\(?\s*oom|memory access out of bounds|maximum memory|allocation failed|table index is out of bounds|unreachable/.test(m)) return 'wasm_memory';
+    if (/aborted/.test(m)) return 'aborted';
+    if (/invalid audio|no audio for/.test(m)) return 'no_audio';
+    if (/too long/.test(m)) return 'text_too_long';
+    if (/cannot read|is not a function|undefined is not|null is not/.test(m)) return 'script_error';
+    return '';
+  }
+  const errorDetailOf = error => {
+    const d = String(error && error.workerDetail || '').toLowerCase();
+    return /^[a-z_]{2,24}$/.test(d) ? d : '';
+  };
   const formatOf = () => $('output-format').value === 'm4b' ? 'm4b' : 'mp3';
   const fileCountOf = () => ['zip','podcast'].includes($('output-format').value) ? 'multi' : 'single';
   const durationBucket = seconds => {const m = Number(seconds) || 0;return m < 60 ? 'under-1m' : m < 300 ? '1-5m' : m < 900 ? '5-15m' : m < 3600 ? '15-60m' : '60m-plus';};
@@ -324,12 +340,13 @@
           const failure=Error(typeof data.error==='string'?data.error:'Local narration could not finish.');
           if(data.workerCode)failure.workerCode=String(data.workerCode);
           if(data.workerStep)failure.failureStep=String(data.workerStep);
+          const detail=detailFromMessage(data.error);if(detail)failure.workerDetail=detail;
           finish(failure);return;
         }
         if(data.zip){finish(null,data.zip);return;}
         onMessage(data);
       };
-      current.onerror=()=>{const failure=Error('The audio worker could not run. Try again.');failure.workerCode='worker_error';failure.failureStep='worker';finish(failure);};
+      current.onerror=()=>{const failure=Error('The audio worker could not run. Try again.');failure.workerCode='worker_error';failure.failureStep='worker';failure.workerDetail='worker_crashed';finish(failure);};
       current.postMessage({engine:engine(),multiVoice:cloud?false:$('dialogue-voices').checked,chapters:items.map(({title,text})=>({title,text})),voice:cloud?'':$('export-voice').value,cloudVoice:cloud?cloudVoiceId():void 0,speed:speed()});
     });
   }
@@ -353,7 +370,7 @@
       $('preview-status').textContent=message;
       // Recorded with the same fixed vocabulary as a full generation failure, so
       // a broken cloud voice leaves evidence even when the visitor stops at a preview.
-      if(!canceled)__track('generation_failed',{step:'preview',reason:generationReason(e),path:engine(),duration_ms:Math.round(performance.now()-previewStarted)});
+      if(!canceled)__track('generation_failed',{step:'preview',reason:generationReason(e),path:engine(),duration_ms:Math.round(performance.now()-previewStarted),error_name:errorNameOf(e),stage:failureStageOf(e,'preview'),...(errorDetailOf(e)?{error_detail:errorDetailOf(e)}:{})});
       AudiobookGeneration.end(canceled?'canceled':'failed',message);
       if(!canceled && e.cloudReason)offerLocalVoice('preview-status','preview-book');
     }
@@ -380,7 +397,7 @@
     }catch(e){
       const stopped=canceled||e.name==='AbortError';
       if(!stopped)$('generate').textContent='Retry generation';
-      __track(stopped?'generation_canceled':'generation_failed',{step:'generate',reason:stopped?'canceled':generationReason(e),path:engine(),format:formatOf(),chapters:items.length,duration_ms:Math.round(performance.now()-generateStarted),...(stopped?{}:{error_name:errorNameOf(e),stage:failureStageOf(e,failStage)})});
+      __track(stopped?'generation_canceled':'generation_failed',{step:'generate',reason:stopped?'canceled':generationReason(e),path:engine(),format:formatOf(),chapters:items.length,duration_ms:Math.round(performance.now()-generateStarted),...(stopped?{}:{error_name:errorNameOf(e),stage:failureStageOf(e,failStage),...(errorDetailOf(e)?{error_detail:errorDetailOf(e)}:{})})});
       worker?.terminate();worker=undefined;
       const message=stopped?'Generation canceled. You can retry.':e.cloudReason?e.message:'Generation failed: '+e.message;
       AudiobookGeneration.end(stopped?'canceled':'failed',message);
