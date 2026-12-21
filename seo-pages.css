@@ -52,3 +52,44 @@ th { background: #e9ede3; }
  .reading-guide :is(h1,h2,h3,p,li,a,code,pre){overflow-wrap:anywhere}
  .table-scroll{max-width:100%;overflow-x:auto}
 }
+/* /ebook-to-audiobook and /pdf-to-audiobook only (scoped by each page's canonical URL):
+   one compact post-H1 tip, a converter input that stays inside the viewport at 320x568 and desktop,
+   and a single readable measure for the answer sections below the tool. */
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-intro{min-width:0;max-width:100%}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-intro h1{margin:0;line-height:1.15}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-intro .tool-hint{margin:.35em 0 0;max-width:62ch;font-size:.94rem;line-height:1.4}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) main.quick-home :is(.workbench,.work-surface,.work-steps,.work-steps ol,.work-upload,.work-paste,.work-sample){min-width:0;max-width:100%}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) main.quick-home :is(h1,h2,p,li,small,strong,span,button){overflow-wrap:anywhere}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers{display:block;min-width:0;max-width:var(--reading-width,860px);margin:clamp(24px,4vw,40px) auto 0}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers > section{min-width:0;margin:0 0 18px}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers > section:last-child{margin-bottom:0}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers :is(h2,h3){margin:0 0 10px;line-height:1.22;overflow-wrap:anywhere}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers h2{font-size:clamp(1.3rem,2.6vw,1.55rem)}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers h3{font-size:1.08rem}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers :is(p,ul,ol){max-width:68ch}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers p{margin:0 0 14px}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers :is(ul,ol){margin:0 0 16px;padding-left:1.25rem}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers li{margin:.35em 0}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers li > p{margin:0 0 6px}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers article{margin:0 0 16px;padding:0}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers article:last-child{margin-bottom:0}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers > section > :last-child{margin-bottom:0}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers :is(a,code,pre){overflow-wrap:anywhere}
+html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers pre{max-width:100%;overflow-x:auto}
+@media(max-width:720px){
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-intro .tool-hint{font-size:.88rem;line-height:1.35}
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers{margin-top:28px}
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers > section{margin-bottom:16px}
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers h2{font-size:1.3rem}
+}
+@media(max-width:480px){
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-intro .tool-hint{font-size:.84rem;line-height:1.32}
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) #workbench.tool-surface .work-steps,
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) #workbench.tool-surface .work-steps ol{flex-wrap:wrap}
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) #workbench.tool-surface .work-steps li{flex:1 1 auto}
+}
+@media(max-width:420px){
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers h2{font-size:1.2rem}
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers > section{padding:16px 14px}
+ html:has(link[rel="canonical"][href$="/ebook-to-audiobook"], link[rel="canonical"][href$="/pdf-to-audiobook"]) .tool-answers :is(ul,ol){padding-left:1.1rem}
+}
