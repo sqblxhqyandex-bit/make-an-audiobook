@@ -20,7 +20,7 @@
 </div></header>
 <main id="main" class="narrow reading-guide"><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/guide">Guide</a></li><li><span aria-current="page">Play an MP3 ZIP</span></li></ol></nav>
 <h1>Open and play your audiobook ZIP</h1>
-<p class="lead">Extract the archive, then play the numbered MP3 files in order. The chapter list tells you which section belongs to each file.</p>
+<p class="lead">Extract the archive, then play the numbered MP3 files in order — the chapter list tells you which section belongs to each file.</p>
 <h2>Try a real three-section download</h2>
 <p><a class="button" href="/samples/epub-audiobook.zip" download>Download the example ZIP</a></p>
 <p>This original sample was generated from a three-section EPUB. It is a finished audio download, so trying it does not require the voice model. The first track begins with Amber starting the journey.</p>
@@ -44,41 +44,41 @@
 <p><a href="/#convert">Convert an EPUB or TXT</a> · <a href="/pdf-to-audiobook">Convert selected PDF pages</a></p>
 <section class="reading-path"><h2>Next steps</h2><div><a href="/"><strong>Audiobook converter</strong></a><a href="/pdf-to-audiobook"><strong>PDF to audiobook</strong></a><a href="/faq"><strong>Converter FAQ</strong></a></div></section><section><h2>More ways to prepare and save your audiobook</h2><p>The free five-step workbench supports EPUB, text-based PDF, TXT, DOCX, Markdown and supported .ABM review archives. Chapter selection includes full titles when available, batch selection, editable text and approximate listening length. Audio settings offer a reading preview from your own text and optional bracket removal.</p><p>Choose chapter MP3 ZIP, one continuous MP3, or M4B with chapter markers and an available cover. Podcast ZIP includes MP3 files and RSS XML for your own HTTPS hosting folder; downloading it does not host a feed. Review archives preserve extracted text for editing and reimport. The result stays on the open page; there is no server retention, email delivery or cloud library.</p></section>
 <section id="zip-contents">
-<h2>下载后先看压缩包里有什么</h2>
-<p>Before you press play, open the audiobook zip file and look at what it holds. A chapter export contains numbered MP3 tracks such as <code>001.mp3</code>, <code>002.mp3</code> and <code>003.mp3</code>, plus <code>chapters.json</code>, a small index that maps each file to the section title it was read from.</p>
+<h2>What is inside the ZIP: MP3 files and chapters.json</h2>
+<p>When you open audiobook zip files, look at what they hold before you press play. A chapter export contains numbered MP3 tracks such as <code>001.mp3</code>, <code>002.mp3</code> and <code>003.mp3</code>, plus <code>chapters.json</code>, a small index that maps each file to the section title it was read from — so the audiobook zip <code>chapters.json</code> file tells you what every track contains.</p>
 <p>Extract the archive into one folder before you try to play audiobook zip contents straight from the download. Some players read inside a ZIP; many do not. One folder of loose MP3s removes that question, and the JSON index simply stays beside them for reference.</p>
 </section>
 <section id="desktop-playback">
-<h2>电脑上按顺序连续播放</h2>
-<p>If you are wondering how to play audiobook zip tracks in sequence, the short answer is: sort by filename, start at the first track, and turn shuffle off. Sorting by filename is what lets you listen to MP3 chapters in order without dragging each one into place.</p>
+<h2>Play the numbered files in order on a computer</h2>
+<p>If you are wondering how to keep the audiobook zip mp3 order right, the short answer is: sort by filename, start at the first track, and turn shuffle off. Sorting by filename is what lets you listen to MP3 chapters in order without dragging each one into place.</p>
 <ol><li>Open the extracted folder in your desktop player, or drag the files onto its window.</li><li>Set the list to filename order rather than title, date or duration.</li><li>Play from <code>001.mp3</code> and leave shuffle and repeat-one off so the run continues to the end.</li></ol>
 <p>Repeat and shuffle are the usual reason a book restarts or jumps to the middle, so check both before a long listen.</p>
 </section>
 <section id="phone-playlist">
-<h2>手机上把章节排进播放列表</h2>
+<h2>Put the chapters in order on a phone</h2>
 <p>To open an audiobook zip on phone, extract it first with the phone's file manager, then add only the MP3 files to a playlist — not the archive itself. Saved in track order, the list resumes where you stopped and keeps the next chapter queued.</p>
 <p>Zero-padded numbers keep <code>001</code>, <code>002</code> and <code>010</code> in the expected order even when a player sorts alphabetically. Confirm that the first entry is chapter one before you start listening.</p>
 </section>
 <section id="app-import">
-<h2>导入有声书应用或播放器</h2>
+<h2>Import the extracted folder into an audiobook app</h2>
 <p>Audiobook apps usually import loose audio files rather than a compressed archive, so extract the folder and point the app at it, or share the individual MP3s into the app's library. Where an app accepts a folder import, the numbered tracks arrive in order and the app builds its chapter list from them.</p>
 <p><code>chapters.json</code> is not a playlist format that every app reads. Keep it for reference, but rely on the filenames for order when you import, and check the app's own chapter list against the titles in the JSON.</p>
 </section>
 <section id="filename-order">
-<h2>章节文件名与顺序的关系</h2>
+<h2>How filenames and chapter order relate</h2>
 <p>The number in the filename is the playback order, not the section's original number in the book. Selecting sections 1 and 3 gives you <code>001.mp3</code> and <code>002.mp3</code> with no gap, and the titles in <code>chapters.json</code> show what each file holds.</p>
 <div class="table-scroll"><table><caption>How filenames map back to sections</caption><thead><tr><th>File</th><th>What it maps to</th></tr></thead><tbody><tr><td><code>001.mp3</code></td><td>First selected section, played first</td></tr><tr><td><code>002.mp3</code></td><td>Second selected section, played next</td></tr><tr><td><code>chapters.json</code></td><td>The filenames listed with their section titles</td></tr></tbody></table></div>
 <p>Because the order lives in the filenames, renaming tracks can change the running order. If you rename anything, keep the numbering at the front.</p>
 </section>
 <section id="playback-problems">
-<h2>播放失败常见的几个原因</h2>
+<h2>Common reasons playback fails and what to check first</h2>
 <p>Most playback failures come from the same few places:</p>
 <ul><li>The player is pointed at the ZIP instead of the extracted folder.</li><li>Shuffle or repeat is on, so the order looks wrong even though the files are correct.</li><li>The list is sorted by title or date rather than filename.</li><li>The download was incomplete; fetch the ZIP again if extraction stops partway.</li><li>The app does not support the codec or sample rate of the exported audio.</li></ul>
 <p>If a chapter seems missing, compare the MP3 count with the sections you checked before generating, then read their titles in <code>chapters.json</code>. If no ZIP was generated at all, the problem is before playback and belongs in the conversion troubleshooting notes.</p>
 </section>
 <section id="back-to-tool">
-<h2>回到工具生成自己的压缩包</h2>
-<p>The folder you just played came from the site's own export. When you want a package with your chapters and your voice, open the maker, review the chapter split, preview an English voice, and save the MP3 chapter ZIP to your device.</p>
+<h2>Back to the tool for your own ZIP</h2>
+<p>The folder you just played came from the site's own export. When you want a package with your chapters and your voice, open the maker, review the chapter split, preview an English voice, and save the MP3 chapter ZIP to your device. Prefer a single file? Choose a single M4B with embedded chapter markers instead.</p>
 <p><a class="button" href="/audiobook-maker">Open the audiobook maker</a></p>
 </section></main>
 
