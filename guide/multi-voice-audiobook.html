@@ -142,6 +142,56 @@
     </ul>
     <p>Names alone, ambiguous pronouns and conflicting cues are not treated as proof. There is no confidence score, because the rules cannot produce an honest one.</p>
 
+    <h2>Worked example: automatic assignment, then line-by-line edits</h2>
+    <p>A multi voice audiobook in this editor uses three roles — Narrator, Male dialogue and Female dialogue — and the cast editor is the site's multi-voice audiobook maker. To see what the automatic rules produce before any editing, paste the fourteen-line passage below into the editor and choose <strong>Use this text</strong>. It is an original demonstration passage written for this guide; no third-party text is used.</p>
+    <pre>The station clock struck six. “You are early,” the man said. “I wanted a quiet crossing,” Mara replied. “The coffee is fresh,” the woman added. “Then I will take a cup,” Mara said. “Tom will bring the bags,” the clerk answered. “He is always late,” Mara whispered. “The tide is turning,” the clerk remarked. “We should board now,” Mara said. “The deck is slippery,” the clerk replied. “Hold the rail,” she added. “I will,” Mara said. “The captain is waiting,” the clerk answered. “Thank you,” Mara replied. “It is nothing,” the man said.</pre>
+    <p>The rules split out each quoted line and look at the words around it. A cue that states gender — “the man”, “the woman”, “he”, “she” — assigns the matching dialogue voice. A bare name such as “Mara” does not state gender, and neither does “the clerk”, so those lines stay with the narrator and are marked <em>gender not stated</em>. The fourteen quoted lines land as follows:</p>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th>Line</th><th>Quoted passage</th><th>Speaker found</th><th>Automatic result</th><th>Tag after edit</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>“You are early,”</td><td>the man</td><td>Male dialogue</td><td>[M]</td></tr>
+        <tr><td>2</td><td>“I wanted a quiet crossing,”</td><td>Mara</td><td>Narrator (gender not stated)</td><td>[F]</td></tr>
+        <tr><td>3</td><td>“The coffee is fresh,”</td><td>the woman</td><td>Female dialogue</td><td>[F]</td></tr>
+        <tr><td>4</td><td>“Then I will take a cup,”</td><td>Mara</td><td>Narrator (gender not stated)</td><td>[F]</td></tr>
+        <tr><td>5</td><td>“Tom will bring the bags,”</td><td>the clerk</td><td>Narrator (gender not stated)</td><td>[M]</td></tr>
+        <tr><td>6</td><td>“He is always late,”</td><td>Mara</td><td>Narrator (gender not stated)</td><td>[F]</td></tr>
+        <tr><td>7</td><td>“The tide is turning,”</td><td>the clerk</td><td>Narrator (gender not stated)</td><td>[M]</td></tr>
+        <tr><td>8</td><td>“We should board now,”</td><td>Mara</td><td>Narrator (gender not stated)</td><td>[F]</td></tr>
+        <tr><td>9</td><td>“The deck is slippery,”</td><td>the clerk</td><td>Narrator (gender not stated)</td><td>[M]</td></tr>
+        <tr><td>10</td><td>“Hold the rail,”</td><td>she (pronoun)</td><td>Female dialogue</td><td>[F]</td></tr>
+        <tr><td>11</td><td>“I will,”</td><td>Mara</td><td>Narrator (gender not stated)</td><td>[F]</td></tr>
+        <tr><td>12</td><td>“The captain is waiting,”</td><td>the clerk</td><td>Narrator (gender not stated)</td><td>[M]</td></tr>
+        <tr><td>13</td><td>“Thank you,”</td><td>Mara</td><td>Narrator (gender not stated)</td><td>[F]</td></tr>
+        <tr><td>14</td><td>“It is nothing,”</td><td>the man</td><td>Male dialogue</td><td>[M]</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>That is four clearly assigned lines and ten left with the narrator. The rules are not failing; they refuse to guess gender from a name. Now edit in two passes. First, in <strong>Voices by character name</strong>, set <strong>Mara</strong> to <strong>Female dialogue</strong>; every unedited Mara line changes at once. Second, set <strong>The clerk</strong> to <strong>Male dialogue</strong>; the four clerk lines change together. Leave “the woman” and “the man” as assigned, and leave “Hold the rail,” she added in the female voice: the pronoun is the cue, so no character-name row appears for it. To inspect the work, switch the filter to <strong>Dialogue only</strong> or <strong>Needs a decision</strong>.</p>
+    <p>If one line still sounds wrong, change that line alone: use its voice dropdown, or focus the line and press <kbd>1</kbd> for narrator, <kbd>2</kbd> for male or <kbd>3</kbd> for female. <strong>Undo</strong> and <strong>Redo</strong> let you compare choices. After the two name edits, the per-line tags for lines 1–14 are <code>[M] [F] [F] [F] [M] [F] [M] [F] [M] [F] [F] [M] [F] [M]</code>. Exporting the script writes one tagged passage per line, with <code>#chapter:</code> headers and the voice settings at the top, so the same casting can be reopened later.</p>
+
+    <h2>What the three voice types cannot cover</h2>
+    <p>Because only three audiobook dialogue voices exist, some manuscripts need a decision rather than an automatic match. The three common gaps are same-name characters, ensembles and unquoted dialogue.</p>
+    <h3>Two characters with the same name</h3>
+    <p>The <strong>Voices by character name</strong> list groups every unedited line whose speaker is, for example, “Tom”. If two different Toms speak in your book, setting Tom to Male dialogue changes both characters. There is no per-character voice cloning and no fourth voice, so correct the lines one by one, or rename one speaker in the source if you want the name row to stay reliable.</p>
+    <h3>Ensembles and speaking crowds</h3>
+    <p>In “We want answers,” the crowd shouted, the rules find the crowd but no gender word, so the line stays with the narrator. In “Not tonight,” they replied, the pronoun “they” also gives no male or female cue. You can assign those lines manually, but every crowd line then shares one voice. If several crowd members must be distinct, split the speech into separate quoted lines with clear named speakers; otherwise the narrator or one dialogue voice is steadier.</p>
+    <h3>Unquoted dialogue</h3>
+    <p>The detector splits speech on quotation marks and on em-dash lines with a following attribution cue. A sentence such as Tom, she said, bring the bags has no quotation marks, so it stays inside the narrative passage; it is not a separate dialogue row you can reassign in the editor. Put the spoken words in quotes and keep the cue instead: “Tom, bring the bags,” she said. Then re-import. Indirect speech such as Mara told him to wait is normally better left with the narrator.</p>
+
+    <h2>Reassignment and export: .cast, chaptered M4B and single MP3</h2>
+    <p>Once the tags are right, you can save the casting or turn it into audio. All of it runs in the browser.</p>
+    <ol>
+      <li><strong>Save the cast as a .cast script.</strong> Choose <strong>Export .cast script</strong>. The download is plain text with <code>#cast v1</code>, title, author and voice lines, <code>#chapter:</code> headers, and one passage per line tagged <code>[N]</code>, <code>[M]</code> or <code>[F]</code>. Edit tags in any text editor, keep the line order, and use <strong>Open edited .cast</strong> to load it again. Tags in the file are final: the automatic rules do not overwrite a script you have already corrected. A line without a tag is read as narrator and reported when the file opens.</li>
+      <li><strong>Generate a chaptered M4B.</strong> Choose <strong>M4B with sections and cover</strong> as the download format, set the narrator, male and female voices and the reading speed, then select <strong>Generate audiobook</strong>. M4B embeds chapter markers and cover art in one file; the exporter accepts up to 255 chapter markers. Packaging needs local AAC support in the browser. If M4B is disabled, choose MP3 instead.</li>
+      <li><strong>Generate a single MP3.</strong> Choose <strong>Single MP3 file</strong>. A single selected section can be returned as the worker's MP3 directly; several sections are joined into one continuous MP3. That is convenient for a simple player but drops chapter markers. Choose <strong>ZIP with MP3 sections and cover</strong> when you want one MP3 per section plus <code>chapters.json</code>.</li>
+    </ol>
+    <p>For the worked example, the matching settings are narration mode <strong>Fast (default)</strong>, Narrator <code>af_heart</code>, Male dialogue <code>am_puck</code>, Female dialogue <code>bf_isabella</code>, reading speed <code>1×</code>. Pick M4B for a chapter-aware player, single MP3 for a plain player, or ZIP to keep separate section files. When generation finishes, the page shows a preview player and a Download button; save the file before closing the page.</p>
+
+    <h2>Which books suit multiple voices, and when one narrator is steadier</h2>
+    <p>Multiple voices help when a book has plenty of quoted dialogue and a small cast whose gender is made clear by the text. Dialogue-heavy novels, mysteries, children's stories with alternating speakers and memoirs that reconstruct conversations are good candidates: the narrator carries the prose and the male and female voices separate the exchanges. The gain is clarity, not a full cast recording.</p>
+    <p>One narrator is steadier for dense non-fiction, essays, technical manuals, books with long unquoted dialogue, large casts of the same gender, or manuscripts where most attributions are bare names such as “Anna said”. The rules will leave those lines with the narrator until you edit them, and three voice types cannot give every named character a unique voice. If you want the same casting every time, export the .cast script and reopen it; if you want one consistent voice, leave every line with the narrator. A multi voice audiobook is most useful when the dialogue is clearly marked and the cast is small enough to check by hand.</p>
+
     <h2>Multi-voice questions</h2>
     <h3>Do I have to review every line?</h3>
     <p>No. Import a book, keep the automatic assignments and generate. The editor is there for the lines that sound wrong, and for books where you want the casting to be right the first time.</p>

@@ -5,9 +5,14 @@
 // site 404'd every engine module. This check reads the built dist/ and fails
 // the build in three cases:
 //   1. a critical runtime asset is missing or empty;
-//   2. a repository source file that the deploy rules keep is missing from dist/;
-//   3. .deployignore has an unanchored rule that also hits nested source files.
-// An optional directory argument lets tests point it at a copy of dist/.
+//   2. a repository file that the deploy rules keep is missing from dist/;
+//   3. .deployignore has an unanchored rule that also hits nested repository
+//      files.
+// The repository file list comes from `git ls-files` when git and its metadata
+// are present, and otherwise from the working tree itself, so the build never
+// reads anything outside the repository it is building. An optional directory
+// argument lets tests point it at a copy of dist/.
+import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -158,35 +163,57 @@ for (const directory of ['spellophone/dist', 'spellophone/wasm', 'spellophone/es
   }
 }
 
-// List repository source files from the working copy itself. Preview and
-// release runners unpack the commit without .git metadata, so the build must
-// not depend on `git ls-files`. Skip root-level build output and dependency
-// directories; nested directories such as spellophone/dist stay included.
-function listSourceFiles(directory = root, prefix = '') {
+// --- repository inventory ---------------------------------------------------
+// The deploy rules are checked against the repository's own files. Where git
+// and its metadata exist, `git ls-files` gives the exact tracked set. Preview
+// and release working copies ship the files but no .git, so there the working
+// tree is walked instead, skipping what .gitignore and .deployignore drop at
+// the repository root. Nothing outside the repository is read either way.
+const ROOT_SKIPS = new Set(['.git', '.github', '.wrangler', 'dist', 'node_modules', 'scripts', 'server-source']);
+
+function walkRepository(directory, prefix = '') {
   const out = [];
   for (const entry of readdirSync(directory, {withFileTypes: true})) {
+    if (!prefix && (entry.name.startsWith('.') || ROOT_SKIPS.has(entry.name))) continue;
     const path = prefix ? prefix + '/' + entry.name : entry.name;
-    if (entry.isDirectory()) {
-      if (path === '.git' || path === '.wrangler' || path === 'dist' || entry.name === 'node_modules') continue;
-      out.push(...listSourceFiles(join(directory, entry.name), path));
-    } else if (entry.isFile()) {
-      out.push(path);
-    }
+    if (entry.isDirectory()) out.push(...walkRepository(join(directory, entry.name), path));
+    else if (entry.isFile()) out.push(path);
   }
   return out;
 }
 
-const tracked = listSourceFiles();
-lintPatterns(tracked);
-for (const path of tracked) {
-  if (isTooling(path)) continue;
-  if (patterns.some(pattern => matches(pattern, path))) continue;
-  if (!published.has(path)) failures.push(`source file missing from dist/ (would 404): ${path}`);
+function repositoryFiles() {
+  try {
+    const top = execFileSync('git', ['rev-parse', '--show-toplevel'], {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim();
+    // A parent or sibling repository's metadata is not this repository's.
+    if (resolve(top) !== resolve(root)) throw new Error('repository root is not this directory');
+    const listed = execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']})
+      .split('\0').filter(Boolean);
+    if (listed.length) return {source: 'git ls-files', files: listed};
+  } catch {
+    // No git, no repository metadata, or a repository rooted elsewhere: the
+    // working tree is the inventory.
+  }
+  return {source: 'working tree walk', files: walkRepository(root)};
+}
+
+const inventory = repositoryFiles();
+
+if (!inventory.files.length) {
+  failures.push('cannot inventory the repository files to check against dist/');
+} else {
+  lintPatterns(inventory.files);
+  for (const path of inventory.files) {
+    if (isTooling(path)) continue;
+    if (patterns.some(pattern => matches(pattern, path))) continue;
+    if (!published.has(path)) failures.push(`tracked file missing from dist/ (would 404): ${path}`);
+  }
 }
 
 if (failures.length) {
   console.error('Published asset checks failed:\n' + failures.map(message => `  - ${message}`).join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Published assets OK: ${critical.length} critical assets, ${tracked.length} source files checked, ${published.size} files in dist/.`);
+  if (inventory.source !== 'git ls-files') console.log(`Repository file inventory read from the ${inventory.source}; no git metadata needed.`);
+  console.log(`Published assets OK: ${critical.length} critical assets, ${inventory.files.length} tracked files checked, ${published.size} files in dist/.`);
 }
