@@ -3,16 +3,21 @@
 <head>
 <meta charset='utf-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>Make an Audiobook — Free EPUB, PDF, Word and TXT to Audiobook</title>
-<meta name='description' content='Turn an EPUB, PDF, Word, Markdown or plain text file into an audiobook free in your browser. Choose a voice, preview it, then save MP3 or M4B to your device. Your book never leaves your device.'>
+<title>Free Audiobook Maker — AI Generator for EPUB, PDF &amp; TXT</title>
+<meta name='description' content='Turn EPUB, PDF, Word or TXT into an audiobook in your browser. Pick a voice, preview it, export MP3 or chaptered M4B — free, no signup, no upload.'>
 <link rel='canonical' href='https://makeanaudiobook.com/'>
 <meta property='og:type' content='website'>
 <meta property='og:site_name' content='Make an Audiobook'>
-<meta property='og:title' content='Turn a book into an audiobook in your browser'>
-<meta property='og:description' content='EPUB, PDF, Word, Markdown and TXT to MP3 or M4B. Free, and your file stays on your device.'>
+<meta property='og:title' content='Free Audiobook Maker — AI Generator for EPUB, PDF &amp; TXT'>
+<meta property='og:description' content='Turn EPUB, PDF, Word or TXT into an audiobook in your browser. Pick a voice, preview it, export MP3 or chaptered M4B — free, no signup, no upload.'>
 <meta property='og:url' content='https://makeanaudiobook.com/'>
 <meta property='og:image' content='https://makeanaudiobook.com/share-card.png'>
 <meta name='twitter:card' content='summary_large_image'>
+<meta name='twitter:title' content='Free Audiobook Maker — AI Generator for EPUB, PDF &amp; TXT'>
+<meta name='twitter:description' content='Turn EPUB, PDF, Word or TXT into an audiobook in your browser. Pick a voice, preview it, export MP3 or chaptered M4B — free, no signup, no upload.'>
+<script type='application/ld+json'>{"@context":"https://schema.org","@type":"WebSite","@id":"https://makeanaudiobook.com/#website","name":"Make an Audiobook","url":"https://makeanaudiobook.com/","inLanguage":"en"}</script>
+<script type='application/ld+json'>{"@context":"https://schema.org","@type":"WebApplication","@id":"https://makeanaudiobook.com/#app","name":"Free Audiobook Maker","url":"https://makeanaudiobook.com/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","browserRequirements":"JavaScript and WebAssembly","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["Free browser-based audiobook maker","EPUB, readable PDF, DOCX, TXT, Markdown and ABM inputs","English narration with four Fast voices and seven Enhanced voices","Reading preview before full generation","MP3, chaptered M4B and podcast RSS exports"]}</script>
+<script type='application/ld+json'>{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is the audiobook maker free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open the tool, convert a book and download MP3 or M4B without an account or a card. Local narration and the M4B export are free."}},{"@type":"Question","name":"Does it upload my book?","acceptedAnswer":{"@type":"Answer","text":"No. Local voices read your file in the browser and keep the text on your device. Optional Edge cloud voices send the selected text directly to Microsoft's speech service; this site stores nothing."}},{"@type":"Question","name":"Which files can I open?","acceptedAnswer":{"@type":"Answer","text":"EPUB, readable PDF, TXT, DOCX, Markdown and .ABM review archives, or pasted text. Files are limited to 50 MB and PDFs to 200 pages; scanned pages need OCR first."}},{"@type":"Question","name":"Is this an AI audiobook generator?","acceptedAnswer":{"@type":"Answer","text":"Yes. The narration comes from AI text-to-speech models: four Fast voices and seven Enhanced Kokoro voices that run in your browser. No account is needed, and local voices do not upload your text."}},{"@type":"Question","name":"Can I make a single M4B with chapters?","acceptedAnswer":{"@type":"Answer","text":"Yes, where the browser supports the M4B packager. The M4B carries chapter markers and an available cover; the MP3 exports work everywhere else."}},{"@type":"Question","name":"Does it work on a phone?","acceptedAnswer":{"@type":"Answer","text":"It can, but a long book is slower and the tab must stay open. For a full-length book, a desktop browser is the safer choice."}}]}</script>
 <link rel='icon' href='/favicon.svg' type='image/svg+xml'>
 <link rel='stylesheet' href='/site.css?v=20261221a'>
 <link rel='stylesheet' href='/upload-modes.css?v=20261221a'>
@@ -118,6 +123,11 @@ window.siteConfig.analyticsTags = {
 .home-footer a{color:var(--green,#2c4931);text-decoration:none}
 .home-footer a:hover{text-decoration:underline}
 .home-footer p{margin:0}
+.home-faq{display:grid;gap:10px;max-width:860px}
+.home-faq details{padding:14px 18px;border:1px solid var(--line,#d9ded3);border-radius:12px;background:var(--surface,#fffdf8)}
+.home-faq summary{cursor:pointer;font-weight:650;color:var(--green,#2c4931);line-height:1.45}
+.home-faq details[open] summary{margin-bottom:8px}
+.home-faq p{margin:0;font-size:.94rem;line-height:1.65;color:var(--muted,#4b5a4d)}
 </style>
 </head>
 <body class='tool-surface-body'>
@@ -125,7 +135,7 @@ window.siteConfig.analyticsTags = {
 <a class='home-brand' href='/'>Make an Audiobook</a>
 <nav class='home-nav' aria-label='Primary'>
 <a href='/epub-to-m4b'>EPUB to M4B</a>
-<a href='/audiobook-maker'>Audiobook maker</a>
+<a href='/#workbench'>Audiobook maker</a>
 <a href='/pdf-to-audiobook'>PDF</a>
 <a href='/word-to-audiobook'>Word</a>
 <a href='/txt-to-mp3'>Text</a>
@@ -134,7 +144,7 @@ window.siteConfig.analyticsTags = {
 </nav>
 </header>
 <main id='main' class='home-wrap quick-home tool-surface-page'>
-<div class='tool-intro'><h1>Turn a book into an audiobook in your browser</h1><p class='tool-hint'>Open a file or paste text, then export MP3 or M4B.</p></div>
+<div class='tool-intro'><h1>Free audiobook maker: turn a book into MP3 or M4B in your browser</h1><p class='tool-hint'>Open a file or paste text, then export MP3 or M4B.</p></div>
 <section id='workbench' class='workbench general-maker tool-surface' aria-label='Audiobook workbench'>
   <nav class='work-steps' aria-label='Conversion steps'><ol>
     <li><button data-go='1' aria-current='step'><span>1</span>Open</button></li>
@@ -199,7 +209,7 @@ window.siteConfig.analyticsTags = {
 <div class='tool-answers'>
 <section class='home-hero'>
 <h2>Make an audiobook for free</h2>
-<p>Open an EPUB, PDF, Word, Markdown or text file, choose a voice, listen to a sample, then save the finished audiobook as MP3 or M4B. The converter is free, and local narration keeps your book on your device. For documents, see the <a href='/pdf-to-audiobook'>pdf to audiobook</a> page. To turn a whole ebook into narrated audio, see the <a href='/ebook-to-audiobook'>ebook to audiobook</a>. Starting from scratch? Read <a href='/guide/how-to-make-an-audiobook-for-free'>how to make an audiobook for free</a>, or open the <a href='/audiobook-maker'>audiobook maker</a> directly.</p>
+<p>Open an EPUB, PDF, Word, Markdown or text file, choose a voice, listen to a sample, then save the finished audiobook as MP3 or M4B. The converter is free, and local narration keeps your book on your device. For documents, see the <a href='/pdf-to-audiobook'>pdf to audiobook</a> page. To turn a whole ebook into narrated audio, see the <a href='/ebook-to-audiobook'>ebook to audiobook</a>. Starting from scratch? Read <a href='/guide/how-to-make-an-audiobook-for-free'>how to make an audiobook for free</a>, or open the <a href='/#workbench'>audiobook maker</a> directly.</p>
 <p class='home-note'>No account, no upload and no watermark. Chapters and headings keep the book's reading order.</p>
 </section>
 
@@ -207,7 +217,7 @@ window.siteConfig.analyticsTags = {
 <h2>Choose your file</h2>
 <p>One converter opens every supported format, so you can start from whatever copy of the book you already have. For a single chaptered file from a DRM-free EPUB, see the <a href='/epub-to-m4b'>epub to audiobook</a> converter. If you are new to the term, here is what an <a href='/guide/ai-audiobook'>ai audiobook</a> is.</p>
 <ul class='home-grid'>
-<li><a class='home-card' href='/audiobook-maker'><strong>Audiobook maker</strong><span>Open EPUB, PDF or TXT, or paste text, then save MP3 or M4B in the browser.</span></a></li>
+<li><a class='home-card' href='/#workbench'><strong>Audiobook maker</strong><span>Open EPUB, PDF or TXT, or paste text, then save MP3 or M4B in the browser.</span></a></li>
 <li><a class='home-card' href='/epub-to-m4b'><strong>EPUB to M4B</strong><span>Keeps the book's spine order and chapter titles, and writes chapter markers into the M4B file.</span></a></li>
 <li><a class='home-card' href='/pdf-to-audiobook'><strong>PDF to audiobook</strong><span>Reads the selectable text of a PDF, up to 200 pages, and narrates it page by page.</span></a></li>
 <li><a class='home-card' href='/word-to-audiobook'><strong>Word to audiobook</strong><span>Turns a .docx manuscript into MP3 or M4B, with headings kept as chapters.</span></a></li>
@@ -243,6 +253,18 @@ window.siteConfig.analyticsTags = {
 <li>No watermark and no lock-in: the MP3 and M4B files play in any ordinary player.</li>
 <li>Honest limits: a long book takes a while on a phone, and a scanned PDF needs OCR first.</li>
 </ul>
+</section>
+
+<section class='home-section'>
+<h2>Audiobook maker questions</h2>
+<div class='home-faq'>
+<details><summary>Is the audiobook maker free?</summary><p>Yes. Open the tool, convert a book and download MP3 or M4B without an account or a card. Local narration and the M4B export are free.</p></details>
+<details><summary>Does it upload my book?</summary><p>No. Local voices read your file in the browser and keep the text on your device. Optional Edge cloud voices send the selected text directly to Microsoft's speech service; this site stores nothing.</p></details>
+<details><summary>Which files can I open?</summary><p>EPUB, readable PDF, TXT, DOCX, Markdown and .ABM review archives, or pasted text. Files are limited to 50 MB and PDFs to 200 pages; scanned pages need OCR first.</p></details>
+<details><summary>Is this an AI audiobook generator?</summary><p>Yes. The narration comes from AI text-to-speech models: four Fast voices and seven Enhanced Kokoro voices that run in your browser. No account is needed, and local voices do not upload your text.</p></details>
+<details><summary>Can I make a single M4B with chapters?</summary><p>Yes, where the browser supports the M4B packager. The M4B carries chapter markers and an available cover; the MP3 exports work everywhere else.</p></details>
+<details><summary>Does it work on a phone?</summary><p>It can, but a long book is slower and the tab must stay open. For a full-length book, a desktop browser is the safer choice.</p></details>
+</div>
 </section>
 
 <section class='home-section'>

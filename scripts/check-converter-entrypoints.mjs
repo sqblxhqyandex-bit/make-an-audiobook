@@ -6,8 +6,10 @@ import {fileURLToPath} from 'node:url';
 
 const dist = process.argv[2] ? resolve(process.argv[2]) : fileURLToPath(new URL('../dist/', import.meta.url));
 const origin = 'https://makeanaudiobook.com';
-const maker = '/audiobook-maker';
-const entries = ['/', maker, '/pdf-to-audiobook'];
+// /audiobook-maker now 301-redirects to the homepage workbench; the converter
+// entries themselves must still link straight to /#workbench.
+const tool = '/#workbench';
+const entries = ['/', '/pdf-to-audiobook'];
 const formats = ['.epub', '.pdf', '.txt', '.docx', '.md', '.markdown', '.abm'];
 const dependencies = [
   'vendor/jszip.min.js', 'pdf-import.js', 'generation-checkpoints.js',
@@ -69,14 +71,7 @@ function checkPage(path, raw) {
     (el.attrs.name === 'robots' && /\bnoindex\b/i.test(el.attrs.content || '')))),
     'unexpected redirect or noindex error template');
   check(!/<h1\b[^>]*>\s*(?:404\b|Page not found)/i.test(html), 'received a 404 template');
-  if (path === maker) {
-    check(elements.some(el => el.name === 'a' && el.attrs.href === maker && el.attrs['aria-current'] === 'page'),
-      'missing current-page maker navigation; possible homepage fallback');
-    check(elements.some(el => el.name === 'meta' && el.attrs.property === 'og:url' && el.attrs.content === origin + maker),
-      'missing maker-specific og:url');
-  } else {
-    check(elements.some(el => el.name === 'a' && el.attrs.href === maker), `missing internal link to ${maker}`);
-  }
+  check(elements.some(el => el.name === 'a' && el.attrs.href === tool), `missing internal link to ${tool}`);
   if (path === '/pdf-to-audiobook') check(find('section', 'pdf-tool'), 'missing PDF-specific tool section');
 
   const bench = find('section', 'workbench');

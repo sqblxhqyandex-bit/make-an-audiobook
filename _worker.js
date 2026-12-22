@@ -2793,6 +2793,7 @@ async function handleAdminEventsRequest(request, env, account) {
 var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/audiobook-maker" || url.pathname === "/audiobook-maker/" || url.pathname === "/audiobook-maker.html") return Response.redirect(new URL("/", url).toString(), 301);
     if (url.pathname === "/api/_site/settings") return readSiteSettings(request, env);
     if (url.pathname === "/api/tts/edge") return handleCloudVoice(request, url, env);
     if (url.pathname === "/api/tts/voices") return handleCloudVoiceCatalog(url, env);

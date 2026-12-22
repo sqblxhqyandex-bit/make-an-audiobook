@@ -9,7 +9,10 @@
     "/api/waffo/*",
     "/api/tts/*",
     "/api/_site/events",
-    "/api/_site/settings"
+    "/api/_site/settings",
+    "/audiobook-maker",
+    "/audiobook-maker/",
+    "/audiobook-maker.html"
   ],
   "exclude": []
 }
