@@ -1,25 +1,35 @@
-/* Guest feedback form shown in the site footer. Self-contained so any page can
-   mount it with <section class="guest-message" data-guest-message></section>. */
-.guest-message{max-width:1120px;margin:20px auto 0;padding:20px;border:1px solid var(--line,#d9ded3);border-radius:14px;background:var(--surface,#fffdf8);color:var(--ink,#222b23);font-size:.94rem;line-height:1.6}
+/* Feedback form shown at the bottom of the site footer. A page mounts it with
+   <details class="guest-message" data-guest-message><summary>…</summary></details>
+   or any empty element with data-guest-message. */
+.guest-message{margin:26px 0 0;padding:18px 0 0;border:0;border-top:1px solid var(--line,#d9ded3);border-radius:0;background:none;color:var(--ink,#222b23);font-size:.94rem;line-height:1.6}
 .guest-message *{box-sizing:border-box}
-.guest-message h2{font-family:Georgia,'Times New Roman',serif;font-size:1.15rem;line-height:1.25;margin:0 0 6px;color:var(--green,#2c4931)}
-.guest-message p{margin:0;max-width:none;color:var(--muted,#4b5a4d)}
-.guest-message .guest-message-intro{margin:0 0 16px}
-.guest-message-form{display:grid;gap:14px;max-width:680px}
-.guest-message-field{display:grid;gap:6px;min-width:0}
-.guest-message-field label{font-weight:650;color:var(--ink,#222b23)}
-.guest-message select,.guest-message textarea,.guest-message input[type=text],.guest-message input[type=email]{display:block;width:100%;min-width:0;padding:10px 12px;border:1px solid #a5aa9c;border-radius:8px;background:#fff;color:var(--ink,#222b23);font:inherit;line-height:1.5}
-.guest-message textarea{min-height:140px;resize:vertical}
+.guest-message>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:0;font-family:Georgia,'Times New Roman',serif;font-size:1.05rem;font-weight:700;color:var(--green,#2c4931)}
+.guest-message>summary::-webkit-details-marker{display:none}
+.guest-message>summary::before{content:'+';display:inline-grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;border-radius:50%;font:700 .78rem/1 system-ui,sans-serif}
+.guest-message[open]>summary::before{content:'\2212'}
+.guest-message>summary:hover{text-decoration:underline;text-underline-offset:3px}
+.guest-message>summary:focus-visible{outline:3px solid #755413;outline-offset:3px;border-radius:4px}
+.guest-message h2{font-family:Georgia,'Times New Roman',serif;font-size:1.05rem;line-height:1.25;margin:0 0 4px;color:var(--green,#2c4931)}
+.guest-message p{margin:0;max-width:68ch;color:var(--muted,#4b5a4d)}
+.guest-message .guest-message-intro{margin:12px 0 14px}
+.guest-message-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"category contact" "content content" "submit submit" "status status";gap:12px 16px;max-width:720px}
+.guest-message-field{display:grid;gap:5px;min-width:0;align-content:start}
+.guest-message-field-category{grid-area:category}
+.guest-message-field-content{grid-area:content}
+.guest-message-field-contact{grid-area:contact}
+.guest-message-field label{font-weight:650;color:var(--ink,#222b23);font-size:.9rem}
+.guest-message select,.guest-message textarea,.guest-message input[type=text],.guest-message input[type=email]{display:block;width:100%;min-width:0;padding:9px 12px;border:1px solid #a5aa9c;border-radius:8px;background:#fff;color:var(--ink,#222b23);font:inherit;line-height:1.5}
+.guest-message textarea{min-height:112px;resize:vertical}
 .guest-message select:focus-visible,.guest-message textarea:focus-visible,.guest-message input:focus-visible,.guest-message button:focus-visible{outline:3px solid #755413;outline-offset:2px}
-.guest-message .guest-message-hint{margin:0;font-size:.84rem;line-height:1.5;color:var(--muted,#4b5a4d)}
-.guest-message .guest-message-submit{justify-self:start;min-height:44px;padding:10px 18px;border:0;border-radius:8px;background:var(--green,#2c4931);color:#fff;font:inherit;font-weight:650;cursor:pointer}
+.guest-message .guest-message-hint{margin:0;font-size:.82rem;line-height:1.45;color:var(--muted,#4b5a4d)}
+.guest-message .guest-message-submit{grid-area:submit;justify-self:start;min-height:42px;padding:9px 18px;border:0;border-radius:8px;background:var(--green,#2c4931);color:#fff;font:inherit;font-weight:650;cursor:pointer}
 .guest-message .guest-message-submit:hover:not(:disabled){filter:brightness(1.06)}
 .guest-message .guest-message-submit:disabled{opacity:.6;cursor:wait}
-.guest-message .guest-message-status{min-height:1.5em;font-size:.92rem;line-height:1.5}
+.guest-message .guest-message-status{grid-area:status;min-height:1.5em;font-size:.9rem;line-height:1.5}
 .guest-message .guest-message-status:empty{display:none}
 .guest-message .guest-message-status.is-success{color:#1f5c35}
 .guest-message .guest-message-status.is-error{color:#8a2f23}
-@media(max-width:520px){
- .guest-message{padding:16px}
+@media(max-width:640px){
+ .guest-message-form{grid-template-columns:1fr;grid-template-areas:"category" "content" "contact" "submit" "status"}
  .guest-message .guest-message-submit{width:100%;justify-self:stretch}
 }

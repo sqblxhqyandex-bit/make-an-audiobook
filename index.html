@@ -25,7 +25,7 @@
 <link rel='stylesheet' href='/workbench.css?v=20261221a'>
 <link rel='stylesheet' href='/dialogue.css?v=86dd24e91a08'>
 <link rel='stylesheet' href='/page-layout.css?v=28f091b13bdf'>
-<link rel='stylesheet' href='/guest-message.css?v=20261221a'>
+<link rel='stylesheet' href='/guest-message.css?v=20261222a'>
 <script type='importmap'>{"imports":{"mediabunny":"/vendor/mediabunny/mediabunny.mjs"}}</script>
 <script>
 /* This site's own analytics settings. The loader below is the only place that
@@ -97,12 +97,12 @@ window.siteConfig.analyticsTags = {
 .home-nav{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.92rem}
 .home-nav a{color:var(--green,#2c4931);text-decoration:none}
 .home-nav a:hover{text-decoration:underline}
-.home-hero{padding:42px 16px 10px;text-align:center}
+.home-hero{padding:26px 16px 6px;text-align:center}
 .home-hero h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(1.9rem,4.4vw,2.9rem);line-height:1.18;margin:0 0 14px}
 .home-hero p{font-size:1.05rem;line-height:1.7;max-width:730px;margin:0 auto 22px;color:var(--muted,#4b5a4d)}
 .home-hero h2{font-family:Georgia,'Times New Roman',serif;font-size:1.5rem;margin:0 0 12px}
 .home-hero .home-note{font-size:.88rem;margin:0 auto}
-.home-section{padding:34px 16px 6px}
+.home-section{padding:28px 16px 0;margin-block:0}
 .home-section>h2{font-family:Georgia,'Times New Roman',serif;font-size:1.5rem;margin:0 0 8px}
 .home-section>p{max-width:760px;line-height:1.7;color:var(--muted,#4b5a4d);margin:0 0 18px}
 .home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;list-style:none;padding:0;margin:0}
@@ -118,7 +118,9 @@ window.siteConfig.analyticsTags = {
 .home-sample audio{width:100%;margin:12px 0 0}
 .home-trust{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;list-style:none;padding:0;margin:0}
 .home-trust li{padding:16px 18px;border-left:3px solid var(--green,#2c4931);background:#f6f8f2;line-height:1.6;font-size:.92rem}
-.home-footer{margin:44px 0 0;padding:22px 16px 34px;border-top:1px solid var(--line,#d9ded3);font-size:.88rem;color:var(--muted,#4b5a4d)}
+.home-footer{margin:40px 0 0;padding:22px 0 34px;border-top:1px solid var(--line,#d9ded3);font-size:.88rem;color:var(--muted,#4b5a4d)}
+.home-footer-inner{max-width:1120px;margin:0 auto;padding:0 16px}
+.home-wrap .workbench{margin-bottom:28px}
 .home-footer nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 10px}
 .home-footer a{color:var(--green,#2c4931);text-decoration:none}
 .home-footer a:hover{text-decoration:underline}
@@ -280,6 +282,7 @@ window.siteConfig.analyticsTags = {
 </main>
 
 <footer class='home-footer'>
+<div class='home-footer-inner'>
 <nav aria-label='Footer'>
 <a href='/about'>About</a>
 <a href='/faq'>FAQ</a>
@@ -288,10 +291,11 @@ window.siteConfig.analyticsTags = {
 <a href='/privacy'>Privacy</a>
 <a href='/terms'>Terms</a>
 <a href='/third-party'>Third-party notices</a>
-<a href='#guest-message'>留言反馈</a>
+<a href='#feedback'>Feedback</a>
 </nav>
 <p>Make an Audiobook runs entirely in your browser. Questions or problems: <a href='mailto:support@makeanaudiobook.com'>support@makeanaudiobook.com</a>.</p>
-<section id='guest-message' class='guest-message' data-guest-message aria-label='访客留言'></section>
+<details id='feedback' class='guest-message' data-guest-message aria-label='Send feedback'><summary>Send feedback</summary></details>
+</div>
 </footer>
 <script defer src='/analytics.js?v=20261221a'></script>
 <script src='/vendor/jszip.min.js?v=20261209a'></script>
@@ -309,6 +313,6 @@ window.siteConfig.analyticsTags = {
 <script defer src='/dialogue-controls.js?v=b656d246bd6c'></script>
 <script defer src='/cast-script.js?v=e67d123d71b0'></script>
 <script defer src='/cast-handoff.js?v=4dbf52316796'></script>
-<script defer src='/guest-message.js?v=20261221a'></script>
+<script defer src='/guest-message.js?v=20261222a'></script>
 </body>
 </html>

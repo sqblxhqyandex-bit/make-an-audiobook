@@ -2,9 +2,9 @@
   'use strict';
 
   var CATEGORIES = {
-    bug: '遇到 bug 报错',
-    suggestion: '功能建议',
-    other: '其他'
+    bug: 'Something is broken',
+    suggestion: 'Feature suggestion',
+    other: 'Something else'
   };
   var CONTENT_MAX = 2000;
   var CONTACT_MAX = 200;
@@ -16,55 +16,63 @@
 
   function errorMessage(status, data) {
     var code = data && typeof data.error === 'string' ? data.error : '';
-    if (status === 429) return '提交过于频繁，请稍后再试。';
-    if (status === 413) return '留言内容过长，请精简后重试。';
-    if (status === 403) return '当前页面无法提交留言。';
-    if (status === 503) return '留言服务暂时不可用，请稍后再试。';
-    if (status >= 500) return '服务暂时不可用，请稍后再试。';
+    if (status === 429) return 'Too many messages in a short time. Please try again later.';
+    if (status === 413) return 'Your message is too long. Please shorten it and try again.';
+    if (status === 403) return 'This page cannot send feedback.';
+    if (status === 503) return 'Feedback is temporarily unavailable. Please try again later.';
+    if (status >= 500) return 'Something went wrong on our side. Please try again later.';
     if (status === 400) {
       var known = {
-        'Invalid category': '请选择有效的留言分类。',
-        'Message content is required': '请填写留言内容。',
-        'Message content is too long': '留言内容不能超过 2000 字。',
-        'Contact is too long': '联系方式不能超过 200 字。',
-        'Page path is too long': '当前页面路径过长，无法提交留言。',
-        'Payload too large': '留言内容过长，请精简后重试。',
-        'Invalid request': '提交内容格式有误，请刷新页面后重试。'
+        'Invalid category': 'Please choose a topic.',
+        'Message content is required': 'Please write a message.',
+        'Message content is too long': 'Your message cannot be longer than ' + CONTENT_MAX + ' characters.',
+        'Contact is too long': 'Contact details cannot be longer than ' + CONTACT_MAX + ' characters.',
+        'Page path is too long': 'This page address is too long to attach to a message.',
+        'Payload too large': 'Your message is too long. Please shorten it and try again.',
+        'Invalid request': 'The message could not be read. Please refresh the page and try again.'
       };
-      return known[code] || '提交内容有误，请检查后重试。';
+      return known[code] || 'Please check your message and try again.';
     }
-    return '提交失败，请稍后再试。';
+    return 'Sending failed. Please try again later.';
   }
 
   function mountForm(mount) {
     if (!mount || mount.getAttribute('data-guest-message-ready') === 'true') return;
     mount.setAttribute('data-guest-message-ready', 'true');
-    while (mount.firstChild) mount.removeChild(mount.firstChild);
 
-    var heading = document.createElement('h2');
-    heading.id = 'guest-message-heading';
-    heading.textContent = '访客留言';
+    var isDetails = mount.tagName === 'DETAILS';
+    if (isDetails) {
+      Array.prototype.slice.call(mount.children).forEach(function (child) {
+        if (child.tagName !== 'SUMMARY') mount.removeChild(child);
+      });
+    } else {
+      while (mount.firstChild) mount.removeChild(mount.firstChild);
+      var heading = document.createElement('h2');
+      heading.id = 'guest-message-heading';
+      heading.textContent = 'Send feedback';
+      mount.appendChild(heading);
+    }
 
     var intro = document.createElement('p');
     intro.className = 'guest-message-intro';
-    intro.textContent = '遇到问题或有改进建议？欢迎留言告诉我们。无需登录，联系方式选填。';
+    intro.textContent = 'Found a bug or have an idea? Leave a message below. No account needed, and contact details are optional.';
 
     var form = document.createElement('form');
     form.className = 'guest-message-form';
     form.noValidate = true;
 
     var categoryField = document.createElement('div');
-    categoryField.className = 'guest-message-field';
+    categoryField.className = 'guest-message-field guest-message-field-category';
     var categoryLabel = document.createElement('label');
     categoryLabel.setAttribute('for', 'guest-message-category');
-    categoryLabel.textContent = '留言分类（必选）';
+    categoryLabel.textContent = 'Topic (required)';
     var category = document.createElement('select');
     category.id = 'guest-message-category';
     category.name = 'category';
     category.required = true;
     var placeholder = document.createElement('option');
     placeholder.value = '';
-    placeholder.textContent = '请选择分类';
+    placeholder.textContent = 'Choose a topic';
     category.appendChild(placeholder);
     Object.keys(CATEGORIES).forEach(function (key) {
       var option = document.createElement('option');
@@ -76,41 +84,41 @@
     categoryField.appendChild(category);
 
     var contentField = document.createElement('div');
-    contentField.className = 'guest-message-field';
+    contentField.className = 'guest-message-field guest-message-field-content';
     var contentLabel = document.createElement('label');
     contentLabel.setAttribute('for', 'guest-message-content');
-    contentLabel.textContent = '留言内容（必填）';
+    contentLabel.textContent = 'Message (required)';
     var content = document.createElement('textarea');
     content.id = 'guest-message-content';
     content.name = 'content';
-    content.rows = 5;
+    content.rows = 4;
     content.maxLength = CONTENT_MAX;
     content.required = true;
-    content.placeholder = '请描述遇到的问题、建议或其他内容…';
+    content.placeholder = 'What happened, or what would you like to see improved?';
     content.setAttribute('aria-describedby', 'guest-message-content-hint');
     var contentHint = document.createElement('p');
     contentHint.id = 'guest-message-content-hint';
     contentHint.className = 'guest-message-hint';
-    contentHint.textContent = '最多 ' + CONTENT_MAX + ' 字。';
+    contentHint.textContent = 'Up to ' + CONTENT_MAX + ' characters.';
     contentField.appendChild(contentLabel);
     contentField.appendChild(content);
     contentField.appendChild(contentHint);
 
     var contactField = document.createElement('div');
-    contactField.className = 'guest-message-field';
+    contactField.className = 'guest-message-field guest-message-field-contact';
     var contactLabel = document.createElement('label');
     contactLabel.setAttribute('for', 'guest-message-contact');
-    contactLabel.textContent = '联系方式（选填）';
+    contactLabel.textContent = 'Contact (optional)';
     var contact = document.createElement('input');
     contact.type = 'text';
     contact.id = 'guest-message-contact';
     contact.name = 'contact';
     contact.maxLength = CONTACT_MAX;
     contact.autocomplete = 'email';
-    contact.placeholder = '邮箱、微信或其他联系方式';
+    contact.placeholder = 'Email or another way to reach you';
     var contactHint = document.createElement('p');
     contactHint.className = 'guest-message-hint';
-    contactHint.textContent = '仅用于回复你的问题。';
+    contactHint.textContent = 'Only used to reply to your message.';
     contactField.appendChild(contactLabel);
     contactField.appendChild(contact);
     contactField.appendChild(contactHint);
@@ -118,7 +126,7 @@
     var submit = document.createElement('button');
     submit.type = 'submit';
     submit.className = 'guest-message-submit';
-    submit.textContent = '提交留言';
+    submit.textContent = 'Send feedback';
 
     var status = document.createElement('p');
     status.id = 'guest-message-status';
@@ -131,7 +139,6 @@
     form.appendChild(contactField);
     form.appendChild(submit);
     form.appendChild(status);
-    mount.appendChild(heading);
     mount.appendChild(intro);
     mount.appendChild(form);
 
@@ -148,32 +155,32 @@
 
       var categoryValue = category.value;
       if (!isValidCategory(categoryValue)) {
-        setStatus('请选择留言分类。', 'is-error');
+        setStatus('Please choose a topic.', 'is-error');
         category.focus();
         return;
       }
 
       var contentValue = content.value.trim();
       if (!contentValue) {
-        setStatus('请填写留言内容。', 'is-error');
+        setStatus('Please write a message.', 'is-error');
         content.focus();
         return;
       }
       if (contentValue.length > CONTENT_MAX) {
-        setStatus('留言内容不能超过 ' + CONTENT_MAX + ' 字。', 'is-error');
+        setStatus('Your message cannot be longer than ' + CONTENT_MAX + ' characters.', 'is-error');
         content.focus();
         return;
       }
 
       var contactValue = contact.value.trim();
       if (contactValue.length > CONTACT_MAX) {
-        setStatus('联系方式不能超过 ' + CONTACT_MAX + ' 字。', 'is-error');
+        setStatus('Contact details cannot be longer than ' + CONTACT_MAX + ' characters.', 'is-error');
         contact.focus();
         return;
       }
 
       if (typeof window.fetch !== 'function') {
-        setStatus('当前浏览器不支持提交留言。', 'is-error');
+        setStatus('This browser cannot send feedback.', 'is-error');
         return;
       }
 
@@ -190,7 +197,7 @@
       submitting = true;
       var originalLabel = submit.textContent;
       submit.disabled = true;
-      submit.textContent = '提交中…';
+      submit.textContent = 'Sending…';
       submit.setAttribute('aria-busy', 'true');
       setStatus('', '');
 
@@ -209,12 +216,12 @@
       }).then(function (result) {
         if (result.ok) {
           form.reset();
-          setStatus('留言已提交，感谢反馈！', 'is-success');
+          setStatus('Thanks — your message was sent.', 'is-success');
         } else {
           setStatus(errorMessage(result.status, result.data), 'is-error');
         }
       }).catch(function () {
-        setStatus('网络异常，请检查连接后重试。', 'is-error');
+        setStatus('Network error. Please check your connection and try again.', 'is-error');
       }).then(function () {
         submitting = false;
         submit.disabled = false;
@@ -224,9 +231,18 @@
     });
   }
 
+  function openFromHash() {
+    var mount = document.querySelector('[data-guest-message]');
+    if (mount && mount.tagName === 'DETAILS' && mount.id && window.location.hash === '#' + mount.id) {
+      mount.open = true;
+    }
+  }
+
   function init() {
     var mount = document.querySelector('[data-guest-message]');
     if (mount) mountForm(mount);
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
   }
 
   if (document.readyState === 'loading') {

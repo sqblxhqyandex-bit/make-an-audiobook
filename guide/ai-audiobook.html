@@ -25,7 +25,7 @@
 <p class="lead">&ldquo;Audiobook AI&rdquo; usually means text-to-speech narration: software reads text aloud in a voice you choose and saves it as audio you can play later. An ai audiobook is therefore a narration of text you already have, not a book written by a model. This page covers that narration side and states plainly what this converter does and does not do.</p>
 <p><a class="button" href="/#convert">Make an audiobook from an EPUB &mdash; free</a></p>
 
-<h2>AI 有声书这条链路在做什么：文本、配音、导出</h2>
+<h2>What this AI audiobook pipeline does: text, narration, export</h2>
 <p>The label &ldquo;audiobook ai&rdquo; is used for three separate jobs. Only the middle one happens here, and the last is not included at all.</p>
 <ul>
 <li><strong>AI writes the book.</strong> A model produces or rewrites manuscript text. This site never writes or edits your writing; it narrates text you already have.</li>
@@ -44,7 +44,7 @@
 <p>No. Import, narration and packaging happen in the browser tab. If you allow optional analytics, events carry a fixed event name and the page path only &mdash; not your file, file name, pasted text or chapter titles. <a href="/privacy#optional-analytics">Analytics details</a>.</p>
 <p>Want to follow a complete conversion? The <a href="/guide/turn-book-into-audiobook">book-to-audiobook worked example</a> includes the original EPUB, screenshots and downloadable results.</p>
 
-<h2>真人旁白和 AI 配音该怎么选</h2>
+<h2>Human narration vs AI voice: how to choose</h2>
 <p>Choose a human narrator when you need a performance, a recognisable voice or a recording made by a person. Choose AI narration when you want to turn a manuscript you already own into audio without booking a studio, and you accept synthesized speech. The trade-off is speed and cost against interpretation and performance.</p>
 <h3>Does an AI audiobook sound like a human narrator?</h3>
 <p>It is synthesized speech, not a recording of a person. The Fast voices are small and quick; the Enhanced Kokoro voices are larger and slower. Voice names describe the available options, not a promised acting style, emotion or age. <a href="/guide/audiobook-voices">Compare the voices</a> with one passage before committing to a book.</p>
@@ -61,7 +61,7 @@
 <audio controls preload="none" aria-label="AI audiobook sample in the Heart voice" src="/samples/voices/af_heart.mp3"></audio>
 <p><a href="/guide/play-audiobook-zip">Download and play the sample audiobook</a>.</p>
 
-<h2>免费在本机生成一部的三步</h2>
+<h2>Three steps to make one free on your device</h2>
 <p>You can create audiobooks from text you already have in three steps. The converter is free, runs in the browser tab and needs no account.</p>
 <ol>
 <li><strong>Start with a readable file or paste text.</strong> Choose an English, DRM-free EPUB, a text-based PDF, TXT, DOCX or Markdown file you have permission to convert. <a href="/guide/free-ebooks">Find free public-domain EPUBs</a> if you need one to try.</li>
@@ -73,14 +73,14 @@
 <h3>Do I need an account?</h3>
 <p>No. Import, narration and packaging happen in the browser tab without sign-in.</p>
 
-<h2>多角色配音能做到什么、哪些地方会出错</h2>
+<h2>What multi-voice narration can do, and where it goes wrong</h2>
 <p>The optional three-voice mode gives you a narrator plus one male and one female dialogue voice. The automatic rules split quoted speech from narration and use cues such as &ldquo;he said&rdquo; or &ldquo;she asked&rdquo; to choose the male or female voice. They do not know every character, and names alone are not treated as proof.</p>
 <p>A quotation with no nearby cue, a pronoun such as &ldquo;they&rdquo;, or a conflicting cue stays with the narrator so no line goes silent. When a line is assigned to the wrong voice, open the <a href="/guide/multi-voice-audiobook">multi-voice cast editor</a> and change that line or set a character name once for every line that belongs to that name. The editor shows clear assignments, gender-not-stated lines and no-cue lines separately, so you can fix the uncertain ones first.</p>
 <p>If you want to create audio book with ai using dialogue, use the same three voice types, review the dialogue before generating, and keep the narrator for prose. This is not a full cast recording: every male character shares one male voice and every female character shares one female voice, and the tool does not clone a different voice per character.</p>
 <h3>Can I turn a book into an audio drama?</h3>
 <p>You can split narration, male dialogue and female dialogue with the multi-voice mode and fix the assignments in the cast editor. It is still a three-voice narration, not a full cast recording with different voices for every character.</p>
 
-<h2>生成要多久，常见失败在哪</h2>
+<h2>How long generation takes, and where it commonly fails</h2>
 <p>The first local run includes a one-time model download of about 9 MB for Fast, or about 92 MB for Enhanced Kokoro. The browser also loads the speech runtime and initializes the model. Later runs in the same browser normally reuse the cached model, but the speech still has to be generated on your device.</p>
 <p>In one Windows desktop Chrome test on 27 November 2026, a short PDF page that produced 2.0 seconds of audio took 169.2 seconds on a fresh browser with the first model download and 5.3 seconds with the model cached. Those figures include download and initialization, and they are historical observations rather than a speed guarantee.</p>
 <p>Time depends on the length of the section, your device and the one-time model download, not on a fixed words-per-minute figure. Multi-voice runs can take longer because the passage is split into more synthesis segments. Start with one chapter or a single PDF page, keep the tab open while it works, and read the <a href="/guide/audiobook-generation-time">generation time guide</a> before committing to a whole book.</p>
@@ -98,7 +98,7 @@
 <h3>Which files work?</h3>
 <p>DRM-free EPUB, text-based PDF, TXT, DOCX, Markdown and supported .ABM review archives. For plain text or a pasted passage, use the <a href="/txt-to-mp3">TXT to MP3 converter</a>.</p>
 
-<h2>MP3 与 M4B 的差别和留档方式</h2>
+<h2>MP3 vs M4B: differences and how to keep a copy</h2>
 <p>MP3 is the simplest format: almost every player opens it, and a chapter MP3 ZIP gives you one file per section plus a JSON index. M4B is a single audiobook file with chapter markers and an available cover, which many podcast and audiobook players can skip through by chapter.</p>
 <ul>
 <li><strong>One continuous MP3:</strong> easiest to play anywhere, but chapters are not separate tracks.</li>
@@ -110,12 +110,12 @@
 <h3>What can I export?</h3>
 <p>MP3, M4B with chapter markers, a chapter MP3 ZIP, or a podcast ZIP with MP3 files and RSS XML.</p>
 
-<h2>一段真实文稿到分章 M4B 的实跑记录</h2>
+<h2>A real test run: from a short script to a chaptered M4B</h2>
 <p>In a public-site test recorded for the timing page, the same 290-character original scene was generated twice after the model had already been downloaded: once with a single narrator and once with the narrator + male + female dialogue mode. The single-narrator run was ready after 35.4 seconds and produced 19.8 seconds of audio. The three-voice run was ready after 46.4 seconds and produced 22.0 seconds of audio.</p>
 <p>A longer 874-character scene with the same three voice types took 105.2 seconds and produced 65.8 seconds of audio. These are small observed runs on one device, not a promised speed or a long-book benchmark; they show the trade-off you can expect when dialogue is split across voices rather than read by one narrator.</p>
 <p>The same chain applies to a full manuscript: import the text, review the chapter list, choose Fast or Enhanced, then export MP3 or a chaptered M4B. For a real book, run one dialogue-heavy chapter first. Check who is speaking, listen for a voice that does not match the cue, and only then generate the rest.</p>
 
-<h2>下一步：把稿子交给站内转换工具</h2>
+<h2>Next step: turn your draft into audio with the on-site converter</h2>
 <p>Open the on-site converter in your browser: a visitor can turn text or a supported file into a chaptered audiobook locally on the device, then export MP3 or M4B. The book text is not uploaded to a narration server, and no account is required. For a single chaptered file from a DRM-free EPUB, the <a href="/epub-to-m4b">EPUB to M4B</a> page opens the same local workflow.</p>
 <p><a class="button" href="/#convert">Put your manuscript in and listen</a></p>
 <p>Open the converter with one chapter, choose Fast, and generate a short reading preview. If the chapter has dialogue, compare a single narrator with the narration + male + female mode, then export MP3 or M4B once the result sounds right. The manuscript stays on your device for local narration.</p>
