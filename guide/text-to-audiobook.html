@@ -19,39 +19,70 @@
 <nav aria-label="Main navigation"><a href="/">Home</a> <a href="/#convert">Convert</a> <a href="/guide">Guide</a> <a href="/pdf-to-audiobook">PDF</a> <a href="/txt-to-mp3">TXT to MP3</a> <a href="/faq">FAQ</a></nav>
 </div></header>
 <main id="main" class="narrow reading-guide"><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/guide">Guide</a></li><li><span aria-current="page">Prepare text</span></li></ol></nav>
-<h1>Text to audiobook：把文字变成有声书</h1>
-<p class="lead">粘贴文本或打开文件，选英文声音，生成并导出 MP3 或带章节的 M4B 与章节 ZIP。</p>
+<h1>Text to audiobook: turn a TXT file into chaptered audio</h1>
+<p class="lead">Paste or open your text, pick an English voice, then export one MP3 or a chaptered M4B in your browser.</p>
 <section>
-<h2>一句话答案：文字怎么变成有声书</h2>
-<p>把文字变成有声书，就是把文本按章节分段，选择英文声音，生成音频，再导出成播放器能打开的格式。这个 text to audiobook 流程在浏览器里完成：可以直接粘贴一段文字，也可以打开 TXT、EPUB、PDF、DOCX 或 Markdown 文件。若想先了解不花钱的做法，可参考 <a href="/guide/how-to-make-an-audiobook-for-free">how to make an audiobook for free</a> 的分步说明。</p>
+<h2>Worked example: a two-chapter TXT file to a chaptered M4B</h2>
+<p>The short answer to “how do I turn text into audio?” is: open the text, confirm the chapters, choose an English voice and export. Below is that whole text to audiobook run done once on a small file that ships with this site, so you can repeat it in a few minutes. Everything happens in this browser tab — your text is not sent to a conversion server.</p>
+<p>The sample is <code>samples/chaptered-text.txt</code>: two headings and two sentences, nothing else. This is the exact input, character for character, including the blank lines:</p>
+<pre>Chapter 1
+The last train left at midnight.
+
+Chapter 2
+By morning the platform was quiet.</pre>
+<p><strong>Steps.</strong> Open the <a href="/txt-to-mp3">text to audiobook tool</a>. Expand <em>Or paste your text</em>, paste those six lines and press <em>Use this text</em>. The tool splits the text into sections, so the Chapters step lists <em>Chapter 1</em> and <em>Chapter 2</em>, both ticked. Continue to Audio settings and choose:</p>
+<ul>
+<li><strong>Narration mode:</strong> Fast (default) · 4 voices.</li>
+<li><strong>Narrator:</strong> Heart · US female.</li>
+<li><strong>Reading speed:</strong> 1× · Normal.</li>
+<li><strong>Reading options:</strong> leave <em>Read text inside parentheses</em> and <em>Read text inside square brackets</em> ticked, so nothing is silently skipped.</li>
+<li><strong>Download format:</strong> M4B with chapters and cover.</li>
+</ul>
+<p><strong>What the run produces.</strong> One <code>.m4b</code> file holding both sections as two chapter markers, named Chapter 1 and Chapter 2, with narration running continuously underneath. The heading line is read as well as displayed: the first section opens with “Chapter one”, followed by “The last train left at midnight.”, and the second with “Chapter two. By morning the platform was quiet.” A plain TXT carries no cover image, so the file contains the audio, the two chapter markers and the title and artist tags taken from the book details on the Chapters step; a cover is embedded only when the source supplies one.</p>
+<p><strong>The independent check.</strong> Save the download before closing the tab, then reopen the saved file from disk in a chapter-aware player. You should see two chapter entries, both playable, and jumping to the second should start at “By morning…”. If the format option read “M4B with chapters and cover — checking browser…” and stayed off, that browser cannot package M4B (it needs WebAssembly, a Worker and Web Audio); the MP3 formats below still work. Be aware that this sample is two plain sentences with no numbers or abbreviations, so the numbers-and-abbreviations part of the check has to be done on your own text — see the preview list further down.</p>
 </section>
 <section>
-<h2>粘贴文本还是打开文件，怎么选</h2>
-<p>内容已经在剪贴板里时，直接粘贴最快；要保留一本书的章节顺序时，打开文件更合适。想批量 create audiobooks from text，先整理标题行和段落，再在章节列表里勾选需要的部分。</p>
-<ul><li><strong>粘贴文本：</strong>适合短文、单章或从其他应用复制来的段落，可以马上试听声音。</li><li><strong>打开 TXT：</strong>适合已经按 <code>Chapter 1</code>、<code>Chapter 2</code> 分行的小节，工具会据此识别章节。</li><li><strong>打开 EPUB、PDF、DOCX 或 Markdown：</strong>按文件自身的阅读顺序或标题目录生成章节；扫描版 PDF 仍需先做 OCR。</li></ul>
-<p>无论选哪种方式，生成前都先检查提取出的文本和章节列表，确认没有重复页眉、断句或漏章。</p>
+<h2>Three typical problems, and the fix for each</h2>
+<h3>Wrong chapter split</h3>
+<p>The importer starts a new section at a blank line and at recognised headings such as <code>Chapter 1</code>, <code>Chapter II: Arrival</code> or <code>Part Three</code>, and text before the first recognised heading stays as an opening section.</p>
+<p><strong>Fix:</strong> in your TXT, put each heading on its own line with a blank line above and below it, then open the file again. For a one-off run you can instead repair it in the Chapters step: open a section’s editor, change its <em>Title</em> or trim the <em>Text to narrate</em> and save. Those edits apply to the current session and to the exported review file; your source TXT is not rewritten, so make the same change in the file if you plan to run it again.</p>
+<h3>Missing chapters</h3>
+<p>There are three usual causes. First, the section is in the list but unticked — use <em>Select all</em>, <em>Deselect all</em> or <em>Invert</em> to check. Second, it was treated as publishing matter: <em>Additional book sections</em> is collapsed and off by default, so open it and tick anything that is really part of your book. Third, the heading was never recognised, which often means the file is not in the order or encoding you expect — legacy Windows exports can turn curly quotes and accented names into garbled characters, so re-save the TXT as UTF-8 before opening it. One hard limit to know about: an M4B carries at most 255 chapter markers, and the tool stops with a message asking for fewer chapters or the MP3 ZIP, so a book split into hundreds of tiny sections needs merging or the ZIP export.</p>
+<h3>Broken sentence splits</h3>
+<p>Narration is built from paragraphs and sentence punctuation, so a manual line break in the middle of a sentence, a hyphen left at the end of a wrapped line or a missing space after a full stop can produce a strange pause or a chunk that reads as two fragments.</p>
+<p><strong>Fix:</strong> in Chapters, open the section and tidy the <em>Text to narrate</em> — join hard-wrapped lines into one paragraph, restore the missing spaces, keep one sentence per full stop — then preview again. Remember that headings are narration too, so a heading that ends up mid-sentence in a converted file is read aloud at that point; put it on its own line in the source, or correct it in the editor.</p>
 </section>
 <section>
-<h2>四步做完一本：分段、选声、生成、导出</h2>
-<ol><li><strong>分段。</strong>打开文件或粘贴文本，确认章节顺序；不需要的章节可以取消勾选。</li><li><strong>选声。</strong>选择英文声音和语速，用真实段落试听，重点检查人名、地名和缩写。</li><li><strong>生成。</strong>保持标签页打开，等待浏览器完成当前选中的章节；长书可以分部分处理。</li><li><strong>导出。</strong>按收听设备选择单 MP3、章节 ZIP 或带章节标记的 M4B，下载后保存到本机。</li></ol>
-<p>整个过程围绕 text to audiobook 的四个动作展开，不需要先安装软件；生成前预览一次，能减少整本重做的概率。</p>
+<h2>What to check first when you preview: names, abbreviations, numbers</h2>
+<p><em>Generate reading preview</em> narrates a short excerpt from your first selected chapter using the settings you have chosen, so it tests your own text rather than a generic demo line. Listen for three things before committing to the whole book.</p>
+<ul>
+<li><strong>Names.</strong> Character and place names, and any name the voice has never met. If one is mispronounced, write it in the chapter text the way it should sound, or accept it and move on.</li>
+<li><strong>Abbreviations.</strong> <em>Dr.</em>, <em>St.</em>, <em>e.g.</em>, <em>USA</em>, initials and acronyms are the usual source of surprises, because a full stop inside an abbreviation can be read as the end of a sentence. Spelling the abbreviation out in the chapter text is the reliable fix.</li>
+<li><strong>Numbers.</strong> Years, prices, times such as 11:45 and ordinals are read as the voice interprets them. If a figure must be said a particular way, write it that way in the text to narrate.</li>
+</ul>
+<p>Because the preview only uses the first selected chapter, a problem in a later chapter has to be tested by making that chapter first: press <em>Deselect all</em> and tick the chapter you want, or use <em>Invert</em>, then preview again. Fixes belong in the chapter editor for a single run, or in the source file when you want them kept.</p>
 </section>
 <section>
-<h2>导出格式怎么选：单 MP3、章节 ZIP、M4B</h2>
-<ul><li><strong>单 MP3：</strong>一个连续音频文件，适合不依赖章节跳转的播放器。</li><li><strong>章节 ZIP：</strong>每个选中的章节一个 MP3，并附带 <code>chapters.json</code> 章节清单；下载后先解压再播放。</li><li><strong>M4B：</strong>一个文件内嵌章节标记，适合支持有声书章节信息的播放器；M4B 最多可带 255 个章节标记。</li></ul>
-<p>三种格式来自同一份选中的文本，差别主要在播放器如何显示章节。想比较 M4B 的章节与封面支持，可查看 <a href="/guide/m4b-format">M4B format guide</a>。</p>
+<h2>Long books and the three exports: single MP3, chapter ZIP, M4B</h2>
+<p>Every export is built from the sections you ticked, so the format is purely a question of what your player can open.</p>
+<ul>
+<li><strong>Single MP3 file</strong> — one continuous track for simple players, car stereos and older phones. Nothing inside it marks the chapters, so choose it when you listen from the start.</li>
+<li><strong>ZIP with MP3 chapters and cover</strong> — one MP3 per selected chapter plus a <code>chapters.json</code> index, and a cover image when the source has one. Extract the archive before playing. This is the default format and the safest fallback when a player ignores chapters.</li>
+<li><strong>M4B with chapters and cover</strong> — one AAC file with the chapter list written inside it, up to 255 markers, plus the cover when one exists. Best for a player that reads that metadata; if the chapters do not appear in your app, the ZIP is the alternative. Packaging an M4B also re-encodes the audio, so it takes longer than a ZIP.</li>
+</ul>
+<p>For a long text to audiobook run, plan around the browser rather than the book. The file limit is 50 MB; the first generation downloads the small Fast voice model (about 9 MB) plus its runtime once and normally reuses it afterwards; Enhanced offers more voices but downloads far more and runs much slower. Listening length is not processing time, and speed depends heavily on your device — a desktop browser is the safer place for a full-length book. Keep the tab open: switching tabs does not cancel a job, but browsers may pause background work, and closing or leaving ends the run. Completed chapter audio can be reused on the same device and may stay there for seven days unless you clear it. If a book is very long, deselect the later chapters, generate the first batch and save it, then come back for the next — the sections keep their original order in every export.</p>
 </section>
 <section>
-<h2>常见问题</h2>
-<article><h3>怎样把文字变成有声书？</h3><p>粘贴文本或打开文件，检查章节，选择英文声音，生成后导出 MP3、章节 ZIP 或 M4B。站内工具会完成分段、生成和打包。</p></article>
-<article><h3>可以只生成其中一章吗？</h3><p>可以。在章节列表里只保留需要的章节，生成和导出都会按原始顺序处理选中的部分。</p></article>
-<article><h3>为什么生成前要先试听？</h3><p>试听能发现语速、发音和断句问题。用文档里的真实段落测试，比只试听一句示例更可靠。</p></article>
-<article><h3>书很长时怎么办？</h3><p>保持标签页打开，按章节或分成两三个部分生成。设备内存和浏览器会影响长任务的流畅度。</p></article>
-</section>
-<section>
-<h2>下一步：打开转换工具开始做</h2>
-<p>现在可以打开站内的 <a href="/txt-to-mp3">text to audiobook 工具</a>：粘贴文本或打开文件，选择英文声音，生成并导出单 MP3、带章节的 M4B 或章节 ZIP。转换在浏览器中运行，生成的文件留在你的设备上。</p>
-<p><a class="button" href="/txt-to-mp3">打开文字转有声书工具</a> · <a href="/guide/m4b-format">了解 M4B 格式</a></p>
+<h2>Swap the sample for your own text</h2>
+<p>Prepare your file the way the sample is prepared: save it as UTF-8, put each chapter heading on a line of its own with a blank line around it, and keep paragraphs as ordinary paragraphs. Files up to 50 MB are accepted, and the narration voices are English.</p>
+<ol>
+<li>Open the <a href="/txt-to-mp3">text to audiobook tool</a> and drop your TXT file on the upload button, or expand <em>Or paste your text</em>, paste the text and press <em>Use this text</em>.</li>
+<li>Check the chapters, tick the sections you want and skip the rest.</li>
+<li>Choose the English voice, speed and download format, and generate a reading preview from your own first section.</li>
+<li>Generate the audiobook, keep the tab open, then save the MP3, chapter ZIP or M4B before closing the page — there is no server copy.</li>
+</ol>
+<p><a class="button" href="/txt-to-mp3">Open the text to audiobook tool</a></p>
+<p>From here you can create audiobooks from text of any length the browser can hold, convert text to audiobook files in the format your player reads, or follow the same steps to make a text to audio book for a single short piece. Most people who get a good result do one thing first: preview their own text before starting the full run.</p>
 </section>
 <section class="reading-path"><h2>Next steps</h2><div><a href="/txt-to-mp3"><strong>TXT to MP3</strong></a><a href="/pdf-to-audiobook"><strong>PDF to audiobook</strong></a><a href="/guide/play-audiobook-zip"><strong>Play an MP3 ZIP</strong></a></div></section></main>
 
