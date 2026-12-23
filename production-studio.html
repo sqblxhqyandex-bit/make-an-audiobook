@@ -18,7 +18,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/site.css?v=20261221a">
 <link rel="stylesheet" href="/guest-message.css?v=20261222a">
-<link rel="stylesheet" href="/studio.css?v=20261223c">
+<link rel="stylesheet" href="/studio.css?v=20261223d">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -72,7 +72,16 @@
 
   <section class="studio-card" id="studio-cast-section" aria-labelledby="studio-cast-title">
     <h2 id="studio-cast-title"><span class="studio-step">2</span> Characters and voices</h2>
-    <p class="work-hint">Every character reads with its own voice. Add a named character here, load one from your library, or open a <code>.cast</code> script exported from the <a href="/guide/multi-voice-audiobook">free multi-voice editor</a> to control individual lines.</p>
+    <p class="work-hint">Every character reads with its own voice. First choose the narration mode below — Fast has 4 voices and Enhanced (Kokoro) has 16. Then add a named character here, load one from your library, or open a <code>.cast</code> script exported from the <a href="/guide/multi-voice-audiobook">free multi-voice editor</a> to control individual lines.</p>
+    <div class="studio-mode-row">
+      <label for="studio-engine">Narration mode
+        <select id="studio-engine">
+          <option value="fast" selected>Fast · 4 voices</option>
+          <option value="enhanced">Enhanced · Kokoro · 16 voices (desktop recommended)</option>
+        </select>
+      </label>
+      <p id="studio-mode-note" class="work-hint"></p>
+    </div>
     <div class="studio-cast-actions">
       <input id="studio-new-character" type="text" maxlength="40" placeholder="Character name, e.g. Mara" aria-label="New character name" autocomplete="off">
       <button id="studio-add-character" class="secondary" type="button">Add character</button>
@@ -110,12 +119,6 @@
   <section class="studio-card" id="studio-audio-section" aria-labelledby="studio-audio-title">
     <h2 id="studio-audio-title"><span class="studio-step">4</span> Audio settings</h2>
     <div class="studio-audio-grid">
-      <label for="studio-engine">Narration mode
-        <select id="studio-engine">
-          <option value="fast" selected>Fast · 4 voices</option>
-          <option value="enhanced">Enhanced · Kokoro · 16 voices (desktop recommended)</option>
-        </select>
-      </label>
       <label for="studio-speed">Reading speed
         <select id="studio-speed">
           <option value="0.75">0.75×</option>
@@ -128,8 +131,7 @@
       </label>
       <label class="studio-check" for="studio-multi"><input type="checkbox" id="studio-multi" checked> Give dialogue lines their own voices</label>
     </div>
-    <p id="studio-mode-note" class="work-hint"></p>
-    <p class="work-hint">Studio narration uses the local voices above. Free cloud voices (Microsoft Edge) are not part of the studio.</p>
+    <p class="work-hint">Voices come from the narration mode chosen in step 2. Studio narration uses the local voices only; free cloud voices (Microsoft Edge) are not part of the studio.</p>
   </section>
 
   <section class="studio-card" id="studio-generate-section" aria-labelledby="studio-generate-title">
@@ -186,7 +188,7 @@
 <script defer src="/narration-modes.js?v=20261223e"></script>
 <script defer src="/cast-script.js?v=e67d123d71b0"></script>
 <script defer src="/studio-library.js?v=20261223a"></script>
-<script defer src="/studio-core.js?v=20261223d"></script>
+<script defer src="/studio-core.js?v=20261223e"></script>
 <script defer src="/guest-message.js?v=20261222a"></script>
 </body>
 </html>

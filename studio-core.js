@@ -585,7 +585,10 @@
     renderChapters();
   }
 
-  function updateModeNote() { $('studio-mode-note').textContent = MODES.note(engine); }
+  function updateModeNote() {
+    const note = MODES.note(engine).replace(/\s*Both modes are free\.?\s*$/i, '').trim();
+    $('studio-mode-note').textContent = note + ' Generating in the studio needs the one-time unlock.';
+  }
 
   function renderSummary() {
     const el = $('studio-summary');
