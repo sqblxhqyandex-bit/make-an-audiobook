@@ -24,7 +24,7 @@ button:disabled { opacity: .55; cursor: wait; }
 .studio-access .studio-access-actions button, .studio-access .studio-access-actions a.primary { margin: 0; }
 .studio-access.flash { box-shadow: 0 0 0 3px var(--green); }
 .studio-access .studio-access-note { color: #8a3b2a; font-weight: 600; }
-.studio-access a { color: inherit; }
+.studio-access p a { color: inherit; }
 
 /* 1. Book */
 .studio-drop { display: grid; gap: 4px; width: 100%; min-height: 108px; padding: 16px; border: 2px dashed #8b9e8a; border-radius: 12px; background: #eef2e9; color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
