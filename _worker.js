@@ -3,13 +3,6 @@ var transaction = "__Host-audiobook-oauth";
 var session = "__Host-audiobook-session";
 var encoder = new TextEncoder();
 var decoder = new TextDecoder();
-function pemBytes(pem) {
-  const binary = atob(pem.replace(/-----(BEGIN|END) (RSA )?(PRIVATE|PUBLIC) KEY-----/g, "").replace(/\s+/g, ""));
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
-}
-function bytesBase64(bytes) {
-  return btoa(String.fromCharCode(...new Uint8Array(bytes)));
-}
 var sessionLifetime = 86400;
 function hex(bytes) {
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -80,7 +73,8 @@ var auth_default = {
       const verifier2 = random();
       const digest = await crypto.subtle.digest("SHA-256", encoder.encode(verifier2));
       const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-      const destination2 = url.searchParams.get("next") === "account" ? ".account" : "";
+      const next = url.searchParams.get("next");
+      const destination2 = next === "account" ? ".account" : next === "studio" ? ".studio" : "";
       setCookie(headers, transaction, `${state2}.${verifier2}${destination2}`, 600);
       const query = new URLSearchParams({
         client_id: env.GOOGLE_CLIENT_ID,
@@ -126,7 +120,7 @@ var auth_default = {
       const payload = `${Math.floor(Date.now() / 1e3) + sessionLifetime}:${encodedAccount}`;
       const signature = hex(await crypto.subtle.sign("HMAC", await sessionKey(env.AUTH_SESSION_SECRET), encoder.encode(payload)));
       setCookie(headers, session, `${payload}.${signature}`, sessionLifetime);
-      return redirect(headers, destination === "account" ? "/account#support-project" : "/");
+      return redirect(headers, destination === "account" ? "/account#support-project" : destination === "studio" ? "/production-studio" : "/");
     } catch {
       return redirect(headers, "/?signin=failed");
     }
@@ -220,6 +214,8 @@ async function saveSignedInUser(db, account) {
 }
 
 // node_modules/@waffo/pancake-ts/dist/index.js
+import { createHash, createPrivateKey, createPublicKey, createSign } from "crypto";
+import { createVerify } from "crypto";
 var WaffoPancakeError = class extends Error {
   status;
   errors;
@@ -314,6 +310,11 @@ ${footer}`;
 ${wrapped}
 ${PKCS8_FOOTER}`;
   }
+  try {
+    createPrivateKey(pem);
+  } catch {
+    throw new Error("Private key could not be parsed. Ensure it is a valid RSA private key in PKCS#8 or PKCS#1 (PEM) format.");
+  }
   return pem;
 }
 function normalizePublicKey(raw) {
@@ -346,16 +347,22 @@ ${footer}`;
 ${wrapped}
 ${SPKI_FOOTER}`;
   }
+  try {
+    createPublicKey(pem);
+  } catch {
+    throw new Error("Public key could not be parsed. Ensure it is a valid RSA public key in SPKI or PKCS#1 (PEM) format.");
+  }
   return pem;
 }
-async function signRequest(method, path, timestamp, body, privateKey) {
-  const bodyHash = bytesBase64(await crypto.subtle.digest("SHA-256", encoder.encode(body)));
+function signRequest(method, path, timestamp, body, privateKey) {
+  const bodyHash = createHash("sha256").update(body).digest("base64");
   const canonicalRequest = `${method}
 ${path}
 ${timestamp}
 ${bodyHash}`;
-  const key = await crypto.subtle.importKey("pkcs8", pemBytes(privateKey), {name: "RSASSA-PKCS1-v1_5", hash: "SHA-256"}, false, ["sign"]);
-  return bytesBase64(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, encoder.encode(canonicalRequest)));
+  const sign = createSign("sha256");
+  sign.update(canonicalRequest);
+  return sign.sign(privateKey, "base64");
 }
 var DEFAULT_BASE_URL2 = "https://api.waffo.ai";
 var HttpClient = class {
@@ -389,7 +396,7 @@ var HttpClient = class {
   async post(path, body, options) {
     const bodyStr = JSON.stringify(body);
     const timestamp = Math.floor(Date.now() / 1e3).toString();
-    const signature = await signRequest("POST", path, timestamp, bodyStr, this.privateKey);
+    const signature = signRequest("POST", path, timestamp, bodyStr, this.privateKey);
     const headers = {
       "Content-Type": "application/json",
       "X-Merchant-Id": this.merchantId,
@@ -1870,10 +1877,10 @@ function parseSignatureHeader(header) {
   }
   return { t, v1 };
 }
-async function rsaVerify(signatureInput, v1, publicKey) {
-  const key = await crypto.subtle.importKey("spki", pemBytes(publicKey), {name: "RSASSA-PKCS1-v1_5", hash: "SHA-256"}, false, ["verify"]);
-  const signature = Uint8Array.from(atob(v1), (character) => character.charCodeAt(0));
-  return crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, signature, encoder.encode(signatureInput));
+function rsaVerify(signatureInput, v1, publicKey) {
+  const verifier = createVerify("RSA-SHA256");
+  verifier.update(signatureInput);
+  return verifier.verify(publicKey, v1, "base64");
 }
 function resolveKeyForEnv(env, configKeys) {
   if (typeof configKeys === "string") {
@@ -1892,7 +1899,7 @@ function resolveKeyForEnv(env, configKeys) {
   }
   return env === "test" ? TEST_PUBLIC_KEY : PROD_PUBLIC_KEY;
 }
-async function verifyWebhook(payload, signatureHeader, options) {
+function verifyWebhook(payload, signatureHeader, options) {
   if (!signatureHeader) {
     throw new Error("Missing X-Waffo-Signature header");
   }
@@ -1916,7 +1923,7 @@ async function verifyWebhook(payload, signatureHeader, options) {
   const directKey = options?.publicKey;
   if (directKey) {
     const normalizedKey = normalizePublicKey(directKey);
-    if (!await rsaVerify(signatureInput, v1, normalizedKey)) {
+    if (!rsaVerify(signatureInput, v1, normalizedKey)) {
       throw new Error("Invalid webhook signature (custom key)");
     }
   } else {
@@ -1924,14 +1931,14 @@ async function verifyWebhook(payload, signatureHeader, options) {
     const env = options?.environment;
     if (env === "test" || env === "prod") {
       const key = resolveKeyForEnv(env, configKeys);
-      if (!await rsaVerify(signatureInput, v1, key)) {
+      if (!rsaVerify(signatureInput, v1, key)) {
         throw new Error(`Invalid webhook signature (${env} key)`);
       }
     } else {
       const prodKey = resolveKeyForEnv("prod", configKeys);
-      if (!await rsaVerify(signatureInput, v1, prodKey)) {
+      if (!rsaVerify(signatureInput, v1, prodKey)) {
         const testKey = resolveKeyForEnv("test", configKeys);
-        if (!await rsaVerify(signatureInput, v1, testKey)) {
+        if (!rsaVerify(signatureInput, v1, testKey)) {
           throw new Error("Invalid webhook signature (tried both prod and test keys)");
         }
       }
@@ -2052,7 +2059,7 @@ var WebhooksResource = class {
    * // Per-call key override
    * const event = client.webhooks.verify(rawBody, sig, { publicKey: oneOffKey });
    */
-  async verify(payload, signatureHeader, options) {
+  verify(payload, signatureHeader, options) {
     const mergedOptions = {
       ...options,
       publicKeys: options?.publicKeys ?? this.publicKeys
@@ -2162,62 +2169,105 @@ var WaffoPancake = class {
 // waffo.mjs
 var TEST_STORE = "STO_4A5pkiGWRQxnH2FAZZ9Kv6";
 var TEST_PRODUCT = "PROD_1pVctsx7eRYnJFBNaCbYcE";
+var STUDIO_PRICE = Object.freeze({ currency: "USD", amountMinor: 1999 });
+var STUDIO_PATH = "/production-studio";
 function response(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
-async function recordSiteEvent(db, name, props, seed) {
+function validLiveProduct(value) {
+  return /^PROD_[A-Za-z0-9]+$/.test(value || "") && value !== TEST_PRODUCT;
+}
+async function recordSiteEvent(db, name, props, seed, path = "/account") {
   try {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
     const id = "evt_" + Array.from(new Uint8Array(digest).slice(0, 8), (byte) => byte.toString(16).padStart(2, "0")).join("");
     await db.prepare(
       "INSERT OR IGNORE INTO shipsite_events (id, name, path, props, occurred_at) VALUES (?, ?, ?, ?, ?)"
-    ).bind(id, name, "/account", JSON.stringify(props), (/* @__PURE__ */ new Date()).toISOString()).run();
+    ).bind(id, name, path, JSON.stringify(props), (/* @__PURE__ */ new Date()).toISOString()).run();
   } catch (error) {
     console.error("Unable to record payment site event", error);
   }
 }
 function paymentConfig(env, mode) {
-  if (mode === "test" && env.WAFFO_ENV === "test") return { mode, store: TEST_STORE, product: TEST_PRODUCT, provider: "waffo-test" };
+  if (mode === "test" && env.WAFFO_ENV === "test") {
+    return { mode, store: TEST_STORE, product: TEST_PRODUCT, studioProduct: null, provider: "waffo-test" };
+  }
   if (mode === "prod" && env.WAFFO_ENV === "prod" && /^STO_[A-Za-z0-9]+$/.test(env.WAFFO_LIVE_STORE_ID || "")) {
-    return { mode, store: env.WAFFO_LIVE_STORE_ID, product: env.WAFFO_LIVE_PRODUCT_ID, provider: "waffo-prod" };
+    const support = env.WAFFO_LIVE_PRODUCT_ID;
+    const studio = env.WAFFO_LIVE_STUDIO_PRODUCT_ID;
+    return {
+      mode,
+      store: env.WAFFO_LIVE_STORE_ID,
+      product: support,
+      provider: "waffo-prod",
+      studioProduct: validLiveProduct(studio) && studio !== support ? studio : null
+    };
   }
   return null;
+}
+function checkoutOpen(env, config, account, product) {
+  if (!config || !env.ACCOUNTS_DB || !env.WAFFO_MERCHANT_ID || !env.WAFFO_PRIVATE_KEY) return false;
+  if (config.mode === "test") return true;
+  return env.WAFFO_LIVE_CHECKOUT_ENABLED === "true" && validLiveProduct(product) && (env.WAFFO_LIVE_CHECKOUT_OWNER_ONLY !== "true" || Boolean(env.ADMIN_GOOGLE_SUB && account?.sub === env.ADMIN_GOOGLE_SUB));
+}
+function studioCheckoutOpen(env, config, account) {
+  return Boolean(config && config.mode === "prod" && config.studioProduct && checkoutOpen(env, config, account, config.studioProduct));
 }
 function publicPaymentConfiguration(env, account) {
   const mode = env.WAFFO_ENV === "prod" ? "prod" : env.WAFFO_ENV === "test" ? "test" : "disabled";
   const config = paymentConfig(env, mode);
-  const enabled = Boolean(config && env.ACCOUNTS_DB && env.WAFFO_MERCHANT_ID && env.WAFFO_PRIVATE_KEY && (mode === "test" || env.WAFFO_LIVE_CHECKOUT_ENABLED === "true" && /^PROD_[A-Za-z0-9]+$/.test(config.product || "") && config.product !== TEST_PRODUCT && (env.WAFFO_LIVE_CHECKOUT_OWNER_ONLY !== "true" || env.ADMIN_GOOGLE_SUB && account?.sub === env.ADMIN_GOOGLE_SUB)));
-  return { mode, checkoutEnabled: enabled };
+  return { mode, checkoutEnabled: checkoutOpen(env, config, account, config?.product) };
+}
+async function studioEntitlements(env, account) {
+  const mode = env.WAFFO_ENV === "prod" ? "prod" : env.WAFFO_ENV === "test" ? "test" : "disabled";
+  const config = paymentConfig(env, mode);
+  const price = { currency: STUDIO_PRICE.currency, amountMinor: STUDIO_PRICE.amountMinor };
+  if (!env.ACCOUNTS_DB || !account?.sub) return { unlocked: false, checkoutEnabled: false, price };
+  if (config?.mode === "prod" && config.studioProduct) {
+    const order = await env.ACCOUNTS_DB.prepare(
+      `SELECT id, created_at, updated_at FROM orders
+       WHERE user_id = ? AND provider = 'waffo-prod' AND product_id = ? AND status = 'completed'
+       ORDER BY created_at ASC LIMIT 1`
+    ).bind(account.sub, config.studioProduct).first();
+    if (order) return { unlocked: true, checkoutEnabled: false, price, orderId: order.id, purchasedAt: order.updated_at || order.created_at };
+  }
+  return { unlocked: false, checkoutEnabled: studioCheckoutOpen(env, config, account), price };
 }
 function createTestCheckout(request, env, account, clientOverride) {
-  return createCheckout(request, env, account, "test", clientOverride);
+  return createCheckout(request, env, account, "test", clientOverride, "support");
 }
 function createLiveCheckout(request, env, account, clientOverride) {
-  return createCheckout(request, env, account, "prod", clientOverride);
+  return createCheckout(request, env, account, "prod", clientOverride, "support");
 }
-async function createCheckout(request, env, account, mode, clientOverride) {
+function createStudioCheckout(request, env, account, clientOverride) {
+  return createCheckout(request, env, account, "prod", clientOverride, "studio");
+}
+async function createCheckout(request, env, account, mode, clientOverride, kind) {
   if (request.method !== "POST") return response({ error: "Method not allowed" }, 405);
   if (request.headers.get("Origin") !== new URL(request.url).origin) return response({ error: "Forbidden" }, 403);
   if (!account?.sub) return response({ error: "Sign in required" }, 401);
   const config = paymentConfig(env, mode);
-  if (mode === "prod" && env.WAFFO_LIVE_CHECKOUT_OWNER_ONLY === "true" && (!env.ADMIN_GOOGLE_SUB || account.sub !== env.ADMIN_GOOGLE_SUB)) return response({ error: "Checkout is not configured" }, 503);
-  if (!config || !env.ACCOUNTS_DB || !env.WAFFO_MERCHANT_ID || !env.WAFFO_PRIVATE_KEY || mode === "prod" && (env.WAFFO_LIVE_CHECKOUT_ENABLED !== "true" || !/^PROD_[A-Za-z0-9]+$/.test(config.product || "") || config.product === TEST_PRODUCT)) {
+  const studio = kind === "studio";
+  if (!config || !env.ACCOUNTS_DB || !env.WAFFO_MERCHANT_ID || !env.WAFFO_PRIVATE_KEY) {
     return response({ error: "Checkout is not configured" }, 503);
   }
+  const product = studio ? config.studioProduct : config.product;
+  const open = studio ? studioCheckoutOpen(env, config, account) : checkoutOpen(env, config, account, product);
+  if (!open || !product) return response({ error: "Checkout is not configured" }, 503);
   const orderId = crypto.randomUUID();
   const db = env.ACCOUNTS_DB;
   await db.prepare(
-    `INSERT INTO orders (id, user_id, provider, currency, amount_minor, status)
-     VALUES (?, ?, ?, 'USD', NULL, 'pending')`
-  ).bind(orderId, account.sub, config.provider).run();
+    `INSERT INTO orders (id, user_id, provider, product_id, currency, amount_minor, status)
+     VALUES (?, ?, ?, ?, 'USD', NULL, 'pending')`
+  ).bind(orderId, account.sub, config.provider, product).run();
   try {
     const client = clientOverride || new WaffoPancake({ merchantId: env.WAFFO_MERCHANT_ID, privateKey: env.WAFFO_PRIVATE_KEY });
     const result = await client.checkout.createSession({
-      productId: config.product,
+      productId: product,
       currency: "USD",
       orderMerchantExternalId: orderId,
-      metadata: { localOrderId: orderId },
-      successUrl: new URL("/account?payment=returned", request.url).href
+      metadata: { localOrderId: orderId, offer: studio ? "production-studio" : "support-project" },
+      successUrl: new URL(studio ? "/production-studio?payment=returned" : "/account?payment=returned", request.url).href
     });
     const checkoutUrl = new URL(result.checkoutUrl);
     const allowedHosts = /* @__PURE__ */ new Set(["pancake.waffo.ai", "checkout.waffo.ai"]);
@@ -2225,7 +2275,12 @@ async function createCheckout(request, env, account, mode, clientOverride) {
       throw new Error("Unexpected checkout URL");
     }
     await db.prepare("UPDATE orders SET checkout_session_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(result.sessionId, orderId).run();
-    await recordSiteEvent(db, "checkout_started", { plan_id: config.product, offer_id: "support-project", order_id: orderId, provider: config.provider }, `checkout_started:${config.provider}:${orderId}`);
+    await recordSiteEvent(db, "checkout_started", {
+      plan_id: product,
+      offer_id: studio ? "production-studio" : "support-project",
+      order_id: orderId,
+      provider: config.provider
+    }, `checkout_started:${config.provider}:${orderId}`, studio ? STUDIO_PATH : "/account");
     return response({ checkoutUrl: checkoutUrl.href });
   } catch {
     await db.prepare("UPDATE orders SET status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'").bind(orderId).run();
@@ -2263,7 +2318,7 @@ async function receiveWebhook(request, env, mode, verifier) {
   if (!orderId || !data.orderId || data.currency !== "USD" || amount != null && !/^\d{1,9}(\.\d{1,2})?$/.test(amount)) {
     return response({ error: "Incomplete payment data" }, 400);
   }
-  const order = await env.ACCOUNTS_DB.prepare("SELECT id, provider_order_id FROM orders WHERE id = ? AND provider = ?").bind(orderId, config.provider).first();
+  const order = await env.ACCOUNTS_DB.prepare("SELECT id, provider_order_id, product_id FROM orders WHERE id = ? AND provider = ?").bind(orderId, config.provider).first();
   if (!order) return response({ error: "Order not found" }, 503);
   if (order.provider_order_id && order.provider_order_id !== data.orderId) return response({ error: "Order mismatch" }, 409);
   if (isRefund && (!order.provider_order_id || amount == null)) return response({ error: "Refund requires completed order and amount" }, 503);
@@ -2283,397 +2338,13 @@ async function receiveWebhook(request, env, mode, verifier) {
   ).bind(data.orderId, amountMinor, orderId, data.orderId, event.eventType, event.eventId, orderId);
   await env.ACCOUNTS_DB.batch([record, update]);
   const amountProps = amountMinor == null ? {} : { amount_minor: amountMinor };
-  if (isRefund) await recordSiteEvent(env.ACCOUNTS_DB, "refund", { order_id: orderId, provider: config.provider, ...amountProps }, `refund:${config.provider}:${event.eventId}`);
-  else await recordSiteEvent(env.ACCOUNTS_DB, "purchase", { order_id: orderId, provider: config.provider, ...amountProps }, `purchase:${config.provider}:${event.eventId}`);
+  const productProp = order.product_id ? { product_id: order.product_id } : {};
+  const studio = order.product_id && order.product_id === config.studioProduct;
+  if (isRefund) await recordSiteEvent(env.ACCOUNTS_DB, "refund", { order_id: orderId, provider: config.provider, ...amountProps, ...productProp }, `refund:${config.provider}:${event.eventId}`, studio ? STUDIO_PATH : "/account");
+  else await recordSiteEvent(env.ACCOUNTS_DB, "purchase", { order_id: orderId, provider: config.provider, ...amountProps, ...productProp }, `purchase:${config.provider}:${event.eventId}`, studio ? STUDIO_PATH : "/account");
   return response({ received: true });
 }
 
-// cloud-voice.mjs
-// Free cloud narration proxy. Text leaves the device only when the visitor explicitly picks a
-// cloud voice; the browser never sees the upstream endpoint or its client token.
-var CLOUD_TTS = {
-  // Microsoft returns no audio to Cloudflare's egress while the same request works from a
-  // residential IP, so this free proxy is switched off rather than shipped half-broken.
-  // Flip to true only after a provider is verified working from the Worker.
-  enabled: false,
-  socket: "wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1",
-  token: "6A5AA1D4EAFF4E9FB37E23D68491D6F4",
-  version: "1-155.0.4283.45",
-  format: "audio-24khz-48kbitrate-mono-mp3",
-  maxChars: 1200,
-  timeoutMs: 25e3
-};
-var cloudVoiceIndex = null;
-async function cloudVoiceCatalog(env, origin) {
-  if (cloudVoiceIndex) return cloudVoiceIndex;
-  const response = await env.ASSETS.fetch(new Request(new URL("/cloud-voices.json", origin)));
-  if (!response.ok) return null;
-  const list = await response.json();
-  cloudVoiceIndex = new Map(Array.isArray(list) ? list.map((entry) => [entry.id, entry]) : []);
-  return cloudVoiceIndex;
-}
-async function cloudSignature() {
-  const ticks = Math.floor(Date.now() / 1e3) + 11644473600;
-  const rounded = ticks - ticks % 300;
-  const stamp = String(rounded * 1e7);
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(stamp + CLOUD_TTS.token));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
-}
-function cloudEscape(text) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
-}
-function cloudRate(value) {
-  const percent = Number(value);
-  if (!Number.isFinite(percent)) return "+0%";
-  return (percent >= 0 ? "+" : "") + Math.max(-50, Math.min(100, Math.round(percent))) + "%";
-}
-async function cloudSpeak(text, voice, rate) {
-  const signature = await cloudSignature();
-  const target = CLOUD_TTS.socket + "?Ocp-Apim-Subscription-Key=" + CLOUD_TTS.token + "&Sec-MS-GEC=" + signature + "&Sec-MS-GEC-Version=" + CLOUD_TTS.version + "&ConnectionId=" + crypto.randomUUID();
-  return await new Promise((resolve, reject) => {
-    let socket;
-    try {
-      socket = new WebSocket(target);
-    } catch (error) {
-      reject(error);
-      return;
-    }
-    const parts = [];
-    let settled = false;
-    const finish = (error, audio) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      try {
-        socket.close();
-      } catch {}
-      if (error) reject(error);
-      else resolve(audio);
-    };
-    const timer = setTimeout(() => finish(Error("cloud_voice_timeout")), CLOUD_TTS.timeoutMs);
-    const collect = () => {
-      const size = parts.reduce((total, part) => total + part.length, 0);
-      if (!size) return finish(Error("cloud_voice_empty"));
-      const audio = new Uint8Array(size);
-      let offset = 0;
-      for (const part of parts) {
-        audio.set(part, offset);
-        offset += part.length;
-      }
-      finish(null, audio);
-    };
-    socket.addEventListener("open", () => {
-      socket.send("X-Timestamp:" + (/* @__PURE__ */ new Date()).toISOString() + "\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" + JSON.stringify({ context: { synthesis: { audio: { metadataoptions: { sentenceBoundaryEnabled: "false", wordBoundaryEnabled: "false" }, outputFormat: CLOUD_TTS.format } } } }));
-      const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><voice name="${voice}"><prosody rate="${rate}">${cloudEscape(text)}</prosody></voice></speak>`;
-      socket.send("X-RequestId:" + crypto.randomUUID() + "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + (/* @__PURE__ */ new Date()).toISOString() + "\r\nPath:ssml\r\n\r\n" + ssml);
-    });
-    socket.addEventListener("message", (event) => {
-      const data = event.data;
-      if (typeof data === "string") {
-        if (data.includes("Path:turn.end")) collect();
-        return;
-      }
-      const bytes = new Uint8Array(data);
-      if (bytes.length < 2) return;
-      const headerLength = bytes[0] << 8 | bytes[1];
-      if (bytes.length < 2 + headerLength) return;
-      if (decoder.decode(bytes.subarray(2, 2 + headerLength)).includes("Path:audio")) parts.push(bytes.slice(2 + headerLength));
-    });
-    socket.addEventListener("error", () => finish(Error("cloud_voice_unavailable")));
-    socket.addEventListener("close", () => finish(Error("cloud_voice_closed")));
-  });
-}
-var cloudCalls = /* @__PURE__ */ new Map();
-function cloudAllowed(key) {
-  const now = Date.now();
-  if (cloudCalls.size > 5e3) cloudCalls.clear();
-  const slot = cloudCalls.get(key);
-  if (!slot || now - slot.start > 6e4) {
-    cloudCalls.set(key, { start: now, count: 1 });
-    return true;
-  }
-  slot.count += 1;
-  return slot.count <= 300;
-}
-async function handleCloudVoice(request, url, env) {
-  const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
-  if (!CLOUD_TTS.enabled) return Response.json({ error: "cloud_voice_disabled" }, { status: 503, headers });
-  if (request.method !== "POST") return new Response(null, { status: 405, headers });
-  if (request.headers.get("Origin") !== url.origin) return Response.json({ error: "cross_site" }, { status: 403, headers });
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "bad_body" }, { status: 400, headers });
-  }
-  const text = typeof body?.text === "string" ? body.text.trim() : "";
-  const voice = typeof body?.voice === "string" ? body.voice : "";
-  if (!text) return Response.json({ error: "empty_text" }, { status: 400, headers });
-  if (text.length > CLOUD_TTS.maxChars) return Response.json({ error: "text_too_long", max: CLOUD_TTS.maxChars }, { status: 413, headers });
-  const catalog = await cloudVoiceCatalog(env, url.origin);
-  if (!catalog || !catalog.has(voice)) return Response.json({ error: "unknown_voice" }, { status: 400, headers });
-  if (!cloudAllowed(request.headers.get("CF-Connecting-IP") || "anonymous")) return Response.json({ error: "rate_limited" }, { status: 429, headers });
-  try {
-    const audio = await cloudSpeak(text, voice, cloudRate(body?.rate));
-    return new Response(audio, { headers: { ...headers, "Content-Type": "audio/mpeg", "Content-Length": String(audio.length) } });
-  } catch (error) {
-    console.error("Cloud voice failed", error && error.message);
-    return Response.json({ error: "cloud_voice_unavailable" }, { status: 502, headers });
-  }
-}
-async function handleCloudVoiceCatalog(url, env) {
-  if (!CLOUD_TTS.enabled) return Response.json({ error: "cloud_voice_disabled" }, { status: 503, headers: { "Cache-Control": "no-store" } });
-  const catalog = await cloudVoiceCatalog(env, url.origin);
-  if (!catalog) return Response.json({ error: "catalog_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
-  return Response.json([...catalog.values()], { headers: { "Cache-Control": "public, max-age=86400" } });
-}
-
-// messages.mjs
-const GUEST_MESSAGE_CATEGORIES = new Set(['bug', 'suggestion', 'other']);
-const GUEST_MESSAGE_CONTENT_MAX = 2000;
-const GUEST_MESSAGE_CONTACT_MAX = 200;
-const GUEST_MESSAGE_PAGE_PATH_MAX = 300;
-const GUEST_MESSAGE_RATE_WINDOW_MS = 10 * 60 * 1000;
-const GUEST_MESSAGE_RATE_LIMIT = 5;
-const GUEST_MESSAGE_BODY_LIMIT = 16384;
-const GUEST_MESSAGE_SEARCH_MAX = 120;
-const GUEST_MESSAGE_PAGE_SIZE = 50;
-const GUEST_MESSAGE_PAGE_SIZE_MAX = 100;
-const guestMessageEncoder = new TextEncoder();
-
-function guestMessageJson(value, status = 200) {
-  return Response.json(value, {status, headers: {'Cache-Control': 'no-store'}});
-}
-
-function guestMessageHex(bytes) {
-  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
-}
-
-function guestMessageId() {
-  return 'msg_' + guestMessageHex(crypto.getRandomValues(new Uint8Array(8)));
-}
-
-function guestMessageDb(env) {
-  if (!env) return null;
-  return env.ACCOUNTS_DB || env.DB || Object.values(env).find(value => value && typeof value.prepare === 'function' && typeof value.batch === 'function') || null;
-}
-
-async function guestMessageIpHash(request, env) {
-  const direct = request.headers.get('CF-Connecting-IP');
-  const forwarded = request.headers.get('X-Forwarded-For');
-  const ip = (direct || (forwarded ? forwarded.split(',')[0] : '') || 'unknown').trim();
-  const salt = (env && (env.MESSAGE_IP_SALT || env.AUTH_SESSION_SECRET)) || 'guest-messages';
-  const digest = await crypto.subtle.digest('SHA-256', guestMessageEncoder.encode(`${salt}:${ip}`));
-  return guestMessageHex(digest);
-}
-
-async function handleGuestMessageRequest(request, env) {
-  if (request.method !== 'POST') return guestMessageJson({error: 'Method not allowed'}, 405);
-  const url = new URL(request.url);
-  const origin = request.headers.get('Origin');
-  if (origin && origin !== url.origin) return guestMessageJson({error: 'Forbidden'}, 403);
-  const declared = Number(request.headers.get('Content-Length') || '0');
-  if (Number.isFinite(declared) && declared > GUEST_MESSAGE_BODY_LIMIT) return guestMessageJson({error: 'Payload too large'}, 413);
-  let raw;
-  try { raw = await request.text(); } catch { return guestMessageJson({error: 'Invalid request'}, 400); }
-  if (raw.length > GUEST_MESSAGE_BODY_LIMIT) return guestMessageJson({error: 'Payload too large'}, 413);
-  let payload;
-  try { payload = JSON.parse(raw); } catch { return guestMessageJson({error: 'Invalid request'}, 400); }
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return guestMessageJson({error: 'Invalid request'}, 400);
-  const category = typeof payload.category === 'string' ? payload.category.trim() : '';
-  if (!GUEST_MESSAGE_CATEGORIES.has(category)) return guestMessageJson({error: 'Invalid category'}, 400);
-  const content = typeof payload.content === 'string' ? payload.content.trim() : '';
-  if (!content) return guestMessageJson({error: 'Message content is required'}, 400);
-  if (content.length > GUEST_MESSAGE_CONTENT_MAX) return guestMessageJson({error: 'Message content is too long'}, 400);
-  let contact = null;
-  if (payload.contact !== undefined && payload.contact !== null) {
-    if (typeof payload.contact !== 'string') return guestMessageJson({error: 'Invalid contact'}, 400);
-    const trimmed = payload.contact.trim();
-    if (trimmed.length > GUEST_MESSAGE_CONTACT_MAX) return guestMessageJson({error: 'Contact is too long'}, 400);
-    contact = trimmed || null;
-  }
-  let pagePath = '/';
-  if (payload.page_path !== undefined && payload.page_path !== null) {
-    if (typeof payload.page_path !== 'string') return guestMessageJson({error: 'Invalid page path'}, 400);
-    const trimmed = payload.page_path.trim();
-    if (trimmed.length > GUEST_MESSAGE_PAGE_PATH_MAX) return guestMessageJson({error: 'Page path is too long'}, 400);
-    pagePath = trimmed || '/';
-  }
-  const db = guestMessageDb(env);
-  if (!db || typeof db.prepare !== 'function') return guestMessageJson({error: 'Message storage is unavailable'}, 503);
-  const ipHash = await guestMessageIpHash(request, env);
-  const cutoff = new Date(Date.now() - GUEST_MESSAGE_RATE_WINDOW_MS).toISOString();
-  try {
-    const rate = await db.prepare(
-      'SELECT COUNT(*) AS count FROM guest_messages WHERE ip_hash = ? AND created_at >= ?'
-    ).bind(ipHash, cutoff).first();
-    const recent = Number(rate && (rate.count ?? rate.total)) || 0;
-    if (recent >= GUEST_MESSAGE_RATE_LIMIT) return guestMessageJson({error: 'Too many messages'}, 429);
-    const id = guestMessageId();
-    const createdAt = new Date().toISOString();
-    await db.prepare(
-      'INSERT INTO guest_messages (id, category, content, contact, page_path, created_at, ip_hash) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).bind(id, category, content, contact, pagePath, createdAt, ipHash).run();
-    return guestMessageJson({ok: true, id});
-  } catch (error) {
-    console.error('Unable to record guest message', error);
-    return guestMessageJson({error: 'Message storage is unavailable'}, 503);
-  }
-}
-
-async function handleAdminMessagesRequest(request, env, account) {
-  const headers = {'Cache-Control': 'no-store'};
-  if (!account || typeof account.sub !== 'string') {
-    return Response.json({error: 'Sign in required'}, {status: 401, headers});
-  }
-  if (!env || !env.ADMIN_GOOGLE_SUB || account.sub !== env.ADMIN_GOOGLE_SUB) {
-    return Response.json({error: 'Forbidden'}, {status: 403, headers});
-  }
-  if (request.method !== 'GET') {
-    return Response.json({error: 'Method not allowed'}, {status: 405, headers: {...headers, Allow: 'GET'}});
-  }
-  const db = guestMessageDb(env);
-  if (!db || typeof db.prepare !== 'function') {
-    return Response.json({error: 'Message storage is unavailable'}, {status: 503, headers});
-  }
-  const url = new URL(request.url);
-  const category = (url.searchParams.get('category') || '').trim();
-  if (category && category !== 'all' && !GUEST_MESSAGE_CATEGORIES.has(category)) {
-    return Response.json({error: 'Invalid category'}, {status: 400, headers});
-  }
-  const q = (url.searchParams.get('q') || '').trim();
-  if (q.length > GUEST_MESSAGE_SEARCH_MAX) {
-    return Response.json({error: 'Search is too long'}, {status: 400, headers});
-  }
-  const offsetRaw = url.searchParams.get('offset') || '0';
-  if (!/^\d{1,7}$/.test(offsetRaw)) return Response.json({error: 'Invalid offset'}, {status: 400, headers});
-  const offset = Number(offsetRaw);
-  let limit = GUEST_MESSAGE_PAGE_SIZE;
-  const limitRaw = url.searchParams.get('limit');
-  if (limitRaw !== null && limitRaw !== '') {
-    if (!/^\d{1,3}$/.test(limitRaw)) return Response.json({error: 'Invalid limit'}, {status: 400, headers});
-    limit = Math.min(GUEST_MESSAGE_PAGE_SIZE_MAX, Math.max(1, Number(limitRaw)));
-  }
-  const filters = [];
-  const values = [];
-  if (category && category !== 'all') {
-    filters.push('category = ?');
-    values.push(category);
-  }
-  if (q) {
-    filters.push(`(instr(lower(COALESCE(content, '')), lower(?)) > 0 OR instr(lower(COALESCE(contact, '')), lower(?)) > 0 OR instr(lower(COALESCE(page_path, '')), lower(?)) > 0)`);
-    values.push(q, q, q);
-  }
-  const where = filters.length ? ` WHERE ${filters.join(' AND ')}` : '';
-  try {
-    const result = await db.prepare(
-      `SELECT id, category, content, contact, page_path, created_at FROM guest_messages${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
-    ).bind(...values, limit, offset).all();
-    const messages = Array.isArray(result && result.results) ? result.results : [];
-    return Response.json({messages}, {headers});
-  } catch (error) {
-    console.error('Unable to list guest messages', error);
-    return Response.json({error: 'Message storage is unavailable'}, {status: 503, headers});
-  }
-}
-
-// worker.mjs
-var SITE_EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
-var SITE_EVENT_SID = /^[a-f0-9]{16}$/;
-var SITE_EVENT_PROPS_KEY = /^[a-z][a-z0-9_]{0,39}$/;
-var SITE_EVENT_WORKER_ONLY = /* @__PURE__ */ new Set(["purchase", "refund", "checkout_started", "checkout_completed"]);
-var SITE_EVENT_BODY_LIMIT = 8192;
-var SITE_EVENT_PROPS_LIMIT = 2048;
-function siteEventJson(value, status = 200) {
-  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
-}
-function siteEventId() {
-  return `evt_${Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-}
-function siteEventProps(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const kept = {};
-  let count = 0;
-  for (const [key, item] of Object.entries(value)) {
-    if (count >= 12 || !SITE_EVENT_PROPS_KEY.test(key)) continue;
-    if (typeof item === "string") {
-      if (item.length > 200) continue;
-      kept[key] = item;
-      count += 1;
-    } else if (typeof item === "number" && Number.isFinite(item)) {
-      kept[key] = item;
-      count += 1;
-    } else if (typeof item === "boolean") {
-      kept[key] = item;
-      count += 1;
-    }
-  }
-  const text = JSON.stringify(kept);
-  return text.length <= SITE_EVENT_PROPS_LIMIT ? text : null;
-}
-function siteEventPath(value) {
-  return typeof value === "string" ? value.slice(0, 512) : "";
-}
-// One browser event in, one contract row out; never a 404 for this route. The
-// Worker's declared D1 binding is ACCOUNTS_DB; DB is used only when unbound.
-async function receiveSiteEvent(request, env) {
-  try {
-    if (request.method !== "POST") {
-      return new Response(null, { status: 405, headers: { "Allow": "POST", "Cache-Control": "no-store" } });
-    }
-    const url = new URL(request.url);
-    const origin = request.headers.get("Origin");
-    if (origin && origin !== url.origin) return siteEventJson({ error: "Forbidden" }, 403);
-    const declared = Number(request.headers.get("Content-Length") || "0");
-    if (Number.isFinite(declared) && declared > SITE_EVENT_BODY_LIMIT) return siteEventJson({ error: "Payload too large" }, 413);
-    const body = await request.text();
-    if (body.length > SITE_EVENT_BODY_LIMIT) return siteEventJson({ error: "Payload too large" }, 413);
-    let payload;
-    try {
-      payload = JSON.parse(body);
-    } catch {
-      return siteEventJson({ error: "Invalid request" }, 400);
-    }
-    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return siteEventJson({ error: "Invalid request" }, 400);
-    const name = typeof payload.name === "string" ? payload.name : "";
-    if (!SITE_EVENT_NAME.test(name)) return siteEventJson({ error: "Invalid event name" }, 400);
-    if (SITE_EVENT_WORKER_ONLY.has(name)) return siteEventJson({ error: "Event is written by the payment Worker" }, 400);
-    const path = siteEventPath(payload.path);
-    if (!path) return siteEventJson({ error: "Invalid path" }, 400);
-    const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find(value => value && typeof value.prepare === "function" && typeof value.batch === "function");
-    if (!db) return siteEventJson({ error: "Event record unavailable" }, 503);
-    const sid = typeof payload.sid === "string" && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null;
-    const occurredAt = new Date().toISOString();
-    const props = siteEventProps(payload.props);
-    try {
-      await db.prepare(
-        "INSERT INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)"
-      ).bind(siteEventId(), name, path, props, occurredAt, sid).run();
-    } catch (error) {
-      // A record created before the visit column existed still takes the event.
-      console.error("Retrying site event without sid", error);
-      await db.prepare(
-        "INSERT INTO shipsite_events (id, name, path, props, occurred_at) VALUES (?, ?, ?, ?, ?)"
-      ).bind(siteEventId(), name, path, props, occurredAt).run();
-    }
-    return siteEventJson({ ok: true });
-  } catch (error) {
-    console.error("Unable to record site event", error);
-    return siteEventJson({ error: "Event record unavailable" }, 503);
-  }
-}
-async function readSiteSettings(request, env) {
-  if (request.method !== "GET") return new Response(null, { status: 405, headers: { "Allow": "GET" } });
-  const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find(value => value && typeof value.prepare === "function" && typeof value.batch === "function");
-  if (!db) return siteEventJson({ error: "Settings unavailable" }, 503);
-  try {
-    const row = await db.prepare("SELECT value FROM site_settings WHERE key = ?").bind("analyticsTags").first();
-    return siteEventJson({ analyticsTags: row ? JSON.parse(row.value) : {} });
-  } catch (error) {
-    console.error("Unable to read site settings", error);
-    return siteEventJson({ error: "Settings unavailable" }, 503);
-  }
-}
 // failures.mjs
 var GENERATION_FAILED_EVENT = "generation_failed";
 var FAILURE_CODE = /^[a-z][a-z0-9_]{0,39}$/;
@@ -2714,6 +2385,26 @@ function readFailureProps(value) {
   }
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
+function normalizeGenerationFailedEvent(payload, fallbackPath = "") {
+  const source = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
+  const input = source.props && typeof source.props === "object" && !Array.isArray(source.props) ? source.props : {};
+  const pick = (key) => input[key] !== void 0 ? input[key] : source[key];
+  const page = failurePage(pick("page"), fallbackPath);
+  const props = {
+    reason: failureCode(pick("reason")),
+    step: failureCode(pick("step")),
+    page
+  };
+  const engine = failureCode(pick("path"));
+  if (engine !== "unknown") props.path = engine;
+  const format = failureCode(pick("format"));
+  if (format !== "unknown") props.format = format;
+  const durationMs = failureDuration(pick("durationMs") ?? pick("duration_ms"));
+  if (durationMs !== null) props.durationMs = durationMs;
+  const timestamp = failureTimestamp(pick("timestamp"));
+  if (timestamp !== null) props.timestamp = timestamp;
+  return { path: page, props };
+}
 async function listRecentFailures(env) {
   const db = env?.ACCOUNTS_DB || env?.DB;
   if (!db || typeof db.prepare !== "function") throw new Error("Failure storage unavailable");
@@ -2742,7 +2433,7 @@ async function handleAdminFailuresRequest(request, env, account) {
     return Response.json({ error: "Sign in required" }, { status: 401, headers });
   }
   if (!env?.ADMIN_GOOGLE_SUB || account.sub !== env.ADMIN_GOOGLE_SUB) {
-    return Response.json({ error: "Forbidden" }, { status: 403 });
+    return Response.json({ error: "Forbidden" }, { status: 403, headers });
   }
   if (request.method !== "GET") {
     return Response.json({ error: "Method not allowed" }, { status: 405, headers: { ...headers, Allow: "GET" } });
@@ -2755,53 +2446,268 @@ async function handleAdminFailuresRequest(request, env, account) {
     return Response.json({ error: "Failures unavailable" }, { status: 503, headers });
   }
 }
-var EVENT_LIMIT = 200;
-// Read-only view of the newest site events, for an administrator only. It is
-// served as text/plain so it can be inspected from any browser without a
-// rendering step, and it exposes nothing a visitor typed: the table stores a
-// fixed name, a page path and allow-listed props.
-async function handleAdminEventsRequest(request, env, account) {
+
+// messages.mjs
+var GUEST_MESSAGE_CATEGORIES = /* @__PURE__ */ new Set(["bug", "suggestion", "other"]);
+var GUEST_MESSAGE_CONTENT_MAX = 2e3;
+var GUEST_MESSAGE_CONTACT_MAX = 200;
+var GUEST_MESSAGE_PAGE_PATH_MAX = 300;
+var GUEST_MESSAGE_RATE_WINDOW_MS = 10 * 60 * 1e3;
+var GUEST_MESSAGE_RATE_LIMIT = 5;
+var GUEST_MESSAGE_BODY_LIMIT = 16384;
+var GUEST_MESSAGE_SEARCH_MAX = 120;
+var GUEST_MESSAGE_PAGE_SIZE = 50;
+var GUEST_MESSAGE_PAGE_SIZE_MAX = 100;
+var guestMessageEncoder = new TextEncoder();
+function guestMessageJson(value, status = 200) {
+  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+}
+function guestMessageHex(bytes) {
+  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function guestMessageId() {
+  return "msg_" + guestMessageHex(crypto.getRandomValues(new Uint8Array(8)));
+}
+function guestMessageDb(env) {
+  if (!env) return null;
+  return env.ACCOUNTS_DB || env.DB || Object.values(env).find((value) => value && typeof value.prepare === "function" && typeof value.batch === "function") || null;
+}
+async function guestMessageIpHash(request, env) {
+  const direct = request.headers.get("CF-Connecting-IP");
+  const forwarded = request.headers.get("X-Forwarded-For");
+  const ip = (direct || (forwarded ? forwarded.split(",")[0] : "") || "unknown").trim();
+  const salt = env && (env.MESSAGE_IP_SALT || env.AUTH_SESSION_SECRET) || "guest-messages";
+  const digest = await crypto.subtle.digest("SHA-256", guestMessageEncoder.encode(`${salt}:${ip}`));
+  return guestMessageHex(digest);
+}
+async function handleGuestMessageRequest(request, env) {
+  if (request.method !== "POST") return guestMessageJson({ error: "Method not allowed" }, 405);
+  const url = new URL(request.url);
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== url.origin) return guestMessageJson({ error: "Forbidden" }, 403);
+  const declared = Number(request.headers.get("Content-Length") || "0");
+  if (Number.isFinite(declared) && declared > GUEST_MESSAGE_BODY_LIMIT) return guestMessageJson({ error: "Payload too large" }, 413);
+  let raw;
+  try {
+    raw = await request.text();
+  } catch {
+    return guestMessageJson({ error: "Invalid request" }, 400);
+  }
+  if (raw.length > GUEST_MESSAGE_BODY_LIMIT) return guestMessageJson({ error: "Payload too large" }, 413);
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return guestMessageJson({ error: "Invalid request" }, 400);
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return guestMessageJson({ error: "Invalid request" }, 400);
+  const category = typeof payload.category === "string" ? payload.category.trim() : "";
+  if (!GUEST_MESSAGE_CATEGORIES.has(category)) return guestMessageJson({ error: "Invalid category" }, 400);
+  const content = typeof payload.content === "string" ? payload.content.trim() : "";
+  if (!content) return guestMessageJson({ error: "Message content is required" }, 400);
+  if (content.length > GUEST_MESSAGE_CONTENT_MAX) return guestMessageJson({ error: "Message content is too long" }, 400);
+  let contact = null;
+  if (payload.contact !== void 0 && payload.contact !== null) {
+    if (typeof payload.contact !== "string") return guestMessageJson({ error: "Invalid contact" }, 400);
+    const trimmed = payload.contact.trim();
+    if (trimmed.length > GUEST_MESSAGE_CONTACT_MAX) return guestMessageJson({ error: "Contact is too long" }, 400);
+    contact = trimmed || null;
+  }
+  let pagePath = "/";
+  if (payload.page_path !== void 0 && payload.page_path !== null) {
+    if (typeof payload.page_path !== "string") return guestMessageJson({ error: "Invalid page path" }, 400);
+    const trimmed = payload.page_path.trim();
+    if (trimmed.length > GUEST_MESSAGE_PAGE_PATH_MAX) return guestMessageJson({ error: "Page path is too long" }, 400);
+    pagePath = trimmed || "/";
+  }
+  const db = guestMessageDb(env);
+  if (!db || typeof db.prepare !== "function") return guestMessageJson({ error: "Message storage is unavailable" }, 503);
+  const ipHash = await guestMessageIpHash(request, env);
+  const cutoff = new Date(Date.now() - GUEST_MESSAGE_RATE_WINDOW_MS).toISOString();
+  try {
+    const rate = await db.prepare(
+      "SELECT COUNT(*) AS count FROM guest_messages WHERE ip_hash = ? AND created_at >= ?"
+    ).bind(ipHash, cutoff).first();
+    const recent = Number(rate && (rate.count ?? rate.total)) || 0;
+    if (recent >= GUEST_MESSAGE_RATE_LIMIT) return guestMessageJson({ error: "Too many messages" }, 429);
+    const id = guestMessageId();
+    const createdAt = (/* @__PURE__ */ new Date()).toISOString();
+    await db.prepare(
+      "INSERT INTO guest_messages (id, category, content, contact, page_path, created_at, ip_hash) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    ).bind(id, category, content, contact, pagePath, createdAt, ipHash).run();
+    return guestMessageJson({ ok: true, id });
+  } catch (error) {
+    console.error("Unable to record guest message", error);
+    return guestMessageJson({ error: "Message storage is unavailable" }, 503);
+  }
+}
+async function handleAdminMessagesRequest(request, env, account) {
   const headers = { "Cache-Control": "no-store" };
   if (!account || typeof account.sub !== "string") {
-    return new Response("Sign in required", { status: 401, headers });
+    return Response.json({ error: "Sign in required" }, { status: 401, headers });
   }
-  if (!env?.ADMIN_GOOGLE_SUB || account.sub !== env.ADMIN_GOOGLE_SUB) {
-    return new Response("Forbidden", { status: 403, headers });
+  if (!env || !env.ADMIN_GOOGLE_SUB || account.sub !== env.ADMIN_GOOGLE_SUB) {
+    return Response.json({ error: "Forbidden" }, { status: 403, headers });
   }
   if (request.method !== "GET") {
-    return new Response("Method not allowed", { status: 405, headers: { ...headers, Allow: "GET" } });
+    return Response.json({ error: "Method not allowed" }, { status: 405, headers: { ...headers, Allow: "GET" } });
   }
-  const db = env.ACCOUNTS_DB || env.DB;
+  const db = guestMessageDb(env);
   if (!db || typeof db.prepare !== "function") {
-    return new Response("Event record unavailable", { status: 503, headers });
+    return Response.json({ error: "Message storage is unavailable" }, { status: 503, headers });
   }
-  const requested = Number(new URL(request.url).searchParams.get("limit"));
-  const limit = Number.isFinite(requested) && requested > 0 ? Math.min(EVENT_LIMIT, Math.trunc(requested)) : 50;
+  const url = new URL(request.url);
+  const category = (url.searchParams.get("category") || "").trim();
+  if (category && category !== "all" && !GUEST_MESSAGE_CATEGORIES.has(category)) {
+    return Response.json({ error: "Invalid category" }, { status: 400, headers });
+  }
+  const q = (url.searchParams.get("q") || "").trim();
+  if (q.length > GUEST_MESSAGE_SEARCH_MAX) {
+    return Response.json({ error: "Search is too long" }, { status: 400, headers });
+  }
+  const offsetRaw = url.searchParams.get("offset") || "0";
+  if (!/^\d{1,7}$/.test(offsetRaw)) return Response.json({ error: "Invalid offset" }, { status: 400, headers });
+  const offset = Number(offsetRaw);
+  let limit = GUEST_MESSAGE_PAGE_SIZE;
+  const limitRaw = url.searchParams.get("limit");
+  if (limitRaw !== null && limitRaw !== "") {
+    if (!/^\d{1,3}$/.test(limitRaw)) return Response.json({ error: "Invalid limit" }, { status: 400, headers });
+    limit = Math.min(GUEST_MESSAGE_PAGE_SIZE_MAX, Math.max(1, Number(limitRaw)));
+  }
+  const filters = [];
+  const values = [];
+  if (category && category !== "all") {
+    filters.push("category = ?");
+    values.push(category);
+  }
+  if (q) {
+    filters.push(`(instr(lower(COALESCE(content, '')), lower(?)) > 0 OR instr(lower(COALESCE(contact, '')), lower(?)) > 0 OR instr(lower(COALESCE(page_path, '')), lower(?)) > 0)`);
+    values.push(q, q, q);
+  }
+  const where = filters.length ? ` WHERE ${filters.join(" AND ")}` : "";
   try {
     const result = await db.prepare(
-      `SELECT name, path, props, occurred_at FROM shipsite_events ORDER BY occurred_at DESC, id DESC LIMIT ${limit}`
-    ).all();
-    const rows = Array.isArray(result?.results) ? result.results : [];
-    const lines = rows.map((row) => [row?.occurred_at || "", row?.name || "", row?.path || "", row?.props || ""].map((cell) => String(cell).replace(/\s+/g, " ").slice(0, 300)).join("\t"));
-    const header = "occurred_at\tname\tpath\tprops";
-    return new Response([header, ...lines].join("\n") + "\n", { headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" } });
+      `SELECT id, category, content, contact, page_path, created_at FROM guest_messages${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
+    ).bind(...values, limit, offset).all();
+    const messages = Array.isArray(result && result.results) ? result.results : [];
+    return Response.json({ messages }, { headers });
   } catch (error) {
-    console.error("Unable to list site events", error);
-    return new Response("Event record unavailable", { status: 503, headers });
+    console.error("Unable to list guest messages", error);
+    return Response.json({ error: "Message storage is unavailable" }, { status: 503, headers });
+  }
+}
+
+// worker.mjs
+var SITE_EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
+var SITE_EVENT_SID = /^[a-f0-9]{16}$/;
+var SITE_EVENT_PROPS_KEY = /^[a-z][a-z0-9_]{0,39}$/;
+var SITE_EVENT_WORKER_ONLY = /* @__PURE__ */ new Set(["purchase", "refund", "checkout_started", "checkout_completed"]);
+var SITE_EVENT_BODY_LIMIT = 8192;
+var SITE_EVENT_PROPS_LIMIT = 2048;
+function siteEventJson(value, status = 200) {
+  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+}
+function siteEventId() {
+  return `evt_${Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+function siteEventProps(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const kept = {};
+  let count = 0;
+  for (const [key, item] of Object.entries(value)) {
+    if (count >= 12 || !SITE_EVENT_PROPS_KEY.test(key)) continue;
+    if (typeof item === "string") {
+      if (item.length > 200) continue;
+      kept[key] = item;
+      count += 1;
+    } else if (typeof item === "number" && Number.isFinite(item)) {
+      kept[key] = item;
+      count += 1;
+    } else if (typeof item === "boolean") {
+      kept[key] = item;
+      count += 1;
+    }
+  }
+  const text = JSON.stringify(kept);
+  return text.length <= SITE_EVENT_PROPS_LIMIT ? text : null;
+}
+async function receiveSiteEvent(request, env) {
+  try {
+    if (request.method !== "POST") {
+      return new Response(null, { status: 405, headers: { "Allow": "POST", "Cache-Control": "no-store" } });
+    }
+    const url = new URL(request.url);
+    const origin = request.headers.get("Origin");
+    if (origin && origin !== url.origin) return siteEventJson({ error: "Forbidden" }, 403);
+    const declared = Number(request.headers.get("Content-Length") || "0");
+    if (Number.isFinite(declared) && declared > SITE_EVENT_BODY_LIMIT) return siteEventJson({ error: "Payload too large" }, 413);
+    const body = await request.text();
+    if (body.length > SITE_EVENT_BODY_LIMIT) return siteEventJson({ error: "Payload too large" }, 413);
+    let payload;
+    try {
+      payload = JSON.parse(body);
+    } catch {
+      return siteEventJson({ error: "Invalid request" }, 400);
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return siteEventJson({ error: "Invalid request" }, 400);
+    const name = typeof payload.name === "string" ? payload.name : "";
+    if (!SITE_EVENT_NAME.test(name)) return siteEventJson({ error: "Invalid event name" }, 400);
+    if (SITE_EVENT_WORKER_ONLY.has(name)) return siteEventJson({ error: "Event is written by the payment Worker" }, 400);
+    let path = typeof payload.path === "string" ? payload.path.slice(0, 512) : "";
+    const isFailureEvent = name === GENERATION_FAILED_EVENT;
+    if (!isFailureEvent && !path) return siteEventJson({ error: "Invalid path" }, 400);
+    const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find((value) => value && typeof value.prepare === "function" && typeof value.batch === "function");
+    if (!db) return siteEventJson({ error: "Event record unavailable" }, 503);
+    const sid = typeof payload.sid === "string" && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null;
+    const occurredAt = (/* @__PURE__ */ new Date()).toISOString();
+    let props;
+    if (isFailureEvent) {
+      const failure = normalizeGenerationFailedEvent(payload, path);
+      path = failure.path;
+      props = JSON.stringify(failure.props);
+    } else {
+      props = siteEventProps(payload.props);
+    }
+    try {
+      await db.prepare(
+        "INSERT INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)"
+      ).bind(siteEventId(), name, path, props, occurredAt, sid).run();
+    } catch (error) {
+      console.error("Retrying site event without sid", error);
+      await db.prepare(
+        "INSERT INTO shipsite_events (id, name, path, props, occurred_at) VALUES (?, ?, ?, ?, ?)"
+      ).bind(siteEventId(), name, path, props, occurredAt).run();
+    }
+    return siteEventJson({ ok: true });
+  } catch (error) {
+    console.error("Unable to record site event", error);
+    return siteEventJson({ error: "Event record unavailable" }, 503);
+  }
+}
+async function readSiteSettings(request, env) {
+  if (request.method !== "GET") return new Response(null, { status: 405, headers: { "Allow": "GET" } });
+  const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find((value) => value && typeof value.prepare === "function" && typeof value.batch === "function");
+  if (!db) return siteEventJson({ error: "Settings unavailable" }, 503);
+  try {
+    const row = await db.prepare("SELECT value FROM site_settings WHERE key = ?").bind("analyticsTags").first();
+    return siteEventJson({ analyticsTags: row ? JSON.parse(row.value) : {} });
+  } catch (error) {
+    console.error("Unable to read site settings", error);
+    return siteEventJson({ error: "Settings unavailable" }, 503);
   }
 }
 var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/audiobook-maker" || url.pathname === "/audiobook-maker/" || url.pathname === "/audiobook-maker.html") return Response.redirect(new URL("/", url).toString(), 301);
+    if (url.pathname === "/audiobook-maker" || url.pathname === "/audiobook-maker/" || url.pathname === "/audiobook-maker.html") {
+      return Response.redirect(new URL("/", url).toString(), 301);
+    }
     if (url.pathname === "/api/_site/settings") return readSiteSettings(request, env);
-    if (url.pathname === "/api/tts/edge") return handleCloudVoice(request, url, env);
-    if (url.pathname === "/api/tts/voices") return handleCloudVoiceCatalog(url, env);
     if (url.pathname === "/api/_site/events") return receiveSiteEvent(request, env);
     if (url.pathname === "/api/messages") return handleGuestMessageRequest(request, env);
     if (url.pathname === "/api/test/waffo/webhook") return receiveTestWebhook(request, env);
     if (url.pathname === "/api/waffo/webhook") return url.origin === env.AUTH_ORIGIN ? receiveLiveWebhook(request, env) : Response.json({ error: "Webhook unavailable" }, { status: 503 });
-    if (url.pathname.startsWith("/api/account/") || url.pathname.startsWith("/api/admin/") || url.pathname === "/api/test/waffo/checkout" || url.pathname === "/api/waffo/checkout") {
+    if (url.pathname.startsWith("/api/account/") || url.pathname.startsWith("/api/admin/") || url.pathname === "/api/test/waffo/checkout" || url.pathname === "/api/waffo/checkout" || url.pathname === "/api/waffo/studio-checkout") {
       if (url.origin !== env.AUTH_ORIGIN || !env.AUTH_SESSION_SECRET || !env.ACCOUNTS_DB) {
         return Response.json({ error: "Account service unavailable" }, { status: 503 });
       }
@@ -2810,6 +2716,16 @@ var worker_default = {
         if (request.method !== "GET") return Response.json({ error: "Method not allowed" }, { status: 405, headers: { "Cache-Control": "no-store" } });
         if (!account) return Response.json({ error: "Sign in required" }, { status: 401, headers: { "Cache-Control": "no-store" } });
         return Response.json(publicPaymentConfiguration(env, account), { headers: { "Cache-Control": "no-store" } });
+      }
+      if (url.pathname === "/api/account/entitlements") {
+        if (request.method !== "GET") return Response.json({ error: "Method not allowed" }, { status: 405, headers: { "Cache-Control": "no-store" } });
+        if (!account) return Response.json({ error: "Sign in required" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+        await saveSignedInUser(env.ACCOUNTS_DB, account);
+        return Response.json(await studioEntitlements(env, account), { headers: { "Cache-Control": "no-store" } });
+      }
+      if (url.pathname === "/api/waffo/studio-checkout") {
+        if (account) await saveSignedInUser(env.ACCOUNTS_DB, account);
+        return createStudioCheckout(request, env, account);
       }
       if (url.pathname === "/api/test/waffo/checkout") {
         if (account) await saveSignedInUser(env.ACCOUNTS_DB, account);
@@ -2824,9 +2740,6 @@ var worker_default = {
       }
       if (url.pathname === "/api/admin/failures") {
         return handleAdminFailuresRequest(request, env, account);
-      }
-      if (url.pathname === "/api/admin/events") {
-        return handleAdminEventsRequest(request, env, account);
       }
       return handleAccountRequest(request, env, account);
     }

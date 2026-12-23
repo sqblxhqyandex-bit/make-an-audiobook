@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production Studio — Character Library &amp; Pronunciation Dictionary</title>
+<meta name="description" content="Cast a book with named characters you can reuse across a series, fix how names are pronounced, and generate the audiobook in your browser. No upload.">
+<link rel="canonical" href="https://makeanaudiobook.com/production-studio">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Make an Audiobook">
+<meta property="og:title" content="Production Studio — Character Library &amp; Pronunciation Dictionary">
+<meta property="og:description" content="Reusable named characters, a pronunciation dictionary and chapter-level reuse — for authors working on long books and series.">
+<meta property="og:url" content="https://makeanaudiobook.com/production-studio">
+<meta property="og:image" content="https://makeanaudiobook.com/share-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Production Studio — Character Library &amp; Pronunciation Dictionary">
+<meta name="twitter:description" content="Reusable named characters, a pronunciation dictionary and chapter-level reuse — for authors working on long books and series.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/site.css?v=20261221a">
+<link rel="stylesheet" href="/guest-message.css?v=20261222a">
+<link rel="stylesheet" href="/studio.css?v=20261223b">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header quick-header"><div class="site-bar">
+<a class="brand" href="/">Make an Audiobook</a>
+<nav aria-label="Main navigation"><a href="/">Home</a> <a href="/#convert">Convert</a> <a href="/guide">Guide</a> <a href="/guide/multi-voice-audiobook">Multi-voice editor</a> <a href="/pricing">Pricing</a></nav>
+</div></header>
+<main id="main" class="studio-page">
+  <p class="eyebrow">Production studio · for authors</p>
+  <h1>Production studio</h1>
+  <p class="lead">Cast a whole book with named characters, keep a character library you can reuse across a series, and teach the voice how to say the names it gets wrong. Everything runs in your browser — your manuscript and audio never leave this device.</p>
+
+  <div class="studio-access" id="studio-access" role="region" aria-label="Studio access" aria-live="polite" hidden></div>
+
+  <section class="studio-card" id="studio-book-section" aria-labelledby="studio-book-title">
+    <h2 id="studio-book-title"><span class="studio-step">1</span> Open a book</h2>
+    <div id="studio-book-empty">
+      <button id="studio-choose" class="studio-drop" type="button">
+        <strong>Choose EPUB, PDF, TXT, DOCX or Markdown</strong>
+        <span>or drop a file here</span>
+        <small>Up to 50 MB · English text · read on this device only</small>
+      </button>
+      <input id="studio-file" type="file" accept=".epub,.pdf,.txt,.docx,.md,.markdown,application/epub+zip,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+      <details class="studio-paste">
+        <summary>Paste text instead</summary>
+        <label for="studio-paste-text">Text to narrate</label>
+        <textarea id="studio-paste-text" rows="5" data-clarity-mask="true" placeholder="Paste a chapter, a short story or your own writing…"></textarea>
+        <button id="studio-use-paste" class="secondary" type="button">Use this text</button>
+      </details>
+      <p id="studio-book-status" class="work-hint" role="status"></p>
+    </div>
+    <div id="studio-book-loaded" hidden>
+      <div class="studio-book-head">
+        <div>
+          <h3 id="studio-book-name" data-clarity-mask="true"></h3>
+          <p id="studio-book-meta" class="work-hint"></p>
+        </div>
+        <button id="studio-change-book" class="text-button" type="button">Choose a different book</button>
+      </div>
+      <details class="studio-chapters-details" id="studio-chapters-details">
+        <summary id="studio-chapters-summary">Chapters</summary>
+        <div class="studio-chapter-actions">
+          <button id="studio-select-all" class="text-button" type="button">Select all</button>
+          <button id="studio-select-none" class="text-button" type="button">Select none</button>
+        </div>
+        <ul id="studio-chapters" class="studio-chapter-list"></ul>
+      </details>
+      <p id="studio-book-hint" class="work-hint"></p>
+    </div>
+  </section>
+
+  <section class="studio-card" id="studio-cast-section" aria-labelledby="studio-cast-title">
+    <h2 id="studio-cast-title"><span class="studio-step">2</span> Characters and voices</h2>
+    <p class="work-hint">Every character reads with its own voice. Add a named character here, load one from your library, or open a <code>.cast</code> script exported from the <a href="/guide/multi-voice-audiobook">free multi-voice editor</a> to control individual lines.</p>
+    <div class="studio-cast-actions">
+      <input id="studio-new-character" type="text" maxlength="40" placeholder="Character name, e.g. Mara" aria-label="New character name" autocomplete="off">
+      <button id="studio-add-character" class="secondary" type="button">Add character</button>
+      <button id="studio-import-cast" class="secondary" type="button">Open .cast</button>
+      <input id="studio-cast-file" type="file" accept=".cast,.txt" hidden>
+      <button id="studio-export-cast" class="secondary" type="button">Export .cast</button>
+      <button id="studio-save-library" class="secondary" type="button">Save cast to library</button>
+    </div>
+    <div id="studio-characters" class="studio-characters" role="list" aria-label="Characters and voices"></div>
+    <p id="studio-cast-status" class="work-hint" role="status"></p>
+    <div class="studio-library">
+      <h3>Character library</h3>
+      <p class="work-hint" id="studio-library-hint">Save named characters to reuse them in the next book of a series. Library entries stay in this browser only.</p>
+      <ul id="studio-library-list" class="studio-library-list"></ul>
+    </div>
+  </section>
+
+  <section class="studio-card" id="studio-dict-section" aria-labelledby="studio-dict-title">
+    <h2 id="studio-dict-title"><span class="studio-step">3</span> Pronunciation dictionary</h2>
+    <p class="work-hint">Write a word the way the voice should say it. Rules apply to this book only and never change your manuscript. Edit any rule and only the chapters it touches are regenerated.</p>
+    <div class="studio-dict-add">
+      <input id="studio-dict-from" type="text" maxlength="80" placeholder="Written: Hermione" aria-label="Word as written" autocomplete="off">
+      <span class="studio-dict-arrow" aria-hidden="true">→</span>
+      <input id="studio-dict-to" type="text" maxlength="120" placeholder="Say it: Her-my-oh-nee" aria-label="Say it like" autocomplete="off">
+      <button id="studio-dict-add" class="secondary" type="button">Add rule</button>
+    </div>
+    <table class="studio-dict-table" id="studio-dict-table" hidden>
+      <thead><tr><th scope="col">Written</th><th scope="col">Read as</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+      <tbody id="studio-dict-rows"></tbody>
+    </table>
+    <p id="studio-dict-empty" class="work-hint">No rules yet. Example: <em>Hermione</em> → <em>Her-my-oh-nee</em>, or <em>NATO</em> → <em>Nay-toh</em>.</p>
+    <p id="studio-dict-status" class="work-hint" role="status"></p>
+  </section>
+
+  <section class="studio-card" id="studio-audio-section" aria-labelledby="studio-audio-title">
+    <h2 id="studio-audio-title"><span class="studio-step">4</span> Audio settings</h2>
+    <div class="studio-audio-grid">
+      <label for="studio-engine">Narration mode
+        <select id="studio-engine">
+          <option value="fast" selected>Fast · 4 voices</option>
+          <option value="enhanced">Enhanced · Kokoro · 16 voices (desktop recommended)</option>
+        </select>
+      </label>
+      <label for="studio-speed">Reading speed
+        <select id="studio-speed">
+          <option value="0.75">0.75×</option>
+          <option value="0.9">0.9×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.15">1.15×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+        </select>
+      </label>
+      <label class="studio-check" for="studio-multi"><input type="checkbox" id="studio-multi" checked> Give dialogue lines their own voices</label>
+    </div>
+    <p id="studio-mode-note" class="work-hint"></p>
+    <p class="work-hint">Studio narration uses the local voices above. Free cloud voices (Microsoft Edge) are not part of the studio.</p>
+  </section>
+
+  <section class="studio-card" id="studio-generate-section" aria-labelledby="studio-generate-title">
+    <h2 id="studio-generate-title"><span class="studio-step">5</span> Generate and download</h2>
+    <p id="studio-summary" class="work-hint"></p>
+    <div class="studio-generate-row">
+      <button id="studio-generate" class="primary" type="button">Generate audiobook</button>
+      <button id="studio-cancel" class="secondary" type="button" hidden>Cancel</button>
+    </div>
+    <div id="studio-progress-wrap" class="studio-progress" hidden>
+      <progress id="studio-progress" max="100" value="0"></progress>
+      <p id="studio-status" role="status"></p>
+    </div>
+    <div id="studio-result" class="studio-result" hidden>
+      <p id="studio-result-text"></p>
+      <a id="studio-download" class="primary" download>Download audiobook ZIP</a>
+    </div>
+  </section>
+
+  <section class="studio-notes" aria-labelledby="studio-notes-title">
+    <h2 id="studio-notes-title">What the studio does — and what it does not</h2>
+    <ul>
+      <li><strong>Named characters and a reusable library.</strong> Add a character, pick any voice in the current mode, save it, and add it to the next book. Characters follow the book: lines spoken by a detected speaker name use that character's voice.</li>
+      <li><strong>A pronunciation dictionary, not audio editing.</strong> Rules respell words before the voice reads them. They work for English text; the local engines do not narrate Chinese, and one rule matches one spelling (add plurals or other forms as their own rules).</li>
+      <li><strong>Fixed voices, no voice cloning.</strong> Fast has 4 voices; Enhanced (Kokoro) has 16. Enhanced sounds fuller but is much slower on phones — use Fast on mobile.</li>
+      <li><strong>Your files stay here.</strong> Text is parsed and narrated in this browser. The character library and your last project are stored in this browser's local storage.</li>
+      <li><strong>Automatic dialogue detection is a rule-based helper.</strong> It can miss a speaker or guess wrong. Fix any line in the free multi-voice editor, export its <code>.cast</code>, and open it here.</li>
+      <li><strong>Free to try; US$19.99 once to narrate.</strong> Importing, characters, the library and the dictionary are free. Generating and downloading need a one-time unlock for your Google account — unlimited books, no subscription. Free one-book narration stays on the home page.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="home-footer">
+<div class="home-footer-inner">
+<nav aria-label="Footer">
+<a href="/about">About</a>
+<a href="/faq">FAQ</a>
+<a href="/guide">Guides</a>
+<a href="/pricing">Pricing</a>
+<a href="/privacy">Privacy</a>
+<a href="/terms">Terms</a>
+<a href="/third-party">Third-party notices</a>
+<a href="#feedback">Feedback</a>
+</nav>
+<p>Make an Audiobook runs entirely in your browser. Questions or problems: <a href="mailto:support@makeanaudiobook.com">support@makeanaudiobook.com</a>.</p>
+<details id="feedback" class="guest-message" data-guest-message aria-label="Send feedback"><summary>Send feedback</summary></details>
+</div>
+</footer>
+<script src="/vendor/jszip.min.js?v=20261209a"></script>
+<script defer src="/analytics.js?v=20261221a"></script>
+<script defer src="/pdf-import.js?v=1"></script>
+<script defer src="/book-import.js?v=20261223a"></script>
+<script defer src="/dialogue-rules.js?v=9fb771fb776f"></script>
+<script defer src="/narration-modes.js?v=20261223e"></script>
+<script defer src="/cast-script.js?v=e67d123d71b0"></script>
+<script defer src="/studio-library.js?v=20261223a"></script>
+<script defer src="/studio-core.js?v=20261223b"></script>
+<script defer src="/guest-message.js?v=20261222a"></script>
+</body>
+</html>

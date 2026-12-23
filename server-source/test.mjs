@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import {generateKeyPairSync, createSign} from 'node:crypto';
 import {verifyWebhook} from '@waffo/pancake-ts';
-import {createTestCheckout, receiveTestWebhook, createLiveCheckout, receiveLiveWebhook, publicPaymentConfiguration} from './waffo.mjs';
+import {createTestCheckout, receiveTestWebhook, createLiveCheckout, receiveLiveWebhook, createStudioCheckout, publicPaymentConfiguration, studioEntitlements} from './waffo.mjs';
 import {handleAccountRequest} from './accounts.mjs';
 
 const requests = [];
+let studioOrder = null;
+let insertedProduct = null;
 const db = {
   prepare(sql) {
     return {bind(...values) {
       requests.push({sql, values});
-      return {run: async () => ({}), first: async () => ({id: values[0]}), all: async () => ({results: []})};
+      if (sql.includes('INSERT INTO orders')) insertedProduct = values[3];
+      const first = sql.includes("status = 'completed'") ? async () => studioOrder : async () => ({id: values[0], provider_order_id: null, product_id: insertedProduct});
+      return {run: async () => ({}), first, all: async () => ({results: []})};
     }};
   },
   async batch(statements) { assert.equal(statements.length, 2); },
@@ -94,4 +98,58 @@ assert.equal((await receiveLiveWebhook(webhook(body), liveEnv, prodVerifier)).st
 assert.equal((await receiveLiveWebhook(webhook(prodBody,prodSig), env, prodVerifier)).status, 503);
 assert.equal((await receiveTestWebhook(webhook(prodBody,prodSig), env, verifier)).status, 403);
 assert.equal((await receiveTestWebhook(webhook(body), liveEnv, verifier)).status, 503);
-console.log('PASS account access, checkout isolation, RSA signature and event scope');
+assert.equal(requests.find(item => item.sql.includes('INSERT INTO orders')).values[3], 'PROD_1pVctsx7eRYnJFBNaCbYcE');
+assert.equal(requests.findLast(item => item.sql.includes('INSERT INTO orders')).values[3], liveEnv.WAFFO_LIVE_PRODUCT_ID);
+
+// Production studio: a separate live one-time product, its own checkout and a
+// per-product entitlement. A support order or a test-mode order never unlocks.
+const studioEnv = {...liveEnv, WAFFO_LIVE_CHECKOUT_ENABLED:'true', WAFFO_LIVE_STUDIO_PRODUCT_ID:'PROD_StudioExample'};
+let studioOptions;
+const studioClient = {checkout:{async createSession(options) {
+  studioOptions = options;
+  return {sessionId:'studio-session', checkoutUrl:'https://checkout.waffo.ai/prod/studio'};
+}}};
+const studioRequest = request('/api/waffo/studio-checkout', {method:'POST', headers:{Origin:'https://example.test'}});
+assert.equal((await createStudioCheckout(studioRequest, liveEnv, customer, studioClient)).status, 503);
+assert.equal((await createStudioCheckout(studioRequest, {...studioEnv, WAFFO_LIVE_CHECKOUT_ENABLED:'false'}, customer, studioClient)).status, 503);
+assert.equal((await createStudioCheckout(studioRequest, {...studioEnv, WAFFO_LIVE_STUDIO_PRODUCT_ID:'PROD_1pVctsx7eRYnJFBNaCbYcE'}, customer, studioClient)).status, 503);
+assert.equal((await createStudioCheckout(studioRequest, {...studioEnv, WAFFO_LIVE_STUDIO_PRODUCT_ID:liveEnv.WAFFO_LIVE_PRODUCT_ID}, customer, studioClient)).status, 503);
+assert.equal((await createStudioCheckout(studioRequest, {...studioEnv, WAFFO_LIVE_CHECKOUT_OWNER_ONLY:'true'}, customer, studioClient)).status, 503);
+assert.equal((await createStudioCheckout(studioRequest, studioEnv, customer, studioClient)).status, 200);
+assert.equal(studioOptions.productId, 'PROD_StudioExample');
+assert.equal(studioOptions.successUrl, 'https://example.test/production-studio?payment=returned');
+assert.equal(studioOptions.metadata.offer, 'production-studio');
+const studioOrderInsert = requests.findLast(item => item.sql.includes('INSERT INTO orders'));
+assert.equal(studioOrderInsert.values[2], 'waffo-prod');
+assert.equal(studioOrderInsert.values[3], 'PROD_StudioExample');
+const studioStart = requests.findLast(item => item.sql.includes('INSERT OR IGNORE INTO shipsite_events'));
+assert.equal(studioStart.values[1], 'checkout_started');
+assert.equal(studioStart.values[2], '/production-studio');
+assert.equal(JSON.parse(studioStart.values[3]).offer_id, 'production-studio');
+assert.equal(JSON.parse(studioStart.values[3]).plan_id, 'PROD_StudioExample');
+
+assert.deepEqual(await studioEntitlements({...studioEnv, ACCOUNTS_DB: undefined}, customer), {unlocked:false, checkoutEnabled:false, price:{currency:'USD', amountMinor:1999}});
+assert.deepEqual(await studioEntitlements(liveEnv, customer), {unlocked:false, checkoutEnabled:false, price:{currency:'USD', amountMinor:1999}});
+assert.deepEqual(await studioEntitlements(studioEnv, customer), {unlocked:false, checkoutEnabled:true, price:{currency:'USD', amountMinor:1999}});
+assert.equal((await studioEntitlements({...studioEnv, WAFFO_LIVE_CHECKOUT_OWNER_ONLY:'true'}, customer)).checkoutEnabled, false);
+assert.equal((await studioEntitlements({...studioEnv, WAFFO_LIVE_CHECKOUT_OWNER_ONLY:'true'}, {sub:'owner'})).checkoutEnabled, true);
+studioOrder = {id:'order-studio', created_at:'2026-12-23 10:00:00', updated_at:'2026-12-23 10:00:05'};
+const unlocked = await studioEntitlements(studioEnv, customer);
+assert.equal(unlocked.unlocked, true);
+assert.equal(unlocked.orderId, 'order-studio');
+assert.equal(unlocked.checkoutEnabled, false);
+const entitlementQuery = requests.findLast(item => item.sql.includes('product_id = ?') && item.sql.includes("status = 'completed'"));
+assert.equal(entitlementQuery.values[0], 'customer');
+assert.equal(entitlementQuery.values[1], 'PROD_StudioExample');
+
+// The studio webhook path: a studio order completion carries its product into
+// the purchase event, while the same flow still works for the support product.
+const studioEvent = {...prodEvent, data:{...prodEvent.data, orderMerchantExternalId: studioOrderInsert.values[0], orderId:'ORD_studio'}};
+const studioBody = JSON.stringify(studioEvent);
+const studioSig = createSign('RSA-SHA256').update(`${timestamp}.${studioBody}`).sign(privateKey,'base64');
+assert.equal((await receiveLiveWebhook(webhook(studioBody, studioSig), studioEnv, prodVerifier)).status, 200);
+const studioPurchase = requests.findLast(item => item.sql.includes('INSERT OR IGNORE INTO shipsite_events') && item.values[1] === 'purchase');
+assert.equal(JSON.parse(studioPurchase.values[3]).product_id, 'PROD_StudioExample');
+assert.equal(studioPurchase.values[2], '/production-studio');
+studioOrder = null;
+console.log('PASS account access, studio checkout/entitlements, RSA signature and event scope');

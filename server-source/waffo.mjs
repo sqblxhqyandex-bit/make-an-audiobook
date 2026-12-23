@@ -2,70 +2,115 @@ import { WaffoPancake, verifyWebhook } from '@waffo/pancake-ts';
 
 const TEST_STORE = 'STO_4A5pkiGWRQxnH2FAZZ9Kv6';
 const TEST_PRODUCT = 'PROD_1pVctsx7eRYnJFBNaCbYcE';
+const STUDIO_PRICE = Object.freeze({currency: 'USD', amountMinor: 1999});
+const STUDIO_PATH = '/production-studio';
 
 function response(data, status = 200) {
   return Response.json(data, {status, headers: {'Cache-Control': 'no-store'}});
+}
+
+function validLiveProduct(value) {
+  return /^PROD_[A-Za-z0-9]+$/.test(value || '') && value !== TEST_PRODUCT;
 }
 
 // Payment steps for the site's own event table (shipsite_events): the browser
 // cannot send checkout_started / purchase itself. The row id comes from the
 // provider order or event id, so a retried webhook cannot record a second
 // purchase. A failed insert is logged and never fails a payment.
-async function recordSiteEvent(db, name, props, seed) {
+async function recordSiteEvent(db, name, props, seed, path = '/account') {
   try {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed));
     const id = 'evt_' + Array.from(new Uint8Array(digest).slice(0, 8), byte => byte.toString(16).padStart(2, '0')).join('');
     await db.prepare(
       'INSERT OR IGNORE INTO shipsite_events (id, name, path, props, occurred_at) VALUES (?, ?, ?, ?, ?)'
-    ).bind(id, name, '/account', JSON.stringify(props), new Date().toISOString()).run();
+    ).bind(id, name, path, JSON.stringify(props), new Date().toISOString()).run();
   } catch (error) {
     console.error('Unable to record payment site event', error);
   }
 }
 
 function paymentConfig(env, mode) {
-  if (mode === 'test' && env.WAFFO_ENV === 'test') return {mode, store: TEST_STORE, product: TEST_PRODUCT, provider: 'waffo-test'};
+  if (mode === 'test' && env.WAFFO_ENV === 'test') {
+    return {mode, store: TEST_STORE, product: TEST_PRODUCT, studioProduct: null, provider: 'waffo-test'};
+  }
   if (mode === 'prod' && env.WAFFO_ENV === 'prod' && /^STO_[A-Za-z0-9]+$/.test(env.WAFFO_LIVE_STORE_ID || '')) {
-    return {mode, store: env.WAFFO_LIVE_STORE_ID, product: env.WAFFO_LIVE_PRODUCT_ID, provider: 'waffo-prod'};
+    const support = env.WAFFO_LIVE_PRODUCT_ID;
+    const studio = env.WAFFO_LIVE_STUDIO_PRODUCT_ID;
+    return {
+      mode, store: env.WAFFO_LIVE_STORE_ID, product: support, provider: 'waffo-prod',
+      studioProduct: validLiveProduct(studio) && studio !== support ? studio : null,
+    };
   }
   return null;
+}
+
+function checkoutOpen(env, config, account, product) {
+  if (!config || !env.ACCOUNTS_DB || !env.WAFFO_MERCHANT_ID || !env.WAFFO_PRIVATE_KEY) return false;
+  if (config.mode === 'test') return true;
+  return env.WAFFO_LIVE_CHECKOUT_ENABLED === 'true' && validLiveProduct(product) &&
+    (env.WAFFO_LIVE_CHECKOUT_OWNER_ONLY !== 'true' || Boolean(env.ADMIN_GOOGLE_SUB && account?.sub === env.ADMIN_GOOGLE_SUB));
+}
+
+function studioCheckoutOpen(env, config, account) {
+  return Boolean(config && config.mode === 'prod' && config.studioProduct && checkoutOpen(env, config, account, config.studioProduct));
 }
 
 export function publicPaymentConfiguration(env, account) {
   const mode = env.WAFFO_ENV === 'prod' ? 'prod' : env.WAFFO_ENV === 'test' ? 'test' : 'disabled';
   const config = paymentConfig(env, mode);
-  const enabled = Boolean(config && env.ACCOUNTS_DB && env.WAFFO_MERCHANT_ID && env.WAFFO_PRIVATE_KEY &&
-    (mode === 'test' || (env.WAFFO_LIVE_CHECKOUT_ENABLED === 'true' && /^PROD_[A-Za-z0-9]+$/.test(config.product || '') && config.product !== TEST_PRODUCT &&
-      (env.WAFFO_LIVE_CHECKOUT_OWNER_ONLY !== 'true' || (env.ADMIN_GOOGLE_SUB && account?.sub === env.ADMIN_GOOGLE_SUB)))));
-  return {mode, checkoutEnabled: enabled};
+  return {mode, checkoutEnabled: checkoutOpen(env, config, account, config?.product)};
 }
 
-export function createTestCheckout(request, env, account, clientOverride) { return createCheckout(request, env, account, 'test', clientOverride); }
-export function createLiveCheckout(request, env, account, clientOverride) { return createCheckout(request, env, account, 'prod', clientOverride); }
+// Access state for the signed-in Production studio visitor. A completed order
+// for the studio product unlocks the studio; a refunded order (status flips to
+// 'refunded' once refunds cover the charge) locks it again. Voluntary support
+// orders never unlock anything.
+export async function studioEntitlements(env, account) {
+  const mode = env.WAFFO_ENV === 'prod' ? 'prod' : env.WAFFO_ENV === 'test' ? 'test' : 'disabled';
+  const config = paymentConfig(env, mode);
+  const price = {currency: STUDIO_PRICE.currency, amountMinor: STUDIO_PRICE.amountMinor};
+  if (!env.ACCOUNTS_DB || !account?.sub) return {unlocked: false, checkoutEnabled: false, price};
+  if (config?.mode === 'prod' && config.studioProduct) {
+    const order = await env.ACCOUNTS_DB.prepare(
+      `SELECT id, created_at, updated_at FROM orders
+       WHERE user_id = ? AND provider = 'waffo-prod' AND product_id = ? AND status = 'completed'
+       ORDER BY created_at ASC LIMIT 1`
+    ).bind(account.sub, config.studioProduct).first();
+    if (order) return {unlocked: true, checkoutEnabled: false, price, orderId: order.id, purchasedAt: order.updated_at || order.created_at};
+  }
+  return {unlocked: false, checkoutEnabled: studioCheckoutOpen(env, config, account), price};
+}
 
-async function createCheckout(request, env, account, mode, clientOverride) {
+export function createTestCheckout(request, env, account, clientOverride) { return createCheckout(request, env, account, 'test', clientOverride, 'support'); }
+export function createLiveCheckout(request, env, account, clientOverride) { return createCheckout(request, env, account, 'prod', clientOverride, 'support'); }
+export function createStudioCheckout(request, env, account, clientOverride) { return createCheckout(request, env, account, 'prod', clientOverride, 'studio'); }
+
+async function createCheckout(request, env, account, mode, clientOverride, kind) {
   if (request.method !== 'POST') return response({error: 'Method not allowed'}, 405);
   if (request.headers.get('Origin') !== new URL(request.url).origin) return response({error: 'Forbidden'}, 403);
   if (!account?.sub) return response({error: 'Sign in required'}, 401);
   const config = paymentConfig(env, mode);
-  if (mode === 'prod' && env.WAFFO_LIVE_CHECKOUT_OWNER_ONLY === 'true' && (!env.ADMIN_GOOGLE_SUB || account.sub !== env.ADMIN_GOOGLE_SUB)) return response({error:'Checkout is not configured'}, 503);
-  if (!config || !env.ACCOUNTS_DB || !env.WAFFO_MERCHANT_ID || !env.WAFFO_PRIVATE_KEY || (mode === 'prod' && (env.WAFFO_LIVE_CHECKOUT_ENABLED !== 'true' || !/^PROD_[A-Za-z0-9]+$/.test(config.product || '') || config.product === TEST_PRODUCT))) {
+  const studio = kind === 'studio';
+  if (!config || !env.ACCOUNTS_DB || !env.WAFFO_MERCHANT_ID || !env.WAFFO_PRIVATE_KEY) {
     return response({error: 'Checkout is not configured'}, 503);
   }
+  const product = studio ? config.studioProduct : config.product;
+  const open = studio ? studioCheckoutOpen(env, config, account) : checkoutOpen(env, config, account, product);
+  if (!open || !product) return response({error: 'Checkout is not configured'}, 503);
   const orderId = crypto.randomUUID();
   const db = env.ACCOUNTS_DB;
   await db.prepare(
-    `INSERT INTO orders (id, user_id, provider, currency, amount_minor, status)
-     VALUES (?, ?, ?, 'USD', NULL, 'pending')`
-  ).bind(orderId, account.sub, config.provider).run();
+    `INSERT INTO orders (id, user_id, provider, product_id, currency, amount_minor, status)
+     VALUES (?, ?, ?, ?, 'USD', NULL, 'pending')`
+  ).bind(orderId, account.sub, config.provider, product).run();
   try {
     const client = clientOverride || new WaffoPancake({merchantId: env.WAFFO_MERCHANT_ID, privateKey: env.WAFFO_PRIVATE_KEY});
     const result = await client.checkout.createSession({
-      productId: config.product,
+      productId: product,
       currency: 'USD',
       orderMerchantExternalId: orderId,
-      metadata: {localOrderId: orderId},
-      successUrl: new URL('/account?payment=returned', request.url).href,
+      metadata: {localOrderId: orderId, offer: studio ? 'production-studio' : 'support-project'},
+      successUrl: new URL(studio ? '/production-studio?payment=returned' : '/account?payment=returned', request.url).href,
     });
     const checkoutUrl = new URL(result.checkoutUrl);
     const allowedHosts = new Set(['pancake.waffo.ai', 'checkout.waffo.ai']);
@@ -74,7 +119,9 @@ async function createCheckout(request, env, account, mode, clientOverride) {
     }
     await db.prepare('UPDATE orders SET checkout_session_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
       .bind(result.sessionId, orderId).run();
-    await recordSiteEvent(db, 'checkout_started', {plan_id: config.product, offer_id: 'support-project', order_id: orderId, provider: config.provider}, `checkout_started:${config.provider}:${orderId}`);
+    await recordSiteEvent(db, 'checkout_started', {
+      plan_id: product, offer_id: studio ? 'production-studio' : 'support-project', order_id: orderId, provider: config.provider,
+    }, `checkout_started:${config.provider}:${orderId}`, studio ? STUDIO_PATH : '/account');
     return response({checkoutUrl: checkoutUrl.href});
   } catch {
     await db.prepare("UPDATE orders SET status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'")
@@ -108,7 +155,7 @@ async function receiveWebhook(request, env, mode, verifier) {
   if (!orderId || !data.orderId || data.currency !== 'USD' || (amount != null && !/^\d{1,9}(\.\d{1,2})?$/.test(amount))) {
     return response({error: 'Incomplete payment data'}, 400);
   }
-  const order = await env.ACCOUNTS_DB.prepare('SELECT id, provider_order_id FROM orders WHERE id = ? AND provider = ?').bind(orderId, config.provider).first();
+  const order = await env.ACCOUNTS_DB.prepare('SELECT id, provider_order_id, product_id FROM orders WHERE id = ? AND provider = ?').bind(orderId, config.provider).first();
   if (!order) return response({error: 'Order not found'}, 503);
   if (order.provider_order_id && order.provider_order_id !== data.orderId) return response({error: 'Order mismatch'}, 409);
   if (isRefund && (!order.provider_order_id || amount == null)) return response({error: 'Refund requires completed order and amount'}, 503);
@@ -130,7 +177,9 @@ async function receiveWebhook(request, env, mode, verifier) {
     ).bind(data.orderId, amountMinor, orderId, data.orderId, event.eventType, event.eventId, orderId);
   await env.ACCOUNTS_DB.batch([record, update]);
   const amountProps = amountMinor == null ? {} : {amount_minor: amountMinor};
-  if (isRefund) await recordSiteEvent(env.ACCOUNTS_DB, 'refund', {order_id: orderId, provider: config.provider, ...amountProps}, `refund:${config.provider}:${event.eventId}`);
-  else await recordSiteEvent(env.ACCOUNTS_DB, 'purchase', {order_id: orderId, provider: config.provider, ...amountProps}, `purchase:${config.provider}:${event.eventId}`);
+  const productProp = order.product_id ? {product_id: order.product_id} : {};
+  const studio = order.product_id && order.product_id === config.studioProduct;
+  if (isRefund) await recordSiteEvent(env.ACCOUNTS_DB, 'refund', {order_id: orderId, provider: config.provider, ...amountProps, ...productProp}, `refund:${config.provider}:${event.eventId}`, studio ? STUDIO_PATH : '/account');
+  else await recordSiteEvent(env.ACCOUNTS_DB, 'purchase', {order_id: orderId, provider: config.provider, ...amountProps, ...productProp}, `purchase:${config.provider}:${event.eventId}`, studio ? STUDIO_PATH : '/account');
   return response({received: true});
 }
