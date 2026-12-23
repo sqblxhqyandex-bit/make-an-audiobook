@@ -1,4 +1,4 @@
-importScripts('/model-delivery.js', '/generation-checkpoints.js?v=1');
+importScripts('/model-delivery.js?v=20261223c', '/generation-checkpoints.js?v=1');
 let model;
 let reportedPercent = -1;
 let failureStep = 'preparing';
@@ -94,7 +94,7 @@ self.onmessage = async ({data}) => {
       } else {
         if (!library) {
           failureStep = 'loading_kokoro';
-          library = await import('./kokoro-candidate.js');
+          library = await import('./kokoro-candidate.js?v=20261223c');
         }
         const {KokoroTTS, TextSplitterStream, env} = library;
         env.wasmPaths = new URL('/runtime/ort-3.5.1/', self.location.origin).href;

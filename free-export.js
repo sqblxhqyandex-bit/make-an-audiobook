@@ -355,7 +355,7 @@ button.onclick = async () => {
       unsupported.workerStep = 'init';
       throw unsupported;
     }
-    worker ??= new Worker('/free-export-worker.js?v=20261209b&settings=progress-1');
+    worker ??= new Worker('/free-export-worker.js?v=20261223c&settings=progress-1');
     const zip = await new Promise((resolve, reject) => {
       cancelButton.onclick = () => {
         const canceled = new Error('generation_cancelled');

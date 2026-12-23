@@ -353,7 +353,7 @@
   async function synthesize(items,onMessage,cancelId){
     const cloud=cloudOn();
     if(cloud && !cloudVoiceId() && !(await ensureCloudVoice()))throw cloudFailure('failed');
-    worker??=new Worker('/narration-worker.js?v=20261223b');
+    worker??=new Worker('/narration-worker.js?v=20261223c');
     const current=worker;
     return new Promise((resolve,reject)=>{
       let settled=false;

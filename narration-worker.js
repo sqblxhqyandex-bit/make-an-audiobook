@@ -1,6 +1,6 @@
 importScripts('/dialogue-rules.js?v=9fb771fb776f');
 importScripts('/failure-reasons.js?v=20261215a');
-importScripts('/model-delivery.js', '/generation-checkpoints.js?v=c051a43e506b');
+importScripts('/model-delivery.js?v=20261223c', '/generation-checkpoints.js?v=c051a43e506b');
 importScripts('/cloud-speech.js?v=20261216b');
 let model;
 let failureStep = 'init';
@@ -124,7 +124,7 @@ self.onmessage = async ({data}) => {
           }
           failureStep='worker';
         }else{
-        if (!library) library = await import('./kokoro-candidate.js');
+        if (!library) library = await import('./kokoro-candidate.js?v=20261223c');
         const {KokoroTTS, env} = library;
         env.wasmPaths = new URL('/runtime/ort-3.5.1/', self.location.origin).href;
         if (!model) {
