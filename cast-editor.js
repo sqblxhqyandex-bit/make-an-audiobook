@@ -2,14 +2,13 @@
 (() => {
   const $ = id => document.getElementById(id);
   const CAST = window.AudiobookCast;
-  const ROLES = CAST.ROLES;
-  const ROLE_LABEL = Object.fromEntries(ROLES.map(role => [role.id, role.label]));
   const ROW_CHUNK = 120;
   const WORKER_SRC = '/narration-worker.js?v=20261223c';
 
   let book = null;
   const casts = new Map();
   let engine = 'fast';
+  let characters = CAST.defaultCharacters();
   let voices = {};
   let current = 0;
   let filter = 'all';
@@ -52,40 +51,175 @@
   const voiceList = () => window.AudiobookModes.voices(engine);
   const voiceLabel = id => voiceList().find(([value]) => value === id)?.[1] || id;
   const genderOf = id => /^[ab]m_/.test(id) ? 'male' : /^[ab]f_/.test(id) ? 'female' : '';
+  const charOf = id => characters.find(character => character.id === id) || {id, tag: '?', name: id};
+  const charName = id => charOf(id).name || charOf(id).label || id;
 
-  function fillVoices() {
+  function defaultVoices() {
+    const defaults = window.AudiobookDialogue.voices(engine, 'af_heart');
+    return {Narrator: defaults.Narrator, 'Male dialogue': defaults['Male dialogue'], 'Female dialogue': defaults['Female dialogue']};
+  }
+
+  function renderCharacters() {
+    const container = $('cast-characters');
+    if (!container) return;
+    container.replaceChildren();
     const list = voiceList();
-    for (const [id, gender] of [['cast-voice-narrator', ''], ['cast-voice-male', 'male'], ['cast-voice-female', 'female']]) {
-      const select = $(id);
-      const keep = select.value || voices[id === 'cast-voice-male' ? 'Male dialogue' : id === 'cast-voice-female' ? 'Female dialogue' : 'Narrator'];
-      select.replaceChildren();
-      for (const [value, label] of list) {
-        if (gender && genderOf(value) !== gender) continue;
-        select.add(new Option(label, value));
+    const used = new Set(Object.values(voices));
+    for (const character of characters) {
+      const row = element('div', {class: 'cast-character-row', 'data-character': character.id, 'data-kind': character.builtin ? character.id : 'custom'});
+      const top = element('div', {class: 'cast-character-main'});
+      if (character.builtin) {
+        top.append(element('strong', {class: 'cast-character-name', text: character.name}));
+      } else {
+        const input = element('input', {type: 'text', class: 'cast-character-name-input', value: character.name, maxlength: '40', 'aria-label': 'Name for character tag ' + character.tag, autocomplete: 'off'});
+        input.onchange = () => {
+          const next = CAST.cleanName(input.value);
+          if (!next) {input.value = character.name; status('Type a name for this character.', 'cast-row-status'); return;}
+          if (characters.some(other => other.id !== character.id && other.name.toLowerCase() === next.toLowerCase())) {input.value = character.name; status('Another character is already named ' + next + '.', 'cast-row-status'); return;}
+          character.name = next;
+          applyCharacterNamesToCasts();
+          renderRows();
+          renderSpeakers();
+          status('Renamed character to ' + next + '.', 'cast-row-status');
+          __track('cast_edit', {origin: 'character', voice: 'rename'});
+        };
+        input.onkeydown = event => {if (event.key === 'Enter') {event.preventDefault(); input.blur();}};
+        top.append(input);
       }
-      if ([...select.options].some(option => option.value === keep)) select.value = keep;
+      const select = element('select', {'aria-label': 'Voice for ' + character.name});
+      let choices = list;
+      if (character.id === 'Male dialogue') choices = list.filter(([id]) => genderOf(id) === 'male');
+      else if (character.id === 'Female dialogue') choices = list.filter(([id]) => genderOf(id) === 'female');
+      if (!choices.length) choices = list;
+      for (const [id, label] of choices) select.add(new Option(label, id));
+      if (!voices[character.id] || ![...select.options].some(option => option.value === voices[character.id])) {
+        const fallback = choices.find(([id]) => !used.has(id)) || choices[0];
+        voices[character.id] = fallback[0];
+        used.add(fallback[0]);
+      }
+      select.value = voices[character.id];
+      select.onchange = () => {
+        voices[character.id] = select.value;
+        used.add(select.value);
+        status(character.name + ' now uses ' + voiceLabel(select.value) + '.', 'cast-row-status');
+        __track('cast_edit', {origin: 'character', voice: character.builtin ? character.id : 'custom'});
+      };
+      top.append(select);
+      if (!character.builtin) {
+        const remove = element('button', {type: 'button', class: 'text-button cast-character-remove', text: 'Remove'});
+        remove.onclick = () => removeCharacter(character.id);
+        top.append(remove);
+      }
+      row.append(element('span', {class: 'cast-badge', text: character.tag, 'aria-hidden': 'true'}), top);
+      container.append(row);
     }
   }
 
   function resetVoices() {
-    const defaults = window.AudiobookDialogue.voices(engine, $('cast-voice-narrator').value || 'af_heart');
-    voices = {Narrator: defaults.Narrator, 'Male dialogue': defaults['Male dialogue'], 'Female dialogue': defaults['Female dialogue']};
-    $('cast-voice-narrator').value = voices.Narrator;
-    $('cast-voice-male').value = voices['Male dialogue'];
-    $('cast-voice-female').value = voices['Female dialogue'];
+    voices = defaultVoices();
+    renderCharacters();
   }
 
-  function readVoices() {
-    voices = {
-      Narrator: $('cast-voice-narrator').value,
-      'Male dialogue': $('cast-voice-male').value,
-      'Female dialogue': $('cast-voice-female').value,
-    };
+  // Keep every chosen voice that exists in the new mode; replace the rest with
+  // that role's default (or an unused voice for a custom character).
+  function remapVoices() {
+    const allowed = new Set(voiceList().map(([id]) => id));
+    const defaults = defaultVoices();
+    const used = new Set();
+    const next = {};
+    for (const character of characters) {
+      let voice = voices[character.id];
+      if (!allowed.has(voice)) {
+        if (character.id === 'Narrator') voice = defaults.Narrator;
+        else if (character.id === 'Male dialogue') voice = defaults['Male dialogue'];
+        else if (character.id === 'Female dialogue') voice = defaults['Female dialogue'];
+        else voice = (voiceList().find(([id]) => !used.has(id)) || [defaults.Narrator])[0];
+      }
+      next[character.id] = voice;
+      used.add(voice);
+    }
+    voices = next;
+    renderCharacters();
+  }
+
+  function applyCharacterNames(segments) {
+    for (const segment of segments || []) {
+      if (segment.manual || !segment.dialogue || !segment.speaker) continue;
+      const match = characters.find(character => !character.builtin && character.name.toLowerCase() === segment.speaker.trim().toLowerCase());
+      if (match) segment.voiceType = match.id;
+    }
+  }
+
+  function applyCharacterNamesToCasts() {
+    for (const entry of casts.values()) applyCharacterNames(entry.segments);
+  }
+
+  function addCharacter() {
+    const input = $('cast-new-character');
+    const name = CAST.cleanName(input?.value);
+    if (!name) {
+      status('Type a character name first.', 'cast-row-status');
+      input?.focus();
+      return;
+    }
+    if (characters.some(character => character.name.toLowerCase() === name.toLowerCase())) {
+      status('A character named ' + name + ' already exists.', 'cast-row-status');
+      input?.focus();
+      return;
+    }
+    const tag = CAST.nextTag(characters);
+    const list = voiceList();
+    const used = new Set(Object.values(voices));
+    const voice = (list.find(([id]) => !used.has(id)) || [voices.Narrator || list[0][0]])[0];
+    characters.push({id: tag, tag, name, builtin: false});
+    voices[tag] = voice;
+    let assigned = 0;
+    for (const entry of casts.values()) {
+      for (const segment of entry.segments || []) {
+        if (!segment.manual && segment.dialogue && segment.speaker && segment.speaker.trim().toLowerCase() === name.toLowerCase()) {
+          segment.voiceType = tag;
+          assigned++;
+        }
+      }
+    }
+    if (input) input.value = '';
+    undoStack = [];
+    redoStack = [];
+    renderCharacters();
+    renderRows();
+    renderStats();
+    renderSpeakers();
+    updateHistoryButtons();
+    status('Added ' + name + ' (' + tag + ') with ' + voiceLabel(voice) + (assigned ? '. ' + assigned + ' existing line(s) by that speaker now use this character.' : '. Pick this character on any line to use it.'), 'cast-row-status');
+    __track('cast_edit', {origin: 'character', voice: 'custom'});
+  }
+
+  function removeCharacter(id) {
+    const character = charOf(id);
+    if (character.builtin) return;
+    let moved = 0;
+    for (const entry of casts.values()) {
+      for (const segment of entry.segments || []) {
+        if (segment.voiceType === id) {segment.voiceType = 'Narrator'; moved++;}
+      }
+    }
+    characters = characters.filter(item => item.id !== id);
+    delete voices[id];
+    undoStack = [];
+    redoStack = [];
+    renderCharacters();
+    renderRows();
+    renderStats();
+    renderSpeakers();
+    updateHistoryButtons();
+    status('Removed ' + character.name + '.' + (moved ? ' ' + moved + ' line(s) were set back to Narrator.' : ''), 'cast-row-status');
+    __track('cast_edit', {origin: 'character', voice: 'remove'});
   }
 
   function analyze(index) {
     if (casts.has(index)) return casts.get(index);
     const entry = {segments: CAST.detect(book.chapters[index].text)};
+    applyCharacterNames(entry.segments);
     casts.set(index, entry);
     return entry;
   }
@@ -191,22 +325,22 @@
       body.append(element('p', {class: 'cast-speaker', text: segment.speaker + (segment.cue === 'ambiguous' ? ' · gender not stated' : '')}));
     }
     const select = element('select', {'aria-label': 'Voice for passage ' + (position + 1)});
-    for (const role of ROLES) select.add(new Option(role.label, role.id));
+    for (const character of characters) select.add(new Option(character.name, character.id));
     select.value = segment.voiceType;
     select.onchange = () => {
       pushHistory();
       segment.voiceType = select.value;
       segment.manual = true;
       row.dataset.voice = select.value;
-      row.querySelector('.cast-badge').textContent = CAST.tagOf(segment.voiceType);
+      row.querySelector('.cast-badge').textContent = CAST.tagFor(characters, segment.voiceType);
       renderStats();
       renderSpeakers();
       updateHistoryButtons();
-      __track('cast_edit', {origin: 'line', voice: select.value});
+      __track('cast_edit', {origin: 'line', voice: CAST.isBuiltin(select.value) ? select.value : 'custom'});
     };
     const play = element('button', {type: 'button', class: 'text-button cast-play', text: '\u25b6', 'aria-label': 'Play passage ' + (position + 1)});
     play.onclick = () => playPassage(segment, play);
-    row.append(element('span', {class: 'cast-badge', text: CAST.tagOf(segment.voiceType), 'aria-hidden': 'true'}), body, select, play);
+    row.append(element('span', {class: 'cast-badge', text: CAST.tagFor(characters, segment.voiceType), 'aria-hidden': 'true'}), body, select, play);
     return row;
   }
 
@@ -228,14 +362,12 @@
     $('cast-speakers-wrap').hidden = !rows.length;
     if (!rows.length) return;
     for (const row of rows) {
-      const tally = [];
-      if (row.male) tally.push(row.male + ' male');
-      if (row.female) tally.push(row.female + ' female');
-      if (row.narrator) tally.push(row.narrator + ' narrator');
+      const tally = Object.entries(row.voices || {}).sort((a, b) => b[1] - a[1]).map(([id, count]) => charName(id) + ' ' + count);
       const select = element('select', {'aria-label': 'Voice for ' + row.name});
-      for (const role of ROLES) select.add(new Option(role.label, role.id));
+      for (const character of characters) select.add(new Option(character.name, character.id));
       const majority = row.female >= row.male ? 'Female dialogue' : 'Male dialogue';
-      select.value = row.narrator > Math.max(row.male, row.female) ? 'Narrator' : majority;
+      const dominant = Object.entries(row.voices || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+      select.value = dominant || (row.narrator > Math.max(row.male, row.female) ? 'Narrator' : majority);
       select.onchange = () => {
         pushHistory();
         const next = select.value;
@@ -246,8 +378,8 @@
         renderRows();
         renderStats();
         updateHistoryButtons();
-        status('Updated ' + row.name + ' to ' + ROLE_LABEL[next].toLowerCase() + '. Lines you edited yourself were kept.', 'cast-row-status');
-        __track('cast_edit', {origin: 'speaker', voice: next});
+        status('Updated ' + row.name + ' to ' + charName(next) + '. Lines you edited yourself were kept.', 'cast-row-status');
+        __track('cast_edit', {origin: 'speaker', voice: CAST.isBuiltin(next) ? next : 'custom'});
       };
       container.append(element('div', {class: 'cast-speaker-row'}, [
         element('span', {class: 'cast-speaker-name', text: row.name}),
@@ -313,6 +445,8 @@
 
   function loadBook(value, origin) {
     book = value;
+    characters = CAST.defaultCharacters();
+    resetVoices();
     $('cast-import').classList.add('is-loaded');
     $('cast-change-row').hidden = false;
     book.chapters.forEach(chapter => {chapter.selected = !chapter.supplementary;});
@@ -330,6 +464,35 @@
     __track('cast_open', {origin, chapters: book.chapters.length, engine});
   }
 
+  // Apply the characters and voices from a .cast script (v1 or v2). Returns an
+  // extra note when the narration mode had to change to keep the declared voices.
+  function resolveParsedCast(parsed) {
+    const builtins = CAST.defaultCharacters();
+    const incoming = (parsed.characters && parsed.characters.length ? parsed.characters : builtins).map(character => ({...character}));
+    characters = builtins.map(base => incoming.find(character => character.id === base.id) || base);
+    for (const character of incoming) if (!CAST.isBuiltin(character.id) && !characters.some(item => item.id === character.id)) characters.push(character);
+    const declared = parsed.voices || {};
+    const fastIds = new Set(window.AudiobookModes.voices('fast').map(([id]) => id));
+    let engineNote = '';
+    if (Object.values(declared).some(id => id && !fastIds.has(id)) && engine !== 'enhanced') {
+      engine = 'enhanced';
+      $('cast-engine').value = 'enhanced';
+      engineNote = ' Narration mode was switched to Enhanced to keep the voices in this script.';
+    }
+    const allowed = new Set(voiceList().map(([id]) => id));
+    const defaults = defaultVoices();
+    const next = {};
+    for (const character of characters) {
+      const wanted = declared[character.id];
+      if (wanted && allowed.has(wanted)) next[character.id] = wanted;
+      else if (character.builtin) next[character.id] = defaults[character.id];
+      else next[character.id] = (voiceList().find(([id]) => !Object.values(next).includes(id)) || [defaults.Narrator])[0];
+    }
+    voices = next;
+    renderCharacters();
+    return engineNote;
+  }
+
   async function openCastFile(file) {
     const hadBook = !!book;
     if (!book) status('Reading the edited script…');
@@ -337,6 +500,8 @@
       const parsed = CAST.parse(await file.text());
       if (!parsed.chapters.length) throw new Error('No readable passages were found in this file.');
       let note = parsed.warnings.join(' ');
+      const engineNote = resolveParsedCast(parsed);
+      if (engineNote) note += engineNote;
       if (!book) {
         book = {
           title: parsed.meta.title || file.name.replace(/\.cast(\.txt)?$/i, ''),
@@ -345,7 +510,7 @@
           chapters: parsed.chapters.map(chapter => ({title: chapter.title, text: chapter.segments.map(segment => segment.text).join(' '), selected: true})),
         };
         casts.clear();
-        parsed.chapters.forEach((chapter, index) => casts.set(index, {segments: chapter.segments}));
+        parsed.chapters.forEach((chapter, index) => casts.set(index, {segments: chapter.segments.map(segment => ({...segment}))}));
         undoStack = [];
         redoStack = [];
         current = 0;
@@ -363,11 +528,6 @@
         openChapter(0);
         note = 'Applied the edited script to ' + applied + ' section(s). ' + note;
       }
-      const settings = CAST.voiceSettings(parsed.meta.voices);
-      if (settings.Narrator) $('cast-voice-narrator').value = settings.Narrator;
-      if (settings['Male dialogue']) $('cast-voice-male').value = settings['Male dialogue'];
-      if (settings['Female dialogue']) $('cast-voice-female').value = settings['Female dialogue'];
-      readVoices();
       status(note.trim(), hadBook ? 'cast-status' : 'cast-import-status');
       __track('cast_open', {origin: hadBook ? 'cast-apply' : 'cast', chapters: parsed.chapters.length, engine});
     } catch (error) {
@@ -407,7 +567,7 @@
       player.src = lineUrl;
       player.hidden = false;
       player.play().catch(() => {});
-      line.textContent = 'Playing this line as ' + ROLE_LABEL[segment.voiceType].toLowerCase() + ' · ' + voiceLabel(voices[segment.voiceType]) + '.';
+      line.textContent = 'Playing this line as ' + charName(segment.voiceType).toLowerCase() + ' · ' + voiceLabel(voices[segment.voiceType]) + '.';
     } catch (error) {
       line.textContent = error.message;
     } finally {
@@ -448,7 +608,6 @@
     }
     setBusy(true);
     canceled = false;
-    readVoices();
     const genStarted = performance.now();
     const genStep = {step: 'cast', path: engine, format: $('cast-format').value, chapters: indices.length};
     __track('generation_started', genStep);
@@ -539,7 +698,7 @@
     try {
       const indices = selectedIndices();
       await analyzeAll(indices);
-      const text = CAST.serialize({book, casts, voiceMap: voices});
+      const text = CAST.serialize({book, casts, characters, voices});
       const blob = new Blob([text], {type: 'text/plain;charset=utf-8'});
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -547,8 +706,8 @@
       link.download = (book.title || 'cast').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 100) + '.cast.txt';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      status('Exported ' + indices.length + ' section(s). Edit the tags in any text editor, then use Open edited .cast to load the file back.');
-      __track('cast_export', {chapters: indices.length, format: 'cast', edited: [...casts.values()].reduce((total, entry) => total + entry.segments.filter(segment => segment.manual).length, 0)});
+      status('Exported ' + indices.length + ' section(s) and ' + characters.length + ' character(s). Edit the tags in any text editor, then use Open edited .cast to load the file back.');
+      __track('cast_export', {chapters: indices.length, format: 'cast', edited: [...casts.values()].reduce((total, entry) => total + entry.segments.filter(segment => segment.manual).length, 0), characters: characters.length});
     } catch (error) {
       status(error.message);
     } finally {
@@ -591,13 +750,21 @@
       book = record.book;
       engine = record.engine === 'enhanced' ? 'enhanced' : 'fast';
       $('cast-engine').value = engine;
-      fillVoices();
-      if (record.voices) {
-        voices = record.voices;
-        $('cast-voice-narrator').value = voices.Narrator;
-        $('cast-voice-male').value = voices['Male dialogue'];
-        $('cast-voice-female').value = voices['Female dialogue'];
-      } else resetVoices();
+      const builtins = CAST.defaultCharacters();
+      const saved = (record.characters && record.characters.length ? record.characters : builtins).map(character => ({...character}));
+      characters = builtins.map(base => saved.find(character => character.id === base.id) || base)
+        .concat(saved.filter(character => !CAST.isBuiltin(character.id)));
+      const defaults = defaultVoices();
+      const allowed = new Set(voiceList().map(([id]) => id));
+      const incoming = record.voices || {};
+      voices = {};
+      for (const character of characters) {
+        const wanted = incoming[character.id];
+        voices[character.id] = wanted && allowed.has(wanted) ? wanted
+          : character.builtin ? defaults[character.id]
+          : (voiceList().find(([id]) => !Object.values(voices).includes(id)) || [defaults.Narrator])[0];
+      }
+      renderCharacters();
       if (record.speed) $('cast-speed').value = String(record.speed);
       casts.clear();
       for (const entry of record.casts || []) casts.set(entry.index, {segments: entry.segments});
@@ -689,12 +856,12 @@
     };
     $('cast-engine').onchange = () => {
       engine = $('cast-engine').value;
-      fillVoices();
-      resetVoices();
+      remapVoices();
     };
-    for (const id of ['cast-voice-narrator', 'cast-voice-male', 'cast-voice-female']) {
-      $(id).onchange = readVoices;
-    }
+    $('cast-add-character').onclick = addCharacter;
+    $('cast-new-character')?.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {event.preventDefault(); addCharacter();}
+    });
     $('cast-format').onchange = () => {
       $('cast-podcast-options').hidden = $('cast-format').value !== 'podcast';
     };
@@ -718,7 +885,7 @@
       updateHistoryButtons();
       const same = document.querySelector('#cast-rows .cast-row[data-position="' + row.dataset.position + '"]');
       same?.focus();
-      status('Line ' + (Number(row.dataset.position) + 1) + ' set to ' + ROLE_LABEL[segment.voiceType].toLowerCase() + '.', 'cast-row-status');
+      status('Line ' + (Number(row.dataset.position) + 1) + ' set to ' + charName(segment.voiceType).toLowerCase() + '.', 'cast-row-status');
       __track('cast_edit', {origin: 'key', voice: segment.voiceType});
     });
     window.addEventListener('pagehide', () => {
@@ -734,7 +901,6 @@
 
   async function start() {
     wire();
-    fillVoices();
     resetVoices();
     $('cast-speed').value = '1';
     $('cast-format').value = 'zip';

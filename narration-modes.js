@@ -6,7 +6,7 @@ const FAST_SAMPLED=new Set(['af_heart','am_puck','bf_isabella','bm_fable']);
 window.AudiobookModes={
  default:'fast',voices:mode=>mode==='enhanced'?ENHANCED:FAST,
  label:mode=>mode==='enhanced'?'Enhanced · Kokoro':'Fast · default',
- note:mode=>mode==='enhanced'?'16 English voices (US and UK, male and female). About 92 MB on first use. Downloads more and generates much more slowly than Fast. Choose this mode for its additional voices. Both modes are free.':'4 English voices: American and British, male and female. About 9 MB on first use, plus the speech runtime. All four share one model download. Fast is the default; both modes are free.',
+ note:mode=>mode==='enhanced'?'16 English voices (US and UK, male and female). About 92 MB on first use. Much slower than Fast: on phones it can take many times the listening length, so use Fast for long books on mobile; Enhanced is recommended on a desktop. Choose this mode for its additional voices. Both modes are free.':'4 English voices: American and British, male and female. About 9 MB on first use, plus the speech runtime. All four share one model download. Fast is the default; both modes are free.',
  hasSample:(mode,voice)=>(mode==='enhanced'?ENHANCED_SAMPLED:FAST_SAMPLED).has(voice),
  sample:(mode,voice)=>{const at=mode==='enhanced'?ENHANCED_SAMPLED:FAST_SAMPLED;return at.has(voice)?(mode==='enhanced'?'/samples/voices/':'/samples/fast/')+voice+'.mp3':'';}
 };
