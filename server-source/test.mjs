@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {generateKeyPairSync, createSign} from 'node:crypto';
 import {verifyWebhook} from '@waffo/pancake-ts';
-import {createTestCheckout, receiveTestWebhook, createLiveCheckout, receiveLiveWebhook, createStudioCheckout, publicPaymentConfiguration, studioEntitlements} from './waffo.mjs';
+import {createTestCheckout, receiveTestWebhook, createLiveCheckout, receiveLiveWebhook, createStudioCheckout, publicPaymentConfiguration, studioEntitlements, recordStudioUsage} from './waffo.mjs';
 import {handleAccountRequest} from './accounts.mjs';
 
 const requests = [];
@@ -152,5 +152,20 @@ const studioPurchase = requests.findLast(item => item.sql.includes('INSERT OR IG
 assert.equal(JSON.parse(studioPurchase.values[3]).product_id, 'PROD_StudioExample');
 assert.equal(studioPurchase.values[2], '/production-studio');
 assert.equal(JSON.parse(studioPurchase.values[3]).offer_id, 'production-studio');
+
+// A completed studio generation marks the order as used, tied to its owner.
+studioOrder = {id:'order-studio', created_at:'2026-12-23 10:00:00', updated_at:'2026-12-23 10:00:05'};
+assert.deepEqual(await recordStudioUsage(studioEnv, customer, 'order-studio'), {recorded: true});
+const usageInsert = requests.findLast(item => item.sql.includes('INSERT INTO studio_usage'));
+assert.equal(usageInsert.values[0], 'order-studio');
+assert.equal(usageInsert.values[1], 'customer');
+const usageOrderCheck = requests.findLast(item => item.sql.includes('FROM orders') && item.sql.includes('AND user_id = ?'));
+assert.deepEqual(usageOrderCheck.values, ['order-studio', 'customer', 'PROD_StudioExample']);
+assert.deepEqual(await recordStudioUsage(studioEnv, customer, ''), {recorded: false});
+assert.deepEqual(await recordStudioUsage(studioEnv, customer, null), {recorded: false});
+assert.deepEqual(await recordStudioUsage({...studioEnv, ACCOUNTS_DB: undefined}, customer, 'order-studio'), {recorded: false});
+assert.deepEqual(await recordStudioUsage(liveEnv, customer, 'order-studio'), {recorded: false});
+assert.deepEqual(await recordStudioUsage({...studioEnv, WAFFO_LIVE_STUDIO_PRODUCT_ID: undefined}, customer, 'order-studio'), {recorded: false});
 studioOrder = null;
+assert.deepEqual(await recordStudioUsage(studioEnv, customer, 'order-unknown'), {recorded: false});
 console.log('PASS account access, studio checkout/entitlements, RSA signature and event scope');

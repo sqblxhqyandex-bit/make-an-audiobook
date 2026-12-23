@@ -2233,6 +2233,24 @@ async function studioEntitlements(env, account) {
   }
   return { unlocked: false, checkoutEnabled: studioCheckoutOpen(env, config, account), price };
 }
+async function recordStudioUsage(env, account, orderId) {
+  const id = typeof orderId === "string" ? orderId.trim() : "";
+  if (!env.ACCOUNTS_DB || !account?.sub || !id || id.length > 120) return { recorded: false };
+  const mode = env.WAFFO_ENV === "prod" ? "prod" : env.WAFFO_ENV === "test" ? "test" : "disabled";
+  const config = paymentConfig(env, mode);
+  if (!config || config.mode !== "prod" || !config.studioProduct) return { recorded: false };
+  const order = await env.ACCOUNTS_DB.prepare(
+    `SELECT id FROM orders
+     WHERE id = ? AND user_id = ? AND provider = 'waffo-prod' AND product_id = ? AND status = 'completed'`
+  ).bind(id, account.sub, config.studioProduct).first();
+  if (!order) return { recorded: false };
+  await env.ACCOUNTS_DB.prepare(
+    `INSERT INTO studio_usage (order_id, user_id, first_used_at, last_used_at)
+     VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+     ON CONFLICT(order_id) DO UPDATE SET last_used_at = CURRENT_TIMESTAMP`
+  ).bind(id, account.sub).run();
+  return { recorded: true };
+}
 function createTestCheckout(request, env, account, clientOverride) {
   return createCheckout(request, env, account, "test", clientOverride, "support");
 }
@@ -2723,6 +2741,18 @@ var worker_default = {
         if (!account) return Response.json({ error: "Sign in required" }, { status: 401, headers: { "Cache-Control": "no-store" } });
         await saveSignedInUser(env.ACCOUNTS_DB, account);
         return Response.json(await studioEntitlements(env, account), { headers: { "Cache-Control": "no-store" } });
+      }
+      if (url.pathname === "/api/account/studio-usage") {
+        if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405, headers: { "Allow": "POST", "Cache-Control": "no-store" } });
+        if (!account) return Response.json({ error: "Sign in required" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+        if (request.headers.get("Origin") !== url.origin) return Response.json({ error: "Forbidden" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+        await saveSignedInUser(env.ACCOUNTS_DB, account);
+        let body = null;
+        try {
+          body = await request.json();
+        } catch {
+        }
+        return Response.json(await recordStudioUsage(env, account, body && body.orderId), { headers: { "Cache-Control": "no-store" } });
       }
       if (url.pathname === "/api/waffo/studio-checkout") {
         if (account) await saveSignedInUser(env.ACCOUNTS_DB, account);

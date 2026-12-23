@@ -231,6 +231,24 @@
     return false;
   }
 
+  // Mark the paid order as used on the server when a generation starts. The
+  // row powers the refund rule (unused purchases only); a failed report never
+  // blocks local generation and is retried on the next run.
+  let useReported = false;
+  function reportStudioUse() {
+    if (useReported || !gate.orderId) return;
+    useReported = true;
+    try {
+      fetch('/api/account/studio-usage', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({orderId: gate.orderId}),
+        credentials: 'same-origin',
+        keepalive: true,
+      }).then(response => { if (!response.ok) useReported = false; }).catch(() => { useReported = false; });
+    } catch { useReported = false; }
+  }
+
   function initGate() {
     const returned = new URLSearchParams(location.search).get('payment') === 'returned';
     return returned ? checkReturned(0) : refreshGate();
@@ -940,6 +958,7 @@
     saveProjectNow();
     const started = performance.now();
     const step = {step: 'studio', path: engine, chapters: chapters.length};
+    reportStudioUse();
     track('task_start', step);
     try {
       const blob = await runWorker(items, percent => { $('studio-progress').value = percent; });

@@ -81,6 +81,29 @@ export async function studioEntitlements(env, account) {
   return {unlocked: false, checkoutEnabled: studioCheckoutOpen(env, config, account), price};
 }
 
+// Marks a paid studio order as used once its account starts a generation. The
+// browser calls this through POST /api/account/studio-usage; only the owner of
+// a completed studio order can record it. A missing row means the purchase has
+// not generated an audiobook, which is the refund window's condition.
+export async function recordStudioUsage(env, account, orderId) {
+  const id = typeof orderId === 'string' ? orderId.trim() : '';
+  if (!env.ACCOUNTS_DB || !account?.sub || !id || id.length > 120) return {recorded: false};
+  const mode = env.WAFFO_ENV === 'prod' ? 'prod' : env.WAFFO_ENV === 'test' ? 'test' : 'disabled';
+  const config = paymentConfig(env, mode);
+  if (!config || config.mode !== 'prod' || !config.studioProduct) return {recorded: false};
+  const order = await env.ACCOUNTS_DB.prepare(
+    `SELECT id FROM orders
+     WHERE id = ? AND user_id = ? AND provider = 'waffo-prod' AND product_id = ? AND status = 'completed'`
+  ).bind(id, account.sub, config.studioProduct).first();
+  if (!order) return {recorded: false};
+  await env.ACCOUNTS_DB.prepare(
+    `INSERT INTO studio_usage (order_id, user_id, first_used_at, last_used_at)
+     VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+     ON CONFLICT(order_id) DO UPDATE SET last_used_at = CURRENT_TIMESTAMP`
+  ).bind(id, account.sub).run();
+  return {recorded: true};
+}
+
 export function createTestCheckout(request, env, account, clientOverride) { return createCheckout(request, env, account, 'test', clientOverride, 'support'); }
 export function createLiveCheckout(request, env, account, clientOverride) { return createCheckout(request, env, account, 'prod', clientOverride, 'support'); }
 export function createStudioCheckout(request, env, account, clientOverride) { return createCheckout(request, env, account, 'prod', clientOverride, 'studio'); }
