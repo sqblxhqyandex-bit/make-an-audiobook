@@ -56,7 +56,7 @@ async function harness(page) {
   assert.ok(!first.includes('voice-recovery'));
   if (page === 'index.html') {
     assert.ok(html.indexOf("id='workbench'") < html.indexOf("class='home-hero'"));
-    assert.ok(html.includes("class='workbench general-maker'"));
+    assert.match(html,/class='workbench general-maker[^']*'/);
     assert.match(first,/class='work-paste'/);
   }
   const elements = new Map(), listeners = {}, jobs = [], events = [], revoked = [];

@@ -92,6 +92,17 @@
   const engine=()=>cloudOn()?'cloud':mode();
   const engineLabel=()=>cloudOn()?'Cloud · free':AudiobookModes.label(mode());
   const cloudVoiceId=()=>($('cloud-narrator')?.value||'').trim();
+  // Cloud was switched on before the voice catalog finished loading (or the
+  // first catalog request failed). Wait for / retry the catalog and take the
+  // default voice instead of failing a ready-to-run generation.
+  async function ensureCloudVoice(){
+    if(!cloudOn())return false;
+    if(cloudVoiceId())return true;
+    try{await window.AudiobookCloud?.load?.();}catch{}
+    const select=$('cloud-narrator');
+    if(!cloudVoiceId() && select && select.options.length)select.selectedIndex=0;
+    return Boolean(cloudVoiceId());
+  }
   const selectedVoices={fast:'af_heart',enhanced:'af_heart'};let previousMode='fast';
   let recoveryPanel, sampleRequest;
   // The narration worker currently sends the public message rather than the
@@ -275,8 +286,9 @@
     if(!a.paused){a.pause();return;}
     $('book-preview').pause();
     if(cloudOn()){
+      if(!cloudVoiceId()){const note=$('cloud-voice-status');if(note)note.textContent='Loading cloud voices…';await ensureCloudVoice();}
       const id=cloudVoiceId(),note=$('cloud-voice-status');
-      if(!id){if(note)note.textContent='Choose a cloud voice first.';return;}
+      if(!id){if(note)note.textContent='Cloud voices are not available right now. Choose a local English voice instead.';return;}
       clearRecovery();sampleRequest?.abort();const request=sampleRequest=new AbortController();
       const sampleStarted=performance.now();$('play-voice').disabled=true;if(note)note.textContent='Making a cloud voice sample…';
       try{
@@ -321,7 +333,7 @@
   }
   async function synthesize(items,onMessage,cancelId){
     const cloud=cloudOn();
-    if(cloud && !cloudVoiceId())throw cloudFailure('failed');
+    if(cloud && !cloudVoiceId() && !(await ensureCloudVoice()))throw cloudFailure('failed');
     worker??=new Worker('/narration-worker.js?v=20261216b');
     const current=worker;
     return new Promise((resolve,reject)=>{
