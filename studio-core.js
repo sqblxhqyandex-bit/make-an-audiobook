@@ -282,7 +282,10 @@
   }
 
   // Keeps every chosen voice that exists in the current mode, then fills the
-  // remaining characters with that role's default or an unused voice.
+  // remaining characters with that role's default or an unused voice. A voice
+  // the user assigned to more than one character (or restored from a saved
+  // project / .cast script / library entry) is kept as chosen, not deduplicated,
+  // so reopening a project never silently changes a character's voice.
   function remapVoices(seed) {
     const list = voiceList();
     const allowed = new Set(list.map(([id]) => id));
@@ -290,7 +293,7 @@
     const next = {};
     for (const character of characters) {
       const want = seed && character.id in seed ? seed[character.id] : voices[character.id];
-      if (want && allowed.has(want) && !used.has(want)) { next[character.id] = want; used.add(want); }
+      if (want && allowed.has(want)) { next[character.id] = want; used.add(want); }
     }
     for (const character of characters) {
       if (!next[character.id]) {
@@ -573,7 +576,7 @@
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = 'checkbox'; input.checked = chapter.selected !== false;
-      input.addEventListener('change', () => { chapter.selected = input.checked; renderSummary(); saveProjectSoon(); markResultStale('Chapter selection changed — generate again to update the download.'); renderSegments(); });
+      input.addEventListener('change', () => { chapter.selected = input.checked; renderChapters(); renderSummary(); saveProjectSoon(); markResultStale('Chapter selection changed — generate again to update the download.'); renderSegments(); });
       const name = document.createElement('span');
       name.className = 'chapter-name';
       name.textContent = (chapter.supplementary ? 'Extra: ' : '') + (chapter.title || ('Section ' + (index + 1)));
@@ -982,7 +985,11 @@
       let passages = [];
       if (!multi) passages = [{text: spoken, voice: fallback}];
       else {
-        const segments = applySpeakerNames(CAST.detect(spoken));
+        // Detect speakers on the manuscript text, then apply dictionary rules
+        // once per passage. Running detection on already-respelled text and
+        // respelling each passage again would double a rule whose reading
+        // contains the original word (e.g. Mara → Mara Jay becomes Mara Jay Jay).
+        const segments = applySpeakerNames(CAST.detect(text));
         for (const segment of segments) {
           const part = say(segment.text || '');
           if (part) passages.push({text: part, voice: voiceFor(segment.voiceType)});
