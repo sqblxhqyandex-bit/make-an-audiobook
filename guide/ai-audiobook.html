@@ -54,7 +54,7 @@
 <h3>What should I listen for?</h3>
 <p>Try a page with a proper name, an abbreviation, or dialogue. Check whether the voice pronounces names clearly and pauses where you expect. The main converter defaults to one narrator and also offers experimental male and female dialogue voices. Rules can choose the wrong voice; unclear lines stay narrated. To adjust assignments, open the optional <a href="/guide/multi-voice-audiobook">multi-voice cast editor</a>.</p>
 <h3>What it cannot do: no cloning real voices, no background music or sound effects</h3>
-<p>This converter does not clone a real person&rsquo;s voice, does not record you, and does not create a unique voice for every character. It uses a small set of built-in voices plus the optional Edge cloud voices, and the three-voice mode shares one male and one female dialogue voice across all characters.</p>
+<p>This converter does not clone a real person&rsquo;s voice and does not record you. It uses a small set of built-in voices plus the optional Edge cloud voices. The automatic quick mode assigns one narrator, one male dialogue voice and one female dialogue voice; in the multi-voice cast editor you can add named characters and give each its own preset voice, but only from those built-in voices.</p>
 <p>It also does not add background music, sound effects, ambient tracks or an audio-drama mix. The output is spoken narration only, packaged as MP3, M4B or the available chapter and podcast archives. It does not run OCR or remove DRM either, so a scanned PDF without a text layer or a locked file will not import.</p>
 <h3>Hear an AI audiobook sample</h3>
 <p>Hear a short excerpt generated with the English Heart voice.</p>
@@ -76,7 +76,7 @@
 <h2>What multi-voice narration can do, and where it goes wrong</h2>
 <p>The optional three-voice mode gives you a narrator plus one male and one female dialogue voice. The automatic rules split quoted speech from narration and use cues such as &ldquo;he said&rdquo; or &ldquo;she asked&rdquo; to choose the male or female voice. They do not know every character, and names alone are not treated as proof.</p>
 <p>A quotation with no nearby cue, a pronoun such as &ldquo;they&rdquo;, or a conflicting cue stays with the narrator so no line goes silent. When a line is assigned to the wrong voice, open the <a href="/guide/multi-voice-audiobook">multi-voice cast editor</a> and change that line or set a character name once for every line that belongs to that name. The editor shows clear assignments, gender-not-stated lines and no-cue lines separately, so you can fix the uncertain ones first.</p>
-<p>If you want to create audio book with ai using dialogue, use the same three voice types, review the dialogue before generating, and keep the narrator for prose. This is not a full cast recording: every male character shares one male voice and every female character shares one female voice, and the tool does not clone a different voice per character.</p>
+<p>If you want to create audio book with ai using dialogue, start with the automatic narrator, male and female roles, review the dialogue before generating, and keep the narrator for prose. In the <a href="/guide/multi-voice-audiobook">multi-voice cast editor</a> you can add named characters and give each one its own preset voice. This is still not a full cast recording: the voices are the 16 Enhanced or 4 Fast presets, there is no voice cloning, and a large cast will repeat voices.</p>
 <h3>Can I turn a book into an audio drama?</h3>
 <p>You can split narration, male dialogue and female dialogue with the multi-voice mode and fix the assignments in the cast editor. It is still a three-voice narration, not a full cast recording with different voices for every character.</p>
 
@@ -112,7 +112,7 @@
 
 <h2>A real test run: from a short script to a chaptered M4B</h2>
 <p>In a public-site test recorded for the timing page, the same 290-character original scene was generated twice after the model had already been downloaded: once with a single narrator and once with the narrator + male + female dialogue mode. The single-narrator run was ready after 35.4 seconds and produced 19.8 seconds of audio. The three-voice run was ready after 46.4 seconds and produced 22.0 seconds of audio.</p>
-<p>A longer 874-character scene with the same three voice types took 105.2 seconds and produced 65.8 seconds of audio. These are small observed runs on one device, not a promised speed or a long-book benchmark; they show the trade-off you can expect when dialogue is split across voices rather than read by one narrator.</p>
+<p>A longer 874-character scene with the same three-role setup took 105.2 seconds and produced 65.8 seconds of audio. These are small observed runs on one device, not a promised speed or a long-book benchmark; they show the trade-off you can expect when dialogue is split across voices rather than read by one narrator.</p>
 <p>The same chain applies to a full manuscript: import the text, review the chapter list, choose Fast or Enhanced, then export MP3 or a chaptered M4B. For a real book, run one dialogue-heavy chapter first. Check who is speaking, listen for a voice that does not match the cue, and only then generate the rest.</p>
 
 <h2>Next step: turn your draft into audio with the on-site converter</h2>
