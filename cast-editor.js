@@ -32,6 +32,7 @@
     const element = $(id);
     if (element) element.textContent = text;
   };
+  const __track = (name, props) => {try {window.trackAudiobookEvent?.(name, props)} catch {}};
   const selectedIndices = () => book ? book.chapters.map((chapter, index) => chapter.selected ? index : -1).filter(index => index >= 0) : [];
   const yieldToPage = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -201,6 +202,7 @@
       renderStats();
       renderSpeakers();
       updateHistoryButtons();
+      __track('cast_edit', {origin: 'line', voice: select.value});
     };
     const play = element('button', {type: 'button', class: 'text-button cast-play', text: '\u25b6', 'aria-label': 'Play passage ' + (position + 1)});
     play.onclick = () => playPassage(segment, play);
@@ -245,6 +247,7 @@
         renderStats();
         updateHistoryButtons();
         status('Updated ' + row.name + ' to ' + ROLE_LABEL[next].toLowerCase() + '. Lines you edited yourself were kept.', 'cast-row-status');
+        __track('cast_edit', {origin: 'speaker', voice: next});
       };
       container.append(element('div', {class: 'cast-speaker-row'}, [
         element('span', {class: 'cast-speaker-name', text: row.name}),
@@ -318,7 +321,9 @@
     status(origin === 'handoff'
       ? 'Loaded from the main converter. Assignments are the ones it already used.'
       : 'Book loaded. Nothing was uploaded.');
-    openChapter(book.chapters.findIndex(chapter => chapter.selected) >= 0 ? book.chapters.findIndex(chapter => chapter.selected) : 0);
+    const openIndex = book.chapters.findIndex(chapter => chapter.selected);
+    openChapter(openIndex >= 0 ? openIndex : 0);
+    __track('cast_open', {origin, chapters: book.chapters.length, engine});
   }
 
   async function openCastFile(file) {
@@ -360,6 +365,7 @@
       if (settings['Female dialogue']) $('cast-voice-female').value = settings['Female dialogue'];
       readVoices();
       status(note.trim(), hadBook ? 'cast-status' : 'cast-import-status');
+      __track('cast_open', {origin: hadBook ? 'cast-apply' : 'cast', chapters: parsed.chapters.length, engine});
     } catch (error) {
       status(error.message);
     }
@@ -439,6 +445,10 @@
     setBusy(true);
     canceled = false;
     readVoices();
+    const genStarted = performance.now();
+    const genStep = {step: 'cast', path: engine, format: $('cast-format').value, chapters: indices.length};
+    __track('generation_started', genStep);
+    __track('task_start', genStep);
     $('cast-cancel').hidden = false;
     $('cast-download').hidden = true;
     $('cast-result').hidden = true;
@@ -498,12 +508,18 @@
       }
       $('cast-result').hidden = false;
       $('cast-status').textContent = 'Audiobook ready. Save the download before closing this page.';
+      __track('generation_succeeded');
+      __track('generation_completed', {step: 'cast', chapters: tracks.length, path: genStep.path, format: genStep.format});
+      __track('task_complete', {...genStep, chapters: tracks.length, duration_ms: Math.round(performance.now() - genStarted)});
       window.AudiobookGeneration.end('complete', 'Audiobook ready. Save the download before closing this page.');
     } catch (error) {
       if (error.name !== 'AbortError') {
         $('cast-status').textContent = 'Generation failed: ' + error.message;
+        __track('generation_failed', {...genStep, reason: error.message || 'error', duration_ms: Math.round(performance.now() - genStarted)});
+        __track('task_error', {...genStep, reason: error.message || 'error', duration_ms: Math.round(performance.now() - genStarted)});
       } else {
         $('cast-status').textContent = 'Generation canceled. Your assignments are unchanged.';
+        __track('generation_canceled', {...genStep, reason: 'canceled', duration_ms: Math.round(performance.now() - genStarted)});
       }
       window.AudiobookGeneration.end(error.name === 'AbortError' ? 'canceled' : 'failed', $('cast-status').textContent);
     } finally {
@@ -528,6 +544,7 @@
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       status('Exported ' + indices.length + ' section(s). Edit the tags in any text editor, then use Open edited .cast to load the file back.');
+      __track('cast_export', {chapters: indices.length, format: 'cast', edited: [...casts.values()].reduce((total, entry) => total + entry.segments.filter(segment => segment.manual).length, 0)});
     } catch (error) {
       status(error.message);
     } finally {
@@ -589,6 +606,7 @@
       openChapter(first >= 0 ? first : 0);
       $('cast-handoff-note').hidden = false;
       $('cast-handoff-note').textContent = 'This book came from the main converter with its current assignments. Change any line below, then generate or export the script.';
+      __track('cast_open', {origin: 'handoff', chapters: book.chapters.length, engine});
       return true;
     } catch (error) {
       status(error.message);
@@ -697,6 +715,7 @@
       const same = document.querySelector('#cast-rows .cast-row[data-position="' + row.dataset.position + '"]');
       same?.focus();
       status('Line ' + (Number(row.dataset.position) + 1) + ' set to ' + ROLE_LABEL[segment.voiceType].toLowerCase() + '.', 'cast-row-status');
+      __track('cast_edit', {origin: 'key', voice: segment.voiceType});
     });
     window.addEventListener('pagehide', () => {
       worker?.terminate();
