@@ -50,7 +50,7 @@ function encode(encoder, samples, parts) {
     if (bytes.length) parts.push(bytes);
   }
 }
-const englishVoices = new Set(['af_heart','af_bella','am_michael','af_sarah','am_fenrir','bf_emma','bm_george']);
+const englishVoices = new Set(['af_heart','af_bella','af_sarah','af_nicole','af_aoede','af_kore','af_alloy','af_nova','af_sky','am_michael','am_fenrir','am_puck','bf_emma','bf_isabella','bm_george','bm_fable']);
 const narrationSpeeds = new Set([0.75,0.9,1,1.15,1.25,1.5]);
 self.onmessage = async ({data}) => {
   const selected = Array.isArray(data) ? data : data.chapters;
