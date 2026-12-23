@@ -151,5 +151,6 @@ assert.equal((await receiveLiveWebhook(webhook(studioBody, studioSig), studioEnv
 const studioPurchase = requests.findLast(item => item.sql.includes('INSERT OR IGNORE INTO shipsite_events') && item.values[1] === 'purchase');
 assert.equal(JSON.parse(studioPurchase.values[3]).product_id, 'PROD_StudioExample');
 assert.equal(studioPurchase.values[2], '/production-studio');
+assert.equal(JSON.parse(studioPurchase.values[3]).offer_id, 'production-studio');
 studioOrder = null;
 console.log('PASS account access, studio checkout/entitlements, RSA signature and event scope');

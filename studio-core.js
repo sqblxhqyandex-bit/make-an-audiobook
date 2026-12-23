@@ -29,7 +29,9 @@
   // Generating and downloading need a signed-in Google account with a completed
   // Production Studio order. GET /api/account/entitlements owns that decision.
   const ACCESS_ENDPOINT = '/api/account/entitlements';
-  const gate = {state: 'loading', checkoutEnabled: false, priceInfo: {currency: 'USD', amountMinor: 1999}, busy: false, poll: 0, timer: null, ready: null};
+  const OFFER_ID = 'production-studio';
+  const OFFER_VARIANT = 'one-time';
+  const gate = {state: 'loading', checkoutEnabled: false, priceInfo: {currency: 'USD', amountMinor: 1999}, busy: false, poll: 0, timer: null, ready: null, orderId: null, paywallShown: false};
   let gateTracked = '';
 
   function priceLabel(price) {
@@ -107,6 +109,12 @@
       gateTracked = state;
       track('studio_paywall_view', {state});
     }
+    // Standard funnel step: the unlock offer was on screen in a locked state.
+    // Once per page load, so a re-render or a retry cannot count twice.
+    if ((state === 'signed_out' || state === 'locked') && !gate.paywallShown) {
+      gate.paywallShown = true;
+      track('paywall_shown', {moment: 'banner', offer_id: OFFER_ID, variant: OFFER_VARIANT});
+    }
   }
 
   async function fetchEntitlements() {
@@ -136,7 +144,7 @@
       const data = await fetchEntitlements();
       if (data.signedOut) { setGateState('signed_out'); return; }
       applyPrice(data);
-      if (data.unlocked) { setGateState('unlocked'); return; }
+      if (data.unlocked) { gate.orderId = typeof data.orderId === 'string' ? data.orderId : null; gate.checkoutEnabled = false; setGateState('unlocked'); return; }
       gate.checkoutEnabled = data.checkoutEnabled === true;
       setGateState('locked');
     } catch {
@@ -156,6 +164,7 @@
       if (data.unlocked) {
         settleReturned();
         gate.checkoutEnabled = false;
+        gate.orderId = typeof data.orderId === 'string' ? data.orderId : null;
         setGateState('unlocked');
         track('studio_unlocked', {source: 'checkout'});
         setStatus('studio-book-status', 'Payment received. The studio is unlocked.');
@@ -179,6 +188,7 @@
     renderGate();
     const button = $('studio-unlock');
     if (button) { button.disabled = true; button.textContent = 'Opening checkout…'; }
+    track('cta_click', {moment: 'banner', offer_id: OFFER_ID, variant: OFFER_VARIANT});
     track('studio_unlock_clicked', {amount_minor: gate.priceInfo.amountMinor || 1999});
     try {
       const response = await fetch('/api/waffo/studio-checkout', {method: 'POST', credentials: 'same-origin'});
@@ -929,15 +939,31 @@
     setStatus('studio-status', 'Preparing ' + modeLabel() + ' narration…');
     saveProjectNow();
     const started = performance.now();
+    const step = {step: 'studio', path: engine, chapters: chapters.length};
+    track('task_start', step);
     try {
       const blob = await runWorker(items, percent => { $('studio-progress').value = percent; });
       showResult(blob, chapters, items);
-      track('studio_generated', {chapters: chapters.length, mode: engine, voices: multi ? 'dialogue' : 'single', rules: rules.length, named: Math.max(0, characters.length - 3), duration_s: Math.round((performance.now() - started) / 1000)});
+      const durationMs = Math.round(performance.now() - started);
+      const voicesMode = multi ? 'dialogue' : 'single';
+      track('studio_generated', {chapters: chapters.length, mode: engine, voices: voicesMode, rules: rules.length, named: Math.max(0, characters.length - 3), duration_s: Math.round(durationMs / 1000)});
+      track('task_complete', {...step, duration_ms: durationMs, voices: voicesMode});
+      if (gate.orderId) {
+        try {
+          const key = 'audiobook-studio-paid-use-' + String(gate.orderId).slice(0, 60);
+          if (!localStorage.getItem(key)) {
+            localStorage.setItem(key, '1');
+            track('first_paid_use', {offer_id: OFFER_ID, moment: 'generate'});
+          }
+        } catch {}
+      }
     } catch (error) {
       if (error && error.name === 'AbortError') setStatus('studio-status', 'Canceled. Nothing was downloaded.');
       else {
         setStatus('studio-status', (error && error.message) || 'Generation failed.');
-        track('studio_generation_failed', {reason: (error && error.code) || 'worker_error', mode: engine});
+        const reason = (error && error.code) || 'worker_error';
+        track('studio_generation_failed', {reason, mode: engine});
+        track('task_error', {...step, reason});
       }
     } finally {
       setBusy(false);

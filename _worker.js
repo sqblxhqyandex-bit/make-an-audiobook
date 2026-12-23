@@ -2340,8 +2340,9 @@ async function receiveWebhook(request, env, mode, verifier) {
   const amountProps = amountMinor == null ? {} : { amount_minor: amountMinor };
   const productProp = order.product_id ? { product_id: order.product_id } : {};
   const studio = order.product_id && order.product_id === config.studioProduct;
-  if (isRefund) await recordSiteEvent(env.ACCOUNTS_DB, "refund", { order_id: orderId, provider: config.provider, ...amountProps, ...productProp }, `refund:${config.provider}:${event.eventId}`, studio ? STUDIO_PATH : "/account");
-  else await recordSiteEvent(env.ACCOUNTS_DB, "purchase", { order_id: orderId, provider: config.provider, ...amountProps, ...productProp }, `purchase:${config.provider}:${event.eventId}`, studio ? STUDIO_PATH : "/account");
+  const offerProp = { offer_id: studio ? "production-studio" : "support-project" };
+  if (isRefund) await recordSiteEvent(env.ACCOUNTS_DB, "refund", { order_id: orderId, provider: config.provider, ...amountProps, ...productProp, ...offerProp }, `refund:${config.provider}:${event.eventId}`, studio ? STUDIO_PATH : "/account");
+  else await recordSiteEvent(env.ACCOUNTS_DB, "purchase", { order_id: orderId, provider: config.provider, ...amountProps, ...productProp, ...offerProp }, `purchase:${config.provider}:${event.eventId}`, studio ? STUDIO_PATH : "/account");
   return response({ received: true });
 }
 
