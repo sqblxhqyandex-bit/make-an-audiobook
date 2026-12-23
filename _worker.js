@@ -2169,7 +2169,7 @@ var WaffoPancake = class {
 // waffo.mjs
 var TEST_STORE = "STO_4A5pkiGWRQxnH2FAZZ9Kv6";
 var TEST_PRODUCT = "PROD_1pVctsx7eRYnJFBNaCbYcE";
-var STUDIO_PRICE = Object.freeze({ currency: "USD", amountMinor: 1999 });
+var STUDIO_PRICE = Object.freeze({ currency: "USD", amountMinor: 999 });
 var STUDIO_PATH = "/production-studio";
 function response(data, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });

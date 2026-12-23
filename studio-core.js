@@ -24,18 +24,18 @@
   let worker = null, cancelActive = null, resultUrl = null;
   let saveTimer = null;
 
-  // ---- Access gate (US$19.99 one-time unlock) -------------------------------
+  // ---- Access gate (US$9.99 founding price, one-time unlock) -------------------------------
   // Editing, importing, the character library and the dictionary are free.
   // Generating and downloading need a signed-in Google account with a completed
   // Production Studio order. GET /api/account/entitlements owns that decision.
   const ACCESS_ENDPOINT = '/api/account/entitlements';
   const OFFER_ID = 'production-studio';
   const OFFER_VARIANT = 'one-time';
-  const gate = {state: 'loading', checkoutEnabled: false, priceInfo: {currency: 'USD', amountMinor: 1999}, busy: false, poll: 0, timer: null, ready: null, orderId: null, paywallShown: false};
+  const gate = {state: 'loading', checkoutEnabled: false, priceInfo: {currency: 'USD', amountMinor: 999}, busy: false, poll: 0, timer: null, ready: null, orderId: null, paywallShown: false};
   let gateTracked = '';
 
   function priceLabel(price) {
-    const minor = price && typeof price.amountMinor === 'number' && Number.isFinite(price.amountMinor) ? price.amountMinor : 1999;
+    const minor = price && typeof price.amountMinor === 'number' && Number.isFinite(price.amountMinor) ? price.amountMinor : 999;
     const amount = (minor / 100).toFixed(2);
     return (price && price.currency && price.currency !== 'USD' ? price.currency + ' ' : 'US$') + amount;
   }
@@ -61,7 +61,7 @@
     }
     box.classList.add('locked');
     if (gate.state === 'signed_out') {
-      line.append(strong('Production studio — ' + price + ' one-time.'), ' Importing a book, building characters, the character library and pronunciation rules are free to try. Sign in with Google to unlock narration and downloads for unlimited books.');
+      line.append(strong('Production studio — ' + price + ' founding price, one-time.'), ' Early-author price; the regular price is US$19.99. Importing a book, building characters, the character library and pronunciation rules are free to try. Sign in with Google to unlock narration and downloads for unlimited books.');
       const a = document.createElement('a'); a.className = 'primary'; a.href = '/api/auth/google?next=studio'; a.id = 'studio-signin'; a.textContent = 'Sign in with Google';
       a.addEventListener('click', () => track('studio_signin_clicked'));
       actions.append(a, hint('No subscription. Payment comes after sign-in.'));
@@ -78,11 +78,11 @@
       return;
     }
     if (gate.state === 'locked') {
-      line.append(strong('Production studio — ' + price + ' one-time.'), ' You are signed in. Unlock once to generate and download audiobooks for unlimited books with this Google account.');
+      line.append(strong('Production studio — ' + price + ' founding price, one-time.'), ' Early-author price; the regular price is US$19.99. You are signed in. Unlock once to generate and download audiobooks for unlimited books with this Google account.');
       if (gate.checkoutEnabled) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'primary'; button.id = 'studio-unlock'; button.textContent = 'Unlock for ' + price;
         button.addEventListener('click', startCheckout);
-        actions.append(button, hint('Checkout is handled by Waffo. One-time payment; no subscription.'));
+        actions.append(button, hint('Checkout is handled by Waffo. One-time payment; no subscription. Founding price for early authors.'));
       } else {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.id = 'studio-refresh'; button.textContent = 'Check access again';
         button.addEventListener('click', () => refreshGate());
@@ -189,7 +189,7 @@
     const button = $('studio-unlock');
     if (button) { button.disabled = true; button.textContent = 'Opening checkout…'; }
     track('cta_click', {moment: 'banner', offer_id: OFFER_ID, variant: OFFER_VARIANT});
-    track('studio_unlock_clicked', {amount_minor: gate.priceInfo.amountMinor || 1999});
+    track('studio_unlock_clicked', {amount_minor: gate.priceInfo.amountMinor || 999});
     try {
       const response = await fetch('/api/waffo/studio-checkout', {method: 'POST', credentials: 'same-origin'});
       const data = await response.json().catch(() => ({}));

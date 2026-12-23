@@ -5,12 +5,12 @@
   let config;try{config=JSON.parse(settings.dataset.analyticsConfig);}catch{return;}
   const providers=config.providers||{},button=settings.querySelector('[data-consent="analytics"]'),decline=settings.querySelector('[data-consent="decline"]'),isBanner=settings.classList.contains('consent-bar');
   const key='audiobook-analytics-consent',route=location.origin+location.pathname;
-  const actions=new Set(['tool_view','source_added','chapter_selected','voice_selected','generation_completed','export_started','export_completed','export_failed','tool_blocked','import_succeeded','import_failed','text_paste_succeeded','text_paste_failed','chapters_confirmed','voice_preview_played','text_preview_played','generation_started','generation_succeeded','generation_failed','generation_canceled','download_clicked','sample_download_clicked',"pp_v1_view","pp_v1_entry_done","pp_v1_entry_footer","pp_v1_voice_seen","pp_v1_voice_open","pp_v1_voice_p1","pp_v1_voice_p2","pp_v1_voice_p3","pp_v1_voice_none","pp_v1_cast_seen","pp_v1_cast_open","pp_v1_cast_p1","pp_v1_cast_p2","pp_v1_cast_p3","pp_v1_cast_none","pp_v1_bundle_seen","pp_v1_bundle_open","pp_v1_bundle_p1","pp_v1_bundle_p2","pp_v1_bundle_p3","pp_v1_bundle_none","pp_v1_cloud_seen","pp_v1_cloud_open","pp_v1_cloud_p1","pp_v1_cloud_p2","pp_v1_cloud_p3","pp_v1_cloud_none","pp_v1_text_seen","pp_v1_text_open","pp_v1_text_p1","pp_v1_text_p2","pp_v1_text_p3","pp_v1_text_none","pp_v1_translate_seen","pp_v1_translate_open","pp_v1_translate_p1","pp_v1_translate_p2","pp_v1_translate_p3","pp_v1_translate_none"]);
+  const actions=new Set(['tool_view','source_added','chapter_selected','voice_selected','generation_completed','export_started','export_completed','export_failed','tool_blocked','import_succeeded','import_failed','text_paste_succeeded','text_paste_failed','chapters_confirmed','voice_preview_played','text_preview_played','generation_started','generation_succeeded','generation_failed','generation_canceled','download_clicked','sample_download_clicked','paywall_shown','cta_click','task_start','task_complete','task_error','first_paid_use',"pp_v1_view","pp_v1_entry_done","pp_v1_entry_footer","pp_v1_voice_seen","pp_v1_voice_open","pp_v1_voice_p1","pp_v1_voice_p2","pp_v1_voice_p3","pp_v1_voice_none","pp_v1_cast_seen","pp_v1_cast_open","pp_v1_cast_p1","pp_v1_cast_p2","pp_v1_cast_p3","pp_v1_cast_none","pp_v1_bundle_seen","pp_v1_bundle_open","pp_v1_bundle_p1","pp_v1_bundle_p2","pp_v1_bundle_p3","pp_v1_bundle_none","pp_v1_cloud_seen","pp_v1_cloud_open","pp_v1_cloud_p1","pp_v1_cloud_p2","pp_v1_cloud_p3","pp_v1_cloud_none","pp_v1_text_seen","pp_v1_text_open","pp_v1_text_p1","pp_v1_text_p2","pp_v1_text_p3","pp_v1_text_none","pp_v1_translate_seen","pp_v1_translate_open","pp_v1_translate_p1","pp_v1_translate_p2","pp_v1_translate_p3","pp_v1_translate_none"]);
   const safe=fn=>{try{return fn();}catch{}};
   const read=()=>safe(()=>localStorage.getItem(key))==='yes';
   // Funnel steps carry only fixed, allow-listed props: never book text, titles or file names.
   const surface=(()=>{const path=safe(()=>location.pathname.replace(/\/+$/,''))||'/';return !path||path==='/'?'home':path.slice(1).replace(/[^a-z0-9-]+/gi,'-').toLowerCase().slice(0,48)||'home';})();
-  const propKeys=new Set(['step','origin','source','kind','format','files','chapters','index','voice','speed','path','duration','reason','result']);
+  const propKeys=new Set(['step','origin','source','kind','format','files','chapters','index','voice','speed','path','duration','reason','result','moment','offer_id','variant','duration_ms','voices']);
   const cleanValue=value=>{
     if(typeof value==='number')return Number.isFinite(value)?Math.round(value*100)/100:undefined;
     if(typeof value==='boolean')return value;
@@ -38,7 +38,7 @@
     frameNonce=crypto.randomUUID();const nonce=frameNonce;
     node.hidden=true;node.title='Optional analytics';node.tabIndex=-1;
     node.setAttribute('aria-hidden','true');node.setAttribute('sandbox','allow-scripts allow-same-origin');
-    node.referrerPolicy='no-referrer';node.src='/analytics-frame.html?v=310b094386d9';
+    node.referrerPolicy='no-referrer';node.src='/analytics-frame.html?v=20261223a';
     node.addEventListener('load',()=>{
       if(!allowed||frame!==node)return;
       node.contentWindow.postMessage({type:'audiobook-analytics-init',nonce,route,providers:{ga4:providers.ga4,ahrefs:providers.ahrefs}},location.origin);

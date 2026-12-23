@@ -128,9 +128,9 @@ assert.equal(studioStart.values[2], '/production-studio');
 assert.equal(JSON.parse(studioStart.values[3]).offer_id, 'production-studio');
 assert.equal(JSON.parse(studioStart.values[3]).plan_id, 'PROD_StudioExample');
 
-assert.deepEqual(await studioEntitlements({...studioEnv, ACCOUNTS_DB: undefined}, customer), {unlocked:false, checkoutEnabled:false, price:{currency:'USD', amountMinor:1999}});
-assert.deepEqual(await studioEntitlements(liveEnv, customer), {unlocked:false, checkoutEnabled:false, price:{currency:'USD', amountMinor:1999}});
-assert.deepEqual(await studioEntitlements(studioEnv, customer), {unlocked:false, checkoutEnabled:true, price:{currency:'USD', amountMinor:1999}});
+assert.deepEqual(await studioEntitlements({...studioEnv, ACCOUNTS_DB: undefined}, customer), {unlocked:false, checkoutEnabled:false, price:{currency:'USD', amountMinor:999}});
+assert.deepEqual(await studioEntitlements(liveEnv, customer), {unlocked:false, checkoutEnabled:false, price:{currency:'USD', amountMinor:999}});
+assert.deepEqual(await studioEntitlements(studioEnv, customer), {unlocked:false, checkoutEnabled:true, price:{currency:'USD', amountMinor:999}});
 assert.equal((await studioEntitlements({...studioEnv, WAFFO_LIVE_CHECKOUT_OWNER_ONLY:'true'}, customer)).checkoutEnabled, false);
 assert.equal((await studioEntitlements({...studioEnv, WAFFO_LIVE_CHECKOUT_OWNER_ONLY:'true'}, {sub:'owner'})).checkoutEnabled, true);
 studioOrder = {id:'order-studio', created_at:'2026-12-23 10:00:00', updated_at:'2026-12-23 10:00:05'};

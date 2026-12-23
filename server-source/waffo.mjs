@@ -2,7 +2,7 @@ import { WaffoPancake, verifyWebhook } from '@waffo/pancake-ts';
 
 const TEST_STORE = 'STO_4A5pkiGWRQxnH2FAZZ9Kv6';
 const TEST_PRODUCT = 'PROD_1pVctsx7eRYnJFBNaCbYcE';
-const STUDIO_PRICE = Object.freeze({currency: 'USD', amountMinor: 1999});
+const STUDIO_PRICE = Object.freeze({currency: 'USD', amountMinor: 999});
 const STUDIO_PATH = '/production-studio';
 
 function response(data, status = 200) {
