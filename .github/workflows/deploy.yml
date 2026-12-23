@@ -265,6 +265,10 @@ jobs:
                 failed=$((failed + 1))
                 break
               fi
+              if grep -qi "duplicate column name" "$out_file"; then
+                echo "Migration $file already applied (column exists); continuing."
+                continue
+              fi
               echo "::warning title=D1 migration::$file failed with exit code $code; continuing with the next file so the deploy is not blocked."
               failed=$((failed + 1))
             fi
@@ -549,6 +553,10 @@ jobs:
                 echo "::warning title=D1 migration::$file failed with Authentication error: CLOUDFLARE_API_TOKEN has no D1 permission, so remaining migrations were skipped. The deploy continues."
                 failed=$((failed + 1))
                 break
+              fi
+              if grep -qi "duplicate column name" "$out_file"; then
+                echo "Migration $file already applied (column exists); continuing."
+                continue
               fi
               echo "::warning title=D1 migration::$file failed with exit code $code; continuing with the next file so the deploy is not blocked."
               failed=$((failed + 1))
