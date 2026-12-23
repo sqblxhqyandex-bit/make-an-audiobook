@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Estimate what it costs to turn a book into an audiobook: word count to finished hours, then compare human narration, Narakeet, ElevenLabs, FullCastBook, Midsummerr and a free local option.">
+<link rel="canonical" href="https://makeanaudiobook.com/audiobook-narration-cost">
+<title>Audiobook Narration Cost Calculator (2026 Prices Compared)</title>
+<link rel="stylesheet" href="/site.css?v=20261221a">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/seo-pages.css?v=20261222a">
+<meta property="og:type" content="website"><meta property="og:title" content="Audiobook Narration Cost Calculator (2026 Prices Compared)"><meta property="og:description" content="Word count to finished hours, then compare human narration and AI audiobook services side by side."><meta property="og:url" content="https://makeanaudiobook.com/audiobook-narration-cost"><meta property="og:site_name" content="Make an Audiobook">
+<link rel="stylesheet" href="/seo-completion.css?v=1"><link rel="stylesheet" href="/page-layout.css?v=28f091b13bdf">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How much does it cost to narrate an audiobook?","acceptedAnswer":{"@type":"Answer","text":"It depends on the route. A human narrator usually charges per finished hour, in a range many narrators and studios quote around US$150 to US$400, so a 60,000-word book (about 6 hours 40 minutes at 150 words per minute) works out to roughly US$1,000 to US$2,600. AI services bill per minute, credit or word and can cost a few dollars to a few dozen dollars for the same book, or more if you use premium voices. A local tool like this one costs nothing because it runs in your browser."}},{"@type":"Question","name":"How do I convert word count to finished audiobook hours?","acceptedAnswer":{"@type":"Answer","text":"Audiobook narrators usually speak about 150 to 160 words per minute, which is roughly 9,000 to 9,600 words per finished hour. The calculator defaults to 150 words per minute and lets you change it. Chapter headings, pauses and front matter can shift the final runtime a little."}},{"@type":"Question","name":"Why might my final bill differ from these estimates?","acceptedAnswer":{"@type":"Answer","text":"The rates were checked on 2026-12-23 and change often. Final bills also depend on plan minimums (many services start at a fixed monthly subscription), premium voice prices, retries and regenerated lines, taxes, and any add-ons such as proof-listening. Treat the numbers as a comparison, not a quote."}},{"@type":"Question","name":"Is the free local option really free?","acceptedAnswer":{"@type":"Answer","text":"Yes. The converter on this site runs in your browser, needs no account and charges nothing. It reads the book in your browser and exports MP3 or M4B. The free version currently offers three voice roles (narrator, male dialogue, female dialogue). The higher-quality Enhanced engine downloads about 92 MB on first use and generates more slowly than the default Fast engine."}},{"@type":"Question","name":"Do these prices include commercial rights?","acceptedAnswer":{"@type":"Answer","text":"Not always. Some free tiers explicitly exclude commercial use, and cloud services grant commercial rights only on paid plans. Check each provider's terms before you publish or sell an audiobook. Text you generated locally from your own book is yours to use under this site's terms."}},{"@type":"Question","name":"What is the cheapest way to make an audiobook?","acceptedAnswer":{"@type":"Answer","text":"For a single narrator or three dialogue roles, a local browser tool is the cheapest at US$0. If you need full-cast character voices or human-level emotion, compare per-book and subscription AI rates first, and check the free publisher programs from Amazon KDP Virtual Voice and Google Play Books, which cost nothing but are tied to those stores and not available to everyone."}}]}</script>
+<style>
+.cost-calc{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 18px 8px;margin:22px 0 26px}
+.cost-calc h2{margin-top:0}
+.cost-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 18px;margin:10px 0 14px}
+.cost-inputs label{display:flex;flex-direction:column;gap:4px;font-size:.92rem;color:var(--muted)}
+.cost-inputs input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+.cost-summary{font-weight:650;margin:6px 0 12px}
+.cost-table-wrap{overflow-x:auto}
+.cost-table{width:100%;border-collapse:collapse;font-size:.93rem}
+.cost-table th,.cost-table td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.cost-table th{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.cost-table td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.cost-table small{display:block;color:var(--muted);font-weight:400}
+.cost-bar{display:block;height:6px;border-radius:3px;background:var(--green);margin-top:4px;min-width:2px;opacity:.75}
+.cost-note{font-size:.86rem;color:var(--muted);margin:8px 0 14px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="site-bar">
+<a class="brand" href="/">Make an Audiobook</a>
+<nav aria-label="Main navigation"><a href="/">Home</a> <a href="/#convert">Convert</a> <a href="/guide">Guide</a> <a href="/pdf-to-audiobook">PDF</a> <a href="/txt-to-mp3">TXT to MP3</a> <a href="/faq">FAQ</a></nav>
+</div></header>
+<main id="main" class="narrow reading-guide"><nav aria-label="Breadcrumb"><a href="/">Home</a> / Audiobook narration cost</nav><h1>Audiobook narration cost calculator</h1><p class="lead">Enter a word count to estimate finished hours, then compare a free local option with human narration and the main AI audiobook services. Every rate is editable and dated.</p>
+<div class="seo-copy">
+
+<section class="cost-calc" aria-labelledby="calc-title">
+<h2 id="calc-title">Estimate the cost of your book</h2>
+<div class="cost-inputs">
+<label>Word count <input id="cost-words" type="number" inputmode="numeric" min="1000" step="1000" value="60000"></label>
+<label>Narration speed (words per minute) <input id="cost-wpm" type="number" inputmode="numeric" min="100" max="200" step="5" value="150"></label>
+<label>Human narrator rate (US$ per finished hour) <input id="cost-human-rate" type="number" inputmode="decimal" min="0" step="10" value="250"></label>
+</div>
+<p class="cost-summary" id="cost-summary" role="status" aria-live="polite">About 6 h 40 min of finished audio. Human narration at $250 per finished hour: about $1,667.</p>
+<div class="cost-table-wrap">
+<table class="cost-table">
+<thead><tr><th scope="col">Option</th><th scope="col">Estimated cost</th><th scope="col">Per finished hour</th><th scope="col">How the estimate is worked out</th></tr></thead>
+<tbody id="cost-rows">
+<tr><td>This site, local (free)</td><td class="num">$0</td><td class="num">$0</td><td><small>Runs in your browser with 3 voice roles (narrator, male dialogue, female dialogue).</small></td></tr>
+</tbody>
+</table>
+</div>
+<p class="cost-note">Rates checked on 2026-12-23 from public pricing pages. Estimates exclude taxes and any add-ons, assume about 5.5 characters per word for character-based credits, and ignore plan minimums. A paid local pack with a separate voice for each character is planned but is not on sale yet; the free 3-role editor works today. See the <a href="/pricing">pricing preview</a> for the current free features.</p>
+</section>
+
+<section>
+<h2>What the numbers mean</h2>
+<p>Audiobook narrators usually speak about 150 to 160 words per minute, so 60,000 words is roughly 6 hours 40 minutes of finished audio. Most professional narrators and studios quote a per-finished-hour (PFH) rate rather than a per-word rate. Rates quoted in the industry commonly fall somewhere between US$150 and US$400 per finished hour depending on the narrator, the genre (fiction is usually faster to record than dense non-fiction) and whether proof-listening is included. That is the default range behind the calculator; replace it with any quote you have.</p>
+<p>AI services do not price by the finished hour directly. They sell credits or minutes: compute time runs close to the finished runtime, but the number of characters is what gets billed, and retries or regenerated lines still use credits. A local tool has no per-minute price because the computation happens on your device. With the free local option the only real costs are your time and electricity.</p>
+</section>
+
+<section>
+<h2>Human narration vs AI audiobook services at a glance</h2>
+<p>For one book with a single narrator the gap is large: human narration is priced in the thousands, AI services in the tens to low hundreds, and the free local option at zero. The gap narrows when you need a full cast with a separate voice for each character, or when you need human-level emotion and direction. The following notes explain the assumptions behind each row in the calculator.</p>
+<ul>
+<li><strong>Human narrator (ACX-style)</strong> — priced per finished hour, billed on the final runtime. Includes a human performance, editing and usually proof-listening. ACX does not set rates; the number is negotiable.</li>
+<li><strong>Narakeet</strong> — US$6 for 30 minutes of audio (US$0.20 per minute) with credit packs that never expire; larger packs lower the per-minute rate. Multiple voices are switched manually with <code>(voice: name)</code> tags rather than detected automatically.</li>
+<li><strong>ElevenLabs Audiobooks</strong> — one credit per character. The Creator plan at US$22 per month includes about 121,000 credits (roughly two hours); for a longer book, additional credits or higher plans are needed, which is why a novel often runs to tens of dollars or more.</li>
+<li><strong>FullCastBook</strong> — full cast with per-character voices. Standard voices use about 8.3 credits per minute; the Starter plan is US$9.90 for 400 credits, and larger plans lower the per-credit price.</li>
+<li><strong>Midsummerr</strong> — priced per book by word count rather than by runtime. Full Cast is listed at US$38 per 10,000 words (a 30% promotion runs until 2026-12-31), and edits and regenerations are included.</li>
+<li><strong>Free retailer programs</strong> — Amazon KDP Virtual Voice (invite-only, US only), Google Play Books auto-narration (free for a limited time) and Apple Books Digital Narration cost nothing but are tied to those stores and formats, and generally do not let you pick a different voice for each character.</li>
+</ul>
+<p>The calculator is a comparison tool, not a quote. Always confirm the current price with the provider before you commit.</p>
+</section>
+
+<section>
+<h2>Frequently asked questions</h2>
+<article><h3>How much does it cost to narrate an audiobook?</h3><p>It depends on the route. A human narrator usually charges per finished hour, in a range many narrators and studios quote around US$150 to US$400, so a 60,000-word book (about 6 hours 40 minutes at 150 words per minute) works out to roughly US$1,000 to US$2,600. AI services bill per minute, credit or word and can cost a few dollars to a few dozen dollars for the same book, or more if you use premium voices. A local tool like this one costs nothing because it runs in your browser.</p></article>
+<article><h3>How do I convert word count to finished audiobook hours?</h3><p>Audiobook narrators usually speak about 150 to 160 words per minute, which is roughly 9,000 to 9,600 words per finished hour. The calculator defaults to 150 words per minute and lets you change it. Chapter headings, pauses and front matter can shift the final runtime a little.</p></article>
+<article><h3>Why might my final bill differ from these estimates?</h3><p>The rates were checked on 2026-12-23 and change often. Final bills also depend on plan minimums (many services start at a fixed monthly subscription), premium voice prices, retries and regenerated lines, taxes, and any add-ons such as proof-listening. Treat the numbers as a comparison, not a quote.</p></article>
+<article><h3>Is the free local option really free?</h3><p>Yes. The <a href="/#workbench">converter on this site</a> runs in your browser, needs no account and charges nothing. It reads the book in your browser and exports MP3 or M4B. The free version currently offers three voice roles (narrator, male dialogue, female dialogue). The higher-quality Enhanced engine downloads about 92 MB on first use and generates more slowly than the default Fast engine.</p></article>
+<article><h3>Do these prices include commercial rights?</h3><p>Not always. Some free tiers explicitly exclude commercial use, and cloud services grant commercial rights only on paid plans. Check each provider's terms before you publish or sell an audiobook. Text you generated locally from your own book is yours to use under <a href="/terms">this site's terms</a>.</p></article>
+<article><h3>What is the cheapest way to make an audiobook?</h3><p>For a single narrator or three dialogue roles, a local browser tool is the cheapest at US$0. If you need full-cast character voices or human-level emotion, compare per-book and subscription AI rates first, and check the free publisher programs from Amazon KDP Virtual Voice and Google Play Books, which cost nothing but are tied to those stores and not available to everyone.</p></article>
+</section>
+
+<section class="seo-related"><h2>Related tools and guides</h2><ul><li><a href="/guide/audiobook-voices">Compare Fast and Enhanced English voices</a></li><li><a href="/guide/multi-voice-audiobook">Multi-voice audiobook maker</a></li><li><a href="/guide/m4b-format">M4B file format explained</a></li><li><a href="/m4b-audiobook-creator">M4B audiobook creator</a></li><li><a href="/free-audiobooks">Free audiobooks and public-domain books</a></li></ul></section>
+</div>
+<footer class="site-footer"><div class="site-bar">
+<span>Make an Audiobook</span>
+<nav aria-label="Site information"><a href="/pricing" data-pricing-entry="footer" target="_blank" rel="noopener">Pricing preview</a><a href="/about">About</a><a href="/privacy">Privacy</a><button type="button" class="link-button" data-consent-open>Analytics settings</button><a href="/terms">Terms of use</a><a href="/third-party">Third-party software and source</a><a href="mailto:support@makeanaudiobook.com">Contact</a></nav>
+</div>
+<div class="consent-bar" data-analytics-config="{&quot;clarityMask&quot;:[&quot;[data-google-account]&quot;,&quot;#book-title&quot;,&quot;#book-author&quot;,&quot;#book-cover&quot;,&quot;.chapter-name&quot;,&quot;#chapter-editor&quot;,&quot;#preview-excerpt&quot;,&quot;#file-name&quot;,&quot;#status&quot;,&quot;#preview-status&quot;,&quot;#export-status&quot;,&quot;#generation-summary h3&quot;,&quot;#result-summary h3&quot;,&quot;#export-link&quot;,&quot;#result-player&quot;,&quot;#book-preview&quot;,&quot;#cast-script&quot;,&quot;#cast-passages&quot;,&quot;#cast-status&quot;,&quot;#cast-chapter&quot;,&quot;#cast-download&quot;],&quot;providers&quot;:{&quot;ahrefs&quot;:{&quot;dataKey&quot;:&quot;B5tOfrMIz2fReHPvuG92Bg&quot;},&quot;clarity&quot;:{&quot;projectId&quot;:&quot;zm8wcencvl&quot;,&quot;runtime&quot;:{&quot;sdkUrl&quot;:&quot;https://scripts.clarity.ms/0.8.77/clarity.js&quot;,&quot;sha256&quot;:&quot;3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40&quot;,&quot;uploadUrl&quot;:&quot;https://s.clarity.ms/collect&quot;}},&quot;ga4&quot;:{&quot;measurementId&quot;:&quot;G-KDK06TB5K8&quot;},&quot;plausible&quot;:{&quot;apiEndpoint&quot;:&quot;https://plausible.shipsolo.io/api/event&quot;,&quot;domain&quot;:&quot;makeanaudiobook.com&quot;}}}" role="region" aria-label="Analytics consent" hidden>
+  <p><strong>Help us find and fix problems faster.</strong> With your permission we record anonymised usage, including session replays, to see where the tool breaks. Your book text, titles and file names are never sent. <a href="/privacy#optional-analytics">Details</a></p>
+  <div class="consent-actions">
+    <button type="button" data-consent="analytics" aria-pressed="false">Allow analytics</button>
+    <button type="button" class="consent-decline" data-consent="decline">No thanks</button>
+  </div>
+</div>
+<script src="/analytics.js?v=20261221a" defer></script>
+</footer>
+
+<script>
+(function(){
+  var fmt=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+  var fmt2=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
+  function num(id,def){var el=document.getElementById(id);if(!el)return def;var v=parseFloat(el.value);return isFinite(v)&&v>0?v:def;}
+  function esc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+  function render(){
+    var words=num('cost-words',60000),wpm=Math.min(220,Math.max(80,num('cost-wpm',150))),humanRate=num('cost-human-rate',250);
+    var hours=words/(wpm*60), mins=hours*60;
+    var h=Math.floor(hours), rem=Math.round((hours-h)*60);
+    var timeText=h+' h '+rem+' min';
+    var human=hours*humanRate;
+    var rows=[
+      {name:'This site, local (free)',cost:0,basis:'<small>3 voice roles, runs in your browser, no upload. Enhanced engine adds a 92 MB download.</small>'},
+      {name:'Human narrator (editable rate)',cost:human,basis:'<small>Per finished hour; the rate above is editable. Many quotes fall between about $150 and $400 per finished hour.</small>'},
+      {name:'Narakeet',cost:mins*0.20,basis:'<small>$6 per 30 minutes ($0.20/min), credit packs do not expire; larger packs cost less per minute.</small>'},
+      {name:'ElevenLabs (Creator rate)',cost:words*5.5*(22/121000),basis:'<small>1 credit per character, about 5.5 characters per word; $22 per month covers 121,000 credits (roughly 2 hours).</small>'},
+      {name:'FullCastBook (Starter rate)',cost:mins*8.3*(9.9/400),basis:'<small>Standard voices about 8.3 credits per minute; $9.90 per month covers 400 credits. Premium voices cost more.</small>'},
+      {name:'Midsummerr (Full Cast)',cost:words/10000*38,basis:'<small>$38 per 10,000 words at list price (30% off until 2026-12-31); edits and regenerations included.</small>'}
+    ];
+    var max=0; rows.forEach(function(r){if(r.cost>max)max=r.cost;});
+    var html='';
+    rows.forEach(function(r){
+      var pct=max>0?Math.max(1,Math.round(r.cost/max*100)):0;
+      var perHour=hours>0?r.cost/hours:0;
+      var costText=r.cost<=0?'$0':(r.cost<10?fmt2.format(r.cost):fmt.format(r.cost));
+      var perText=r.cost<=0?'$0':(perHour<10?fmt2.format(perHour):fmt.format(perHour));
+      html+='<tr><td>'+esc(r.name)+'</td><td class="num">'+costText+(r.cost>0?'<span class="cost-bar" style="width:'+pct+'%"></span>':'')+'</td><td class="num">'+perText+'</td><td>'+r.basis+'</td></tr>';
+    });
+    var tbody=document.getElementById('cost-rows'); if(tbody)tbody.innerHTML=html;
+    var summary=document.getElementById('cost-summary');
+    if(summary)summary.textContent='About '+timeText+' of finished audio. Human narration at '+fmt.format(humanRate)+' per finished hour: about '+fmt.format(human)+'. Free local option: $0.';
+  }
+  ['cost-words','cost-wpm','cost-human-rate'].forEach(function(id){var el=document.getElementById(id);if(el){el.addEventListener('input',render);el.addEventListener('change',render);}});
+  render();
+})();
+</script>
+</body>
+</html>
