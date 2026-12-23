@@ -205,5 +205,34 @@
     zip.file('README.txt','Review archive: edit chapters/*.txt, preserve manifest.json and folder structure, ZIP the contents and rename to .abm. Contains extracted text, not audio.');
     return zip.generateAsync({type:'blob'});
   }
-  window.AudiobookBook = {epub,plain,docx,reviewArchive,exportReview,narration,words};
+  function decode(buffer) {
+    const bytes = new Uint8Array(buffer);
+    const decoder = (label, fatal = false) => new TextDecoder(label, {fatal});
+    if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) return decoder('utf-8').decode(bytes.subarray(3));
+    if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) return decoder('utf-16le').decode(bytes.subarray(2));
+    if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) return decoder('utf-16be').decode(bytes.subarray(2));
+    try { return decoder('utf-8', true).decode(bytes); }
+    catch { try { return decoder('gb18030').decode(bytes); } catch { return decoder('utf-8').decode(bytes); } }
+  }
+  async function detect(file) {
+    if (!file || !file.size) return 'other';
+    try {
+      const bytes = new Uint8Array(await file.slice(0, Math.min(file.size, 4096)).arrayBuffer());
+      const head = new TextDecoder('latin1').decode(bytes.subarray(0, 8));
+      if (head.startsWith('%PDF-')) return 'pdf';
+      if (bytes[0] === 0x50 && bytes[1] === 0x4B) {
+        const zip = await JSZip.loadAsync(file);
+        const names = new Set(Object.keys(zip.files));
+        if (names.has('META-INF/container.xml')) return 'epub';
+        if (names.has('word/document.xml')) return 'docx';
+        if (names.has('manifest.json')) return 'abm';
+        return 'other';
+      }
+      if (head.startsWith('%PDF')) return 'pdf';
+      const utf16 = bytes.length >= 2 && ((bytes[0] === 0xFF && bytes[1] === 0xFE) || (bytes[0] === 0xFE && bytes[1] === 0xFF));
+      if (!utf16) { let nul = 0; for (const b of bytes) if (b === 0 && ++nul > 4) return 'other'; }
+      return 'txt';
+    } catch { return 'other'; }
+  }
+  window.AudiobookBook = {epub,plain,docx,reviewArchive,exportReview,narration,words,decode,detect};
 })();

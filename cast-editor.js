@@ -286,19 +286,23 @@
 
   async function importFile(file) {
     if (!file || busy) return;
-    const name = file.name.toLowerCase();
-    if (name.endsWith('.cast') || name.endsWith('.txt') && /^#cast/.test((await file.slice(0, 8).text()))) return openCastFile(file);
+    const name = String(file.name || '').toLowerCase();
+    const first = await file.slice(0, 8).text().catch(() => '');
+    if (name.endsWith('.cast') || /^#cast/.test(first)) return openCastFile(file);
     setBusy(true);
     status('Reading your file locally…');
+    let kind = name.endsWith('.epub') ? 'epub' : name.endsWith('.pdf') ? 'pdf' : name.endsWith('.docx') ? 'docx' : /\.(txt|md|markdown)$/.test(name) ? name.split('.').pop() : '';
     try {
+      if (!kind && window.AudiobookBook.detect) kind = await window.AudiobookBook.detect(file);
+      if (!kind || kind === 'other' || kind === 'abm') throw new Error('This file could not be recognized. Choose an EPUB, PDF, TXT, DOCX, Markdown file or a .cast script.');
+      const baseName = String(file.name || '').replace(/\.[^.]+$/, '') || 'Imported book';
       let result;
-      if (name.endsWith('.epub')) result = await window.AudiobookBook.epub(file);
-      else if (name.endsWith('.pdf')) {
+      if (kind === 'epub') result = await window.AudiobookBook.epub(file);
+      else if (kind === 'pdf') {
         const pages = await window.readAudiobookPdf(file, text => status(text));
-        result = {title: file.name.replace(/\.pdf$/i, ''), author: '', language: 'unknown', chapters: pages.pages};
-      } else if (name.endsWith('.docx')) result = await window.AudiobookBook.docx(file);
-      else if (/\.(txt|md|markdown)$/.test(name)) result = window.AudiobookBook.plain(await file.text(), file.name.replace(/\.[^.]+$/, ''), !name.endsWith('.txt'));
-      else throw new Error('Choose EPUB, PDF, TXT, DOCX, Markdown or a .cast script.');
+        result = {title: baseName, author: '', language: 'unknown', chapters: pages.pages};
+      } else if (kind === 'docx') result = await window.AudiobookBook.docx(file);
+      else result = window.AudiobookBook.plain(window.AudiobookBook.decode ? window.AudiobookBook.decode(await file.arrayBuffer()) : await file.text(), baseName, kind !== 'txt');
       loadBook(result, 'file');
     } catch (error) {
       status(error.message);

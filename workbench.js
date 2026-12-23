@@ -268,17 +268,24 @@
   }
   async function importFile(file, origin = 'file') {
     if(busy||importing)return;++importEpoch;importing=true;setStatus('Reading your file locally…');for(const id of ['choose-file','try-epub-sample','source','review','file'])$(id).disabled=true;
+    let kind = '';
     try {
       if(file.size>50*1024*1024)throw Error('Choose a file smaller than 50 MB.');
-      const ext=file.name.split('.').pop().toLowerCase();let result;
-      if(ext==='epub')result=await B.epub(file);
-      else if(ext==='docx')result=await B.docx(file);
-      else if(ext==='abm')result=await B.reviewArchive(file);
-      else if(['txt','md','markdown'].includes(ext))result=B.plain(await file.text(),file.name.replace(/\.[^.]+$/,''),ext!=='txt');
-      else if(ext==='pdf'){const p=await readAudiobookPdf(file,setStatus);result={title:file.name.replace(/\.pdf$/i,''),author:'',language:'unknown',chapters:p.pages};}
-      else throw Error('Choose EPUB, PDF, TXT, DOCX, Markdown or an .ABM review archive. Legacy .doc files need to be saved as .docx first.');
-      $('file-name').textContent=file.name;importing=false;showBook(result);__track('import_succeeded');__track('source_added',{step:'input',origin,source:origin,kind:kindOf(file),chapters:result.chapters.length});
-    }catch(e){setStatus(e.message);__track('import_failed',{step:'input',origin,source:origin,kind:kindOf(file),reason:reasonOf(e)});}finally{importing=false;for(const id of ['choose-file','try-epub-sample','source','review','file'])$(id).disabled=false;$('file').value='';}
+      let ext=String(file.name||'').split('.').pop().toLowerCase();kind=KINDS.includes(ext)?ext:'other';
+      // Mobile file pickers (WeChat, cloud drives, content URIs) can hand back a
+      // name with no extension, so fall back to the file's signature and content.
+      if(kind==='other'&&B.detect)kind=await B.detect(file);
+      if(kind==='other')throw Error('This file could not be recognized. Choose an EPUB, PDF, TXT, DOCX, Markdown file or .ABM review archive. If your file picker renamed the file, keep its .epub, .txt or .pdf extension.');
+      const baseName=String(file.name||'').replace(/\.[^.]+$/,'')||'Imported book';
+      let result;
+      if(kind==='epub')result=await B.epub(file);
+      else if(kind==='docx')result=await B.docx(file);
+      else if(kind==='abm')result=await B.reviewArchive(file);
+      else if(['txt','md','markdown'].includes(kind))result=B.plain(B.decode?B.decode(await file.arrayBuffer()):await file.text(),baseName,kind!=='txt');
+      else if(kind==='pdf'){const p=await readAudiobookPdf(file,setStatus);result={title:baseName,author:'',language:'unknown',chapters:p.pages};}
+      $('file-name').textContent=file.name||baseName;importing=false;showBook(result);__track('import_succeeded');__track('source_added',{step:'input',origin,source:origin,kind,chapters:result.chapters.length});
+    }catch(e){setStatus(e.message);__track('import_failed',{step:'input',origin,source:origin,kind:kind||kindOf(file),reason:reasonOf(e)});try{$('status').scrollIntoView({block:'nearest',behavior:'smooth'});}catch{}}
+    finally{importing=false;for(const id of ['choose-file','try-epub-sample','source','review','file'])$(id).disabled=false;$('file').value='';}
   }
   $('choose-file').onclick=()=>$('file').click();$('file').onchange=e=>{if(e.target.files[0])importFile(e.target.files[0]);};
   for(const event of ['dragenter','dragover','dragleave','drop'])$('choose-file').addEventListener(event,e=>{e.preventDefault();$('choose-file').classList.toggle('drag-over',['dragenter','dragover'].includes(event));if(event==='drop'){if(e.dataTransfer.files.length===1)importFile(e.dataTransfer.files[0]);else setStatus('Choose one file at a time.');}});

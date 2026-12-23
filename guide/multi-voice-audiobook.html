@@ -36,7 +36,7 @@
         <span>or drop a file here</span>
         <small>Up to 50 MB · English narration · text is read on this device only</small>
       </button>
-      <input id="cast-file" type="file" accept=".epub,.pdf,.txt,.docx,.md,.markdown" hidden>
+      <input id="cast-file" type="file" accept=".epub,.pdf,.txt,.docx,.md,.markdown,application/epub+zip,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
       <div class="cast-import-extras">
         <details class="cast-paste-block"><summary>Paste text instead</summary>
           <label for="cast-paste-text">English text</label>
@@ -231,13 +231,13 @@
 <script defer src="/pdf-import.js?v=1"></script>
 <script defer src="/generation-checkpoints.js?v=c051a43e506b"></script>
 <script defer src="/narration-math.js?v=c50879855929"></script>
-<script defer src="/book-import.js?v=1"></script>
+<script defer src="/book-import.js?v=20261223a"></script>
 <script defer src="/audio-packaging.js?v=20261221a"></script>
 <script defer src="/workbench-progress.js?v=251533da6d36"></script>
 <script defer src="/dialogue-rules.js?v=9fb771fb776f"></script>
 <script defer src="/narration-modes.js?v=20261223b"></script>
 <script defer src="/cast-script.js?v=e67d123d71b0"></script>
-<script defer src="/cast-editor.js?v=20261223b"></script>
+<script defer src="/cast-editor.js?v=20261223c"></script>
 
 <nav class="format-directory" aria-label="Audiobook tools and formats"><a href="/">EPUB to audiobook</a><a href="/pdf-to-audiobook">PDF to audiobook</a><a href="/txt-to-mp3">Text / TXT to MP3</a><a href="/word-to-audiobook">Word to audiobook</a><a href="/markdown-to-audiobook">Markdown to audiobook</a><a href="/m4b-audiobook-creator">M4B audiobook creator</a><a href="/epub-to-m4b">EPUB to M4B</a><a href="/guide/m4b-format">M4B format guide</a><a href="/free-audiobooks">Free audiobooks</a><a href="/create-audiobooks-from-text">Create audiobooks from text</a></nav><footer class="site-footer"><div class="site-bar">
 <span>Make an Audiobook</span>

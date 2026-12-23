@@ -159,7 +159,7 @@ window.siteConfig.analyticsTags = {
     <section data-step='1' aria-labelledby='upload-title'>
       <h2 id='upload-title' tabindex='-1'>Open a book or paste text</h2>
       <button id='choose-file' class='work-upload' type='button' aria-describedby='upload-help'><strong>Choose a file</strong><span>or drop your file here</span><small id='upload-help'>EPUB · PDF · DOCX · Markdown · TXT · .ABM<br>Up to 50 MB · English narration</small></button>
-      <input id='file' type='file' accept='.epub,.pdf,.txt,.docx,.md,.markdown,.abm' hidden>
+      <input id='file' type='file' accept='.epub,.pdf,.txt,.docx,.md,.markdown,.abm,application/epub+zip,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document' hidden>
       <details class='work-paste'><summary>Or paste your text</summary><label for='source'>Paste a chapter, article or manuscript</label><textarea id='source' rows='5' data-clarity-mask='true' placeholder='Paste your text here'></textarea><button id='review' type='button'>Use this text</button></details>
       <div class='work-sample'><span>No file handy?</span><button id='try-epub-sample' class='text-button' type='button'>Try a short sample</button></div>
       <div class='work-sample'><button id='play-multi-example' class='text-button' type='button'>▶ Hear a multi-voice example</button></div>
@@ -302,14 +302,14 @@ window.siteConfig.analyticsTags = {
 <script defer src='/pdf-import.js?v=1'></script>
 <script defer src='/generation-checkpoints.js?v=c051a43e506b'></script>
 <script defer src='/narration-math.js?v=c50879855929'></script>
-<script defer src='/book-import.js?v=1'></script>
+<script defer src='/book-import.js?v=20261223a'></script>
 <script defer src='/audio-packaging.js?v=20261221a'></script>
 <script defer src='/workbench-progress.js?v=251533da6d36'></script>
 <script defer src='/dialogue-rules.js?v=9fb771fb776f'></script>
 <script defer src='/narration-modes.js?v=20261223b'></script>
 <script defer src='/cloud-speech.js?v=20261216b'></script>
 <script defer src='/cloud-voice.js?v=20261221a'></script>
-<script defer src='/workbench.js?v=20261223b'></script>
+<script defer src='/workbench.js?v=20261223c'></script>
 <script defer src='/dialogue-controls.js?v=b656d246bd6c'></script>
 <script defer src='/cast-script.js?v=e67d123d71b0'></script>
 <script defer src='/cast-handoff.js?v=4dbf52316796'></script>
