@@ -23,6 +23,10 @@
   let busy = false, importing = false, gateChecking = false, gateNote = '';
   let worker = null, cancelActive = null, resultUrl = null;
   let saveTimer = null;
+  let segChapterIndex = -1, segRenderToken = 0, segBatchToken = 0;
+  let segView = {chapter: null, blocks: [], present: new Set()};
+  let previewUrl = null;
+  const SEGMENT_LIMIT_BYTES = (Store && Store.SEGMENT_LIMIT_BYTES) || 350 * 1024 * 1024;
 
   // ---- Access gate (US$9.99 founding price, one-time unlock) -------------------------------
   // Editing, importing, the character library and the dictionary are free.
@@ -331,6 +335,8 @@
     if (!voice) voice = (list.find(([vid]) => !used.has(vid)) || list[0])[0];
     voices[id] = voice;
     renderCharacters(); renderLibrary(); renderSummary(); saveProjectSoon();
+    markResultStale('Cast changed — generate again to update the download.');
+    renderSegments();
     setStatus('studio-cast-status', 'Added ' + name + ' (' + id + ') with ' + voiceLabel(voice) + '.');
     return character;
   }
@@ -347,6 +353,8 @@
     characters = characters.filter(item => item.id !== id);
     delete voices[id];
     renderCharacters(); renderLibrary(); renderSummary(); saveProjectSoon();
+    markResultStale('Character removed — generate again to update the download.');
+    renderSegments();
     setStatus('studio-cast-status', 'Removed ' + character.name + '.' + (moved ? ' ' + moved + ' line(s) in the opened script were set back to the narrator.' : ''));
     track('studio_cast_edit', {origin: 'remove'});
   }
@@ -404,6 +412,8 @@
         voices[character.id] = select.value;
         setStatus('studio-cast-status', character.name + ' now uses ' + voiceLabel(select.value) + '.');
         renderSummary(); saveProjectSoon();
+        markResultStale('Voice changed — only paragraphs read by ' + character.name + ' need new audio.');
+        renderSegments();
         track('studio_cast_edit', {origin: character.builtin ? 'builtin' : 'custom'});
       });
       row.append(badge, nameWrap, select);
@@ -495,6 +505,8 @@
     $('studio-dict-from').value = '';
     $('studio-dict-to').value = '';
     renderDictionary(); saveProjectSoon(); renderSummary();
+    markResultStale('Pronunciation rule added — only paragraphs that contain the word need new audio.');
+    renderSegments();
     $('studio-dict-from').focus();
   }
 
@@ -517,6 +529,8 @@
         rule.to = next.slice(0, 120);
         setStatus('studio-dict-status', 'Updated ' + rule.from + ' → ' + rule.to + '.');
         saveProjectSoon();
+        markResultStale('Pronunciation rule changed — regenerate the affected paragraphs, then download again.');
+        renderSegments();
       });
       toTd.append(input);
       const delTd = document.createElement('td');
@@ -527,6 +541,8 @@
         rules = rules.filter(item => item.id !== rule.id);
         renderDictionary(); saveProjectSoon(); renderSummary();
         setStatus('studio-dict-status', 'Removed the rule for ' + rule.from + '.');
+        markResultStale('Pronunciation rule removed — regenerate the affected paragraphs, then download again.');
+        renderSegments();
       });
       delTd.append(remove);
       tr.append(fromTd, toTd, delTd);
@@ -557,7 +573,7 @@
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = 'checkbox'; input.checked = chapter.selected !== false;
-      input.addEventListener('change', () => { chapter.selected = input.checked; renderSummary(); saveProjectSoon(); });
+      input.addEventListener('change', () => { chapter.selected = input.checked; renderSummary(); saveProjectSoon(); markResultStale('Chapter selection changed — generate again to update the download.'); renderSegments(); });
       const name = document.createElement('span');
       name.className = 'chapter-name';
       name.textContent = (chapter.supplementary ? 'Extra: ' : '') + (chapter.title || ('Section ' + (index + 1)));
@@ -607,6 +623,7 @@
     renderDictionary();
     updateModeNote();
     renderSummary();
+    renderSegments();
   }
 
   // ---- Project persistence -------------------------------------------------
@@ -617,6 +634,8 @@
       chapters: book.chapters.map(chapter => ({
         title: chapter.title || 'Section', text: chapter.text || '', selected: chapter.selected !== false,
         ...(chapter.supplementary ? {supplementary: true} : {}),
+        ...(chapter.edits && Object.keys(chapter.edits).length ? {edits: {...chapter.edits}} : {}),
+        ...(chapter.audioManifest && Object.keys(chapter.audioManifest).length ? {audioManifest: {...chapter.audioManifest}} : {}),
         ...(chapter.segments ? {segments: chapter.segments.map(segment => ({text: segment.text, voiceType: segment.voiceType, dialogue: !!segment.dialogue, speaker: segment.speaker || '', cue: segment.cue || '', manual: !!segment.manual}))} : {}),
       })),
       characters: characters.map(character => ({id: character.id, tag: character.tag, name: character.name, builtin: !!character.builtin, ...(character.aliases?.length ? {aliases: character.aliases} : {})})),
@@ -663,9 +682,13 @@
       chapters: saved.chapters.map(chapter => ({
         title: String(chapter.title || 'Section'), text: String(chapter.text || ''), selected: chapter.selected !== false,
         ...(chapter.supplementary ? {supplementary: true} : {}),
+        ...(chapter.edits && typeof chapter.edits === 'object' ? {edits: Object.fromEntries(Object.entries(chapter.edits).filter(([key, value]) => /^\d+$/.test(key) && typeof value === 'string'))} : {}),
+        ...(chapter.audioManifest && typeof chapter.audioManifest === 'object' ? {audioManifest: Object.fromEntries(Object.entries(chapter.audioManifest).filter(([key, value]) => /^\d+$/.test(key) && typeof value === 'string'))} : {}),
         ...(Array.isArray(chapter.segments) ? {segments: chapter.segments.map(segment => ({...segment}))} : {}),
       })),
     };
+    segChapterIndex = -1;
+    stopPreview();
     renderAll();
     $('studio-book-hint').textContent = 'Restored your last project from this browser.';
     track('studio_open', {origin: 'restore'});
@@ -719,6 +742,9 @@
     }));
     if (!chapters.some(chapter => chapter.text.trim())) throw new Error('The file has no readable text.');
     book = {title: result.title || 'Untitled', author: result.author || '', chapters};
+    segChapterIndex = -1;
+    stopPreview();
+    markResultStale();
     renderAll();
     const note = nonEnglishNote(chapters.map(chapter => chapter.text).join(' '));
     setStatus('studio-book-status', 'Opened ' + (book.title || 'the book') + '.' + note);
@@ -786,6 +812,7 @@
       const parsed = CAST.parse(await file.text());
       if (!parsed.chapters.length) throw new Error('No readable passages were found in this file.');
       const engineNote = applyParsedCast(parsed);
+      const wasOpen = !!book;
       let note;
       if (!book) {
         book = {
@@ -809,6 +836,8 @@
       }
       const warnings = parsed.warnings?.length ? ' ' + parsed.warnings.join(' ') : '';
       setStatus('studio-cast-status', (note + engineNote + warnings).trim());
+      if (!wasOpen) { segChapterIndex = -1; stopPreview(); }
+      markResultStale('Cast script applied — generate again to update the download.');
       renderAll();
       saveProjectNow();
       track('studio_cast_loaded', {chapters: parsed.chapters.length, named: Math.max(0, characters.length - 3), mode: engine});
@@ -870,6 +899,449 @@
     });
   }
 
+  // ---- Paragraph-level repairs ---------------------------------------------
+  // The studio treats each paragraph (or each line of an opened .cast script)
+  // as the smallest unit of audio. Every unit is content-addressed by its
+  // engine, speed and spoken passages (dictionary rules already applied), so
+  // editing one paragraph changes only that paragraph's key and only that
+  // paragraph is synthesised again. Audio lives in IndexedDB (studio-library.js)
+  // instead of the worker's 7-day chapter cache.
+  const FAST_MODEL_TAG = 'paradee-1.3-b569f5e-f68ed875-e2m9b15f691cec3-spellophone0.2.1-ed86c28d848c-8a8e35e21895-mp3-v1';
+  const MAX_BLOCK_CHARS = 900;
+
+  function splitSentences(text) {
+    const parts = String(text || '').match(/[^.!?\n]+[.!?]+["'”’)\]]*\s*|[^.!?\n]+$/g);
+    return (parts || [text]).map(part => part.trim()).filter(Boolean);
+  }
+
+  // Paragraphs follow blank lines. Line-wrapped or very long paragraphs are
+  // packed into blocks of at most ~900 characters at sentence boundaries so a
+  // single repair never re-reads a whole page of text.
+  function splitParagraphs(text) {
+    const clean = String(text || '').replace(/\r\n?/g, '\n').trim();
+    if (!clean) return [];
+    const out = [];
+    for (const raw of clean.split(/\n[ \t]*\n+/)) {
+      const block = raw.replace(/[ \t]+\n/g, '\n').trim();
+      if (!block) continue;
+      if (block.length <= MAX_BLOCK_CHARS) { out.push(block); continue; }
+      let buf = '';
+      const push = () => { if (buf.trim()) out.push(buf.trim()); buf = ''; };
+      for (const line of block.split('\n').map(value => value.trim()).filter(Boolean)) {
+        const pieces = line.length > MAX_BLOCK_CHARS ? splitSentences(line) : [line];
+        for (const piece of pieces) {
+          if (!piece) continue;
+          if (buf && buf.length + piece.length + 1 > MAX_BLOCK_CHARS) push();
+          buf = buf ? buf + ' ' + piece : piece;
+        }
+      }
+      push();
+    }
+    return out;
+  }
+
+  function blockVoiceSummary(block) {
+    const ids = [...new Set(block.passages.map(passage => passage.voice))];
+    if (ids.length === 1) return voiceLabel(ids[0]);
+    const names = [...new Set(block.passages.map(passage => {
+      if (passage.voice === voices.Narrator) return 'Narrator';
+      const match = characters.find(character => voices[character.id] === passage.voice);
+      return match ? match.name : voiceLabel(passage.voice);
+    }))];
+    return ids.length + ' voices · ' + names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
+  }
+
+  // Builds the current paragraph list for a chapter without touching storage.
+  // A paragraph edited in this browser keeps its slot through chapter.edits[paragraphIndex];
+  // the manuscript text stored on the chapter is never rewritten.
+  function chapterBlocks(chapter, chapterIndex) {
+    const list = voiceList();
+    const allowed = new Set(list.map(([id]) => id));
+    const fallback = allowed.has(voices.Narrator) ? voices.Narrator : list[0][0];
+    const apply = rules.length ? Store.compileRules(rules) : null;
+    const say = text => (apply ? apply(String(text || '')) : String(text || '')).replace(/\s+/g, ' ').trim();
+    const voiceFor = type => allowed.has(voices[type]) ? voices[type] : fallback;
+    const blocks = [];
+    if (Array.isArray(chapter.segments) && chapter.segments.length) {
+      for (const segment of chapter.segments) {
+        const raw = String(segment.text || '').trim();
+        const spoken = say(raw);
+        if (!spoken) continue;
+        blocks.push({
+          chapterIndex, index: blocks.length, raw, original: raw, editable: false,
+          passages: [{text: spoken, voice: multi ? voiceFor(segment.voiceType) : fallback}],
+        });
+      }
+      return blocks;
+    }
+    for (const [index, raw] of splitParagraphs(chapter.text).entries()) {
+      const edited = chapter.edits && typeof chapter.edits[index] === 'string' ? chapter.edits[index] : null;
+      const text = edited !== null ? edited : raw;
+      const spoken = say(text);
+      if (!spoken) continue;
+      let passages = [];
+      if (!multi) passages = [{text: spoken, voice: fallback}];
+      else {
+        const segments = applySpeakerNames(CAST.detect(spoken));
+        for (const segment of segments) {
+          const part = say(segment.text || '');
+          if (part) passages.push({text: part, voice: voiceFor(segment.voiceType)});
+        }
+        if (!passages.length) passages = [{text: spoken, voice: fallback}];
+      }
+      blocks.push({chapterIndex, index, raw: text, original: raw, editable: true, edited: edited !== null, passages});
+    }
+    return blocks;
+  }
+
+  function hexOf(buffer) {
+    return [...new Uint8Array(buffer)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function sha256Hex(text) {
+    if (!(globalThis.crypto && crypto.subtle)) throw new Error('This browser cannot save paragraph audio. Use a current Chrome, Edge, Firefox or Safari.');
+    return hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  }
+
+  function blockKey(block) {
+    const engineTag = engine === 'fast' ? 'fast:' + FAST_MODEL_TAG : 'enhanced:kokoro-82m-q8-v1';
+    return sha256Hex(JSON.stringify({v: 1, engine: engineTag, speed, passages: block.passages}));
+  }
+
+  // Computes a key for every paragraph of the given chapters. Returns
+  // [{chapter, blocks}]; each block also carries its position in the chapter.
+  async function planChapters(chapters) {
+    const plans = [];
+    for (const chapter of chapters) {
+      const blocks = chapterBlocks(chapter, plans.length);
+      for (const [pos, block] of blocks.entries()) {
+        block.pos = pos;
+        block.key = await blockKey(block);
+      }
+      plans.push({chapter, blocks});
+    }
+    return plans;
+  }
+
+  function allKeysOf(plans) {
+    const keys = [];
+    for (const plan of plans) for (const block of plan.blocks) keys.push(block.key);
+    return keys;
+  }
+
+  function quotaMessage(error) {
+    const name = error && error.name;
+    const text = String(error && error.message || '');
+    if (name === 'QuotaExceededError' || /quota|storage full|insufficient storage/i.test(text)) {
+      return 'This browser is out of storage space for paragraph audio. Delete other browser data or free disk space, then try again — paragraphs already saved are kept.';
+    }
+    return '';
+  }
+
+  // Synthesises the given blocks through the existing worker (one chapter item
+  // per paragraph) and stores each returned MP3 in the segments store.
+  async function synthesizeBlocks(blocks, keepKeys, onProgress) {
+    const items = blocks.map(block => ({title: 'Paragraph', passages: block.passages}));
+    const blob = await runWorker(items, onProgress);
+    const zip = await window.JSZip.loadAsync(blob);
+    for (const [index, block] of blocks.entries()) {
+      const entry = zip.file(String(index + 1).padStart(3, '0') + '.mp3');
+      if (!entry) throw new Error('The audio engine returned an incomplete result. Try again.');
+      const audio = await entry.async('blob');
+      if (!audio.size) throw new Error('The audio engine returned an empty paragraph. Try again.');
+      try {
+        await Store.putSegment(block.key, audio, {keepKeys, limitBytes: SEGMENT_LIMIT_BYTES});
+      } catch (error) {
+        const message = quotaMessage(error);
+        if (message) { const quotaError = new Error(message); quotaError.code = 'storage_quota'; throw quotaError; }
+        throw error;
+      }
+    }
+  }
+
+  // Joins the saved paragraph clips of each chapter into one MP3 per chapter
+  // (MP3 frame streams can be concatenated as-is) and packs them as a ZIP.
+  async function zipFromSegments(plans, onProgress) {
+    const zip = new window.JSZip();
+    const tracks = [];
+    for (const plan of plans) {
+      const parts = [];
+      for (const block of plan.blocks) {
+        const audio = await Store.getSegment(block.key);
+        if (!audio) return null;
+        parts.push(audio);
+      }
+      if (!parts.length) continue;
+      const file = String(tracks.length + 1).padStart(3, '0') + '.mp3';
+      zip.file(file, await new Blob(parts, {type: 'audio/mpeg'}).arrayBuffer());
+      tracks.push({file, title: plan.chapter.title || 'Section'});
+    }
+    if (!tracks.length) return null;
+    zip.file('chapters.json', JSON.stringify(tracks, null, 2) + '\n');
+    return await zip.generateAsync({type: 'blob'}, update => { if (onProgress) onProgress(update.percent); });
+  }
+
+  function formatBytes(bytes) {
+    const value = Number(bytes) || 0;
+    return value >= 1024 * 1024 ? (value / (1024 * 1024)).toFixed(1) + ' MB' : Math.max(1, Math.round(value / 1024)) + ' KB';
+  }
+
+  function stopPreview() {
+    const audio = $('studio-seg-audio');
+    if (audio) { try { audio.pause(); } catch {} audio.removeAttribute('src'); audio.hidden = true; try { audio.load(); } catch {} }
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+    const now = $('studio-seg-now');
+    if (now) now.textContent = 'Preview plays the saved audio for one paragraph.';
+  }
+
+  function markResultStale(message) {
+    if (resultUrl) { URL.revokeObjectURL(resultUrl); resultUrl = null; }
+    const result = $('studio-result');
+    const link = $('studio-download');
+    if (result) result.hidden = true;
+    if (link) link.removeAttribute('href');
+    if (message) setStatus('studio-status', message);
+  }
+
+  async function previewBlock(block) {
+    const audio = $('studio-seg-audio');
+    const label = $('studio-seg-now');
+    try {
+      const blob = await Store.getSegment(block.key);
+      if (!blob) { setStatus('studio-seg-status', 'Generate paragraph ' + (block.pos + 1) + ' first.'); return; }
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(blob);
+      audio.hidden = false;
+      audio.src = previewUrl;
+      audio.load();
+      label.textContent = 'Paragraph ' + (block.pos + 1) + ' · ' + formatBytes(blob.size) + ' MP3';
+      try { await audio.play(); } catch {}
+      track('studio_paragraph_previewed');
+    } catch (error) {
+      setStatus('studio-seg-status', 'Could not play this paragraph: ' + (error.message || 'unknown error'));
+    }
+  }
+
+  async function updateSegBatchButton() {
+    const button = $('studio-seg-sync');
+    if (!button) return;
+    const token = ++segBatchToken;
+    let missing = 0;
+    try {
+      const present = await Store.listSegmentKeys();
+      for (const chapter of selectedChapters()) {
+        for (const block of chapterBlocks(chapter, 0)) {
+          const key = await blockKey(block);
+          if (!present.has(key)) missing++;
+        }
+      }
+    } catch { missing = 0; }
+    if (token !== segBatchToken) return;
+    button.disabled = missing === 0 || busy;
+    if (missing === 0) button.dataset.keepDisabled = '1'; else delete button.dataset.keepDisabled;
+    button.textContent = missing ? 'Regenerate ' + missing + ' paragraph' + (missing === 1 ? '' : 's') + ' needing audio' : 'All selected paragraphs saved';
+    button.title = 'Applies to every selected chapter';
+  }
+
+  function renderSegmentList(blocks) {
+    const list = $('studio-seg-list');
+    list.replaceChildren();
+    const saved = blocks.filter(block => block.status === 'saved').length;
+    const pending = blocks.length - saved;
+    $('studio-seg-summary').textContent = blocks.length + ' paragraph' + (blocks.length === 1 ? '' : 's') + ' in this chapter · ' + saved + ' saved' + (pending ? ' · ' + pending + ' need' + (pending === 1 ? 's' : '') + ' audio' : '');
+    $('studio-seg-list-empty').hidden = blocks.length > 0;
+    for (const block of blocks) {
+      const li = document.createElement('li');
+      li.className = 'studio-seg-item';
+      li.dataset.status = block.status;
+      li.dataset.pos = String(block.pos);
+      const head = document.createElement('div');
+      head.className = 'studio-seg-head';
+      const no = document.createElement('span');
+      no.className = 'studio-seg-no';
+      no.textContent = '¶ ' + (block.pos + 1);
+      const badge = document.createElement('span');
+      badge.className = 'studio-seg-badge';
+      badge.textContent = block.status === 'saved' ? 'Saved' : block.status === 'changed' ? 'Changed' : 'No audio';
+      const meta = document.createElement('span');
+      meta.className = 'studio-seg-meta';
+      meta.textContent = blockVoiceSummary(block) + (block.passages.length > 1 ? ' · ' + block.passages.length + ' passages' : '');
+      const actions = document.createElement('div');
+      actions.className = 'studio-seg-actions';
+      const play = document.createElement('button');
+      play.type = 'button'; play.className = 'secondary studio-seg-play'; play.textContent = 'Preview';
+      play.disabled = !block.hasAudio;
+      if (!block.hasAudio) play.dataset.keepDisabled = '1';
+      play.setAttribute('aria-label', 'Preview paragraph ' + (block.pos + 1));
+      play.addEventListener('click', () => previewBlock(block));
+      actions.append(play);
+      if (!block.hasAudio) {
+        const regen = document.createElement('button');
+        regen.type = 'button'; regen.className = 'secondary studio-seg-regen';
+        regen.textContent = block.status === 'changed' ? 'Regenerate' : 'Generate';
+        regen.setAttribute('aria-label', regen.textContent + ' paragraph ' + (block.pos + 1));
+        regen.addEventListener('click', () => regenerateBlock(block));
+        actions.append(regen);
+      }
+      head.append(no, badge, meta, actions);
+      li.append(head);
+      if (block.editable) {
+        const area = document.createElement('textarea');
+        area.className = 'studio-seg-text';
+        area.rows = Math.min(10, Math.max(3, Math.ceil(block.raw.length / 60)));
+        area.value = block.raw;
+        area.spellcheck = false;
+        area.setAttribute('aria-label', 'Text of paragraph ' + (block.pos + 1));
+        area.addEventListener('change', () => commitBlockEdit(block, area));
+        li.append(area);
+      } else {
+        const p = document.createElement('p');
+        p.className = 'studio-seg-readonly';
+        p.textContent = block.raw;
+        li.append(p);
+      }
+      list.append(li);
+    }
+  }
+
+  async function renderSegments() {
+    const section = $('studio-seg-section');
+    if (!section) return;
+    const token = ++segRenderToken;
+    const chapters = selectedChapters();
+    if (!book || !chapters.length) {
+      section.hidden = true;
+      segView = {chapter: null, blocks: [], present: new Set()};
+      return;
+    }
+    section.hidden = false;
+    if (segChapterIndex < 0 || segChapterIndex >= book.chapters.length || book.chapters[segChapterIndex].selected === false) {
+      segChapterIndex = book.chapters.findIndex(chapter => chapter.selected !== false);
+    }
+    const select = $('studio-seg-chapter');
+    const options = book.chapters.map((chapter, index) => ({index, chapter})).filter(item => item.chapter.selected !== false);
+    const signature = options.map(item => item.index + ':' + (item.chapter.title || '')).join('|');
+    if (select.dataset.signature !== signature) {
+      select.replaceChildren();
+      for (const item of options) {
+        const option = document.createElement('option');
+        option.value = String(item.index);
+        option.textContent = (item.index + 1) + '. ' + (item.chapter.title || 'Section');
+        select.add(option);
+      }
+      select.dataset.signature = signature;
+    }
+    select.value = String(segChapterIndex);
+    const chapter = book.chapters[segChapterIndex];
+    const blocks = chapterBlocks(chapter, segChapterIndex);
+    for (const [pos, block] of blocks.entries()) {
+      block.pos = pos;
+      block.key = await blockKey(block);
+    }
+    if (token !== segRenderToken) return;
+    let present = new Set();
+    try { present = await Store.listSegmentKeys(); } catch { present = new Set(); }
+    if (token !== segRenderToken) return;
+    const manifest = chapter.audioManifest && typeof chapter.audioManifest === 'object' ? chapter.audioManifest : {};
+    for (const block of blocks) {
+      block.chapter = chapter;
+      block.hasAudio = present.has(block.key);
+      block.status = block.hasAudio ? 'saved' : (manifest[block.pos] && manifest[block.pos] !== block.key ? 'changed' : 'missing');
+    }
+    segView = {chapter, blocks, present};
+    renderSegmentList(blocks);
+    updateSegBatchButton();
+  }
+
+  function commitBlockEdit(block, area) {
+    const chapter = segView.chapter;
+    if (!chapter) return;
+    const value = area.value.replace(/\r\n?/g, '\n').trim();
+    if (!value) {
+      area.value = block.raw;
+      setStatus('studio-seg-status', 'A paragraph cannot be empty. Keep at least one word.');
+      return;
+    }
+    if (value === block.original) {
+      if (chapter.edits) {
+        delete chapter.edits[block.index];
+        if (!Object.keys(chapter.edits).length) delete chapter.edits;
+      }
+    } else {
+      chapter.edits = {...(chapter.edits || {}), [block.index]: value};
+    }
+    saveProjectSoon();
+    markResultStale('Paragraph ' + (block.pos + 1) + ' changed — regenerate it to update the audio, then download again.');
+    setStatus('studio-seg-status', 'Paragraph ' + (block.pos + 1) + ' text saved. Only paragraphs whose text, voice or rules changed need new audio.');
+    track('studio_paragraph_edited');
+    renderSummary();
+    renderSegments();
+  }
+
+  async function refreshDownloadAfterRepair() {
+    const chapters = selectedChapters();
+    if (!chapters.length) return;
+    const plans = await planChapters(chapters);
+    $('studio-progress').value = 94;
+    setStatus('studio-status', 'Rebuilding your download with the repaired paragraph…');
+    const blob = await zipFromSegments(plans, percent => { $('studio-progress').value = 94 + Math.round(percent * 0.05); });
+    if (!blob) {
+      markResultStale('Paragraph updated. Generate the remaining paragraphs to build the download again.');
+      return;
+    }
+    $('studio-progress').value = 100;
+    showResult(blob, plans);
+  }
+
+  async function regenerateBlock(block) {
+    if (busy || gateChecking) return;
+    gateChecking = true;
+    let allowed = false;
+    try { allowed = await ensureGateDecision(); } finally { gateChecking = false; }
+    if (!allowed) return;
+    if (!segView.chapter) return;
+    const chapter = segView.chapter;
+    $('studio-progress-wrap').hidden = false;
+    $('studio-progress').value = 5;
+    setBusy(true);
+    $('studio-cancel').hidden = false;
+    setStatus('studio-seg-status', 'Preparing paragraph ' + (block.pos + 1) + '…');
+    try {
+      const plans = await planChapters(selectedChapters());
+      const plan = plans.find(item => item.chapter === chapter);
+      const target = plan && plan.blocks[block.pos];
+      if (!target) throw new Error('This paragraph is no longer in the chapter.');
+      const present = await Store.listSegmentKeys();
+      const needsAudio = !present.has(target.key);
+      if (needsAudio) {
+        const keepKeys = allKeysOf(plans);
+        setStatus('studio-seg-status', 'Synthesizing paragraph ' + (block.pos + 1) + ' with ' + modeLabel() + '…');
+        setStatus('studio-status', 'Synthesizing paragraph ' + (block.pos + 1) + ' with ' + modeLabel() + '…');
+        await synthesizeBlocks([target], keepKeys, percent => { $('studio-progress').value = 5 + Math.round(percent * 0.88); });
+        chapter.audioManifest = {...(chapter.audioManifest || {}), [block.pos]: target.key};
+        saveProjectSoon();
+      }
+      const totalParagraphs = plans.reduce((sum, item) => sum + item.blocks.length, 0);
+      track('studio_paragraph_regenerated', {synthesized: needsAudio ? 1 : 0, reused: Math.max(0, totalParagraphs - (needsAudio ? 1 : 0)), mode: engine, editable: block.editable});
+      setStatus('studio-seg-status', needsAudio ? 'Paragraph ' + (block.pos + 1) + ' regenerated. Other paragraphs were not re-synthesised.' : 'Paragraph ' + (block.pos + 1) + ' already had up-to-date audio.');
+      await refreshDownloadAfterRepair();
+    } catch (error) {
+      if (error && error.name === 'AbortError') setStatus('studio-seg-status', 'Canceled. The paragraph was not changed.');
+      else {
+        const message = quotaMessage(error) || (error && error.message) || 'The paragraph could not be regenerated.';
+        setStatus('studio-seg-status', message);
+        setStatus('studio-status', message);
+        const reason = (error && error.code) || 'worker_error';
+        track('studio_generation_failed', {reason, mode: engine, scope: 'paragraph'});
+      }
+    } finally {
+      setBusy(false);
+      $('studio-cancel').hidden = true;
+      cancelActive = null;
+      renderSegments();
+    }
+  }
+
   function setBusy(value) {
     busy = value;
     document.querySelectorAll('#main button, #main input, #main select, #main textarea').forEach(el => {
@@ -884,14 +1356,15 @@
     $('studio-download').removeAttribute('href');
   }
 
-  function showResult(blob, chapters, items) {
+  function showResult(blob, plans) {
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     resultUrl = URL.createObjectURL(blob);
     const link = $('studio-download');
     link.href = resultUrl;
     link.download = safeName(book?.title) + '-audiobook.zip';
-    const passages = items.reduce((sum, item) => sum + item.passages.length, 0);
-    $('studio-result-text').textContent = 'Ready: ' + chapters.length + ' chapter' + (chapters.length === 1 ? '' : 's') + ' · ' + passages + ' passage' + (passages === 1 ? '' : 's') + ' · ' + (blob.size / (1024 * 1024)).toFixed(1) + ' MB MP3 ZIP (' + modeLabel() + ').';
+    const blocks = plans.reduce((sum, plan) => sum + plan.blocks.length, 0);
+    const passages = plans.reduce((sum, plan) => sum + plan.blocks.reduce((count, block) => count + block.passages.length, 0), 0);
+    $('studio-result-text').textContent = 'Ready: ' + plans.length + ' chapter' + (plans.length === 1 ? '' : 's') + ' · ' + blocks + ' paragraph' + (blocks === 1 ? '' : 's') + ' (' + passages + ' voice passage' + (passages === 1 ? '' : 's') + ') · ' + (blob.size / (1024 * 1024)).toFixed(1) + ' MB MP3 ZIP (' + modeLabel() + ').';
     $('studio-result').hidden = false;
     setStatus('studio-status', 'Audiobook ready.');
   }
@@ -921,7 +1394,7 @@
           return;
         }
         if (data.zip) { onProgress(100); finish(null, data.zip); return; }
-        if (data.status) setStatus('studio-status', data.status);
+        if (data.status) setStatus('studio-status', String(data.status).replace(/^Generating section /, 'Synthesizing paragraph ').replace(/^Reusing saved section /, 'Reusing saved paragraph '));
         if (data.progress) {
           const p = data.progress;
           let percent = 0;
@@ -941,6 +1414,9 @@
     });
   }
 
+  // Generates every paragraph of the selected chapters that has no saved audio
+  // yet (new paragraphs, edited text, changed voice, changed rule, other mode
+  // or speed) and reuses everything already stored. Then packs the download.
   async function generate() {
     if (busy || gateChecking) return;
     gateChecking = true;
@@ -950,9 +1426,6 @@
     $('studio-progress-wrap').hidden = false;
     const chapters = selectedChapters();
     if (!book || !chapters.length) { setStatus('studio-status', 'Select at least one chapter first.'); return; }
-    const items = buildChapters(chapters).filter(item => item.passages.length);
-    if (!items.length) { setStatus('studio-status', 'The selected chapters have no readable text with these settings.'); return; }
-    clearResult();
     setBusy(true);
     $('studio-cancel').hidden = false;
     $('studio-generate').textContent = 'Generating…';
@@ -964,11 +1437,36 @@
     reportStudioUse();
     track('task_start', step);
     try {
-      const blob = await runWorker(items, percent => { $('studio-progress').value = percent; });
-      showResult(blob, chapters, items);
+      const plans = await planChapters(chapters);
+      const keys = allKeysOf(plans);
+      if (!keys.length) throw new Error('The selected chapters have no readable text with these settings.');
+      const present = await Store.listSegmentKeys();
+      const missing = [];
+      const seen = new Set();
+      for (const plan of plans) for (const block of plan.blocks) {
+        if (present.has(block.key) || seen.has(block.key)) continue;
+        seen.add(block.key);
+        missing.push(block);
+      }
+      const reused = keys.length - missing.length;
+      if (missing.length) {
+        setStatus('studio-status', (reused ? 'Reusing ' + reused + ' saved paragraph' + (reused === 1 ? '' : 's') + ' · ' : '') + 'Synthesizing ' + missing.length + ' paragraph' + (missing.length === 1 ? '' : 's') + ' with ' + modeLabel() + '…');
+        await synthesizeBlocks(missing, keys, percent => { $('studio-progress').value = Math.round(percent * 0.9); });
+      } else {
+        setStatus('studio-status', 'All ' + keys.length + ' paragraph' + (keys.length === 1 ? '' : 's') + ' are already saved — packaging your MP3 ZIP…');
+      }
+      for (const plan of plans) {
+        plan.chapter.audioManifest = Object.fromEntries(plan.blocks.map((block, pos) => [pos, block.key]));
+      }
+      saveProjectSoon();
+      $('studio-progress').value = 92;
+      const blob = await zipFromSegments(plans, percent => { $('studio-progress').value = 92 + Math.round(percent * 0.07); });
+      if (!blob) throw new Error('Some paragraphs still have no audio. Generate them again.');
+      $('studio-progress').value = 100;
+      showResult(blob, plans);
       const durationMs = Math.round(performance.now() - started);
       const voicesMode = multi ? 'dialogue' : 'single';
-      track('studio_generated', {chapters: chapters.length, mode: engine, voices: voicesMode, rules: rules.length, named: Math.max(0, characters.length - 3), duration_s: Math.round(durationMs / 1000)});
+      track('studio_generated', {chapters: chapters.length, mode: engine, voices: voicesMode, rules: rules.length, named: Math.max(0, characters.length - 3), duration_s: Math.round(durationMs / 1000), paragraphs: keys.length, synthesized: missing.length, reused});
       track('task_complete', {...step, duration_ms: durationMs, voices: voicesMode});
       if (gate.orderId) {
         try {
@@ -982,7 +1480,7 @@
     } catch (error) {
       if (error && error.name === 'AbortError') setStatus('studio-status', 'Canceled. Nothing was downloaded.');
       else {
-        setStatus('studio-status', (error && error.message) || 'Generation failed.');
+        setStatus('studio-status', quotaMessage(error) || (error && error.message) || 'Generation failed.');
         const reason = (error && error.code) || 'worker_error';
         track('studio_generation_failed', {reason, mode: engine});
         track('task_error', {...step, reason});
@@ -992,6 +1490,7 @@
       $('studio-cancel').hidden = true;
       $('studio-generate').textContent = 'Generate audiobook';
       cancelActive = null;
+      renderSegments();
     }
   }
 
@@ -1015,12 +1514,15 @@
     $('studio-change-book').addEventListener('click', () => {
       if (busy) return;
       book = null;
+      segChapterIndex = -1;
+      stopPreview();
+      markResultStale();
       renderAll();
       setStatus('studio-book-status', 'Choose a book. Your characters and dictionary rules are kept.');
       track('studio_book_reset');
     });
-    $('studio-select-all').addEventListener('click', () => { if (!book) return; book.chapters.forEach(chapter => { chapter.selected = true; }); renderChapters(); renderSummary(); saveProjectSoon(); });
-    $('studio-select-none').addEventListener('click', () => { if (!book) return; book.chapters.forEach(chapter => { chapter.selected = false; }); renderChapters(); renderSummary(); saveProjectSoon(); });
+    $('studio-select-all').addEventListener('click', () => { if (!book) return; book.chapters.forEach(chapter => { chapter.selected = true; }); renderChapters(); renderSummary(); saveProjectSoon(); renderSegments(); });
+    $('studio-select-none').addEventListener('click', () => { if (!book) return; book.chapters.forEach(chapter => { chapter.selected = false; }); renderChapters(); renderSummary(); saveProjectSoon(); renderSegments(); });
 
     $('studio-add-character').addEventListener('click', () => {
       const input = $('studio-new-character');
@@ -1046,6 +1548,7 @@
       if (busy) return;
       engine = $('studio-engine').value === 'enhanced' ? 'enhanced' : 'fast';
       remapVoices();
+      markResultStale('Narration mode changed — saved paragraphs for the other mode are kept; generate again to update the download.');
       renderAll();
       saveProjectSoon();
       track('studio_setting', {setting: 'engine', value: engine});
@@ -1053,11 +1556,26 @@
     $('studio-speed').addEventListener('change', () => {
       speed = Number($('studio-speed').value) || 1;
       renderChapters(); renderSummary(); saveProjectSoon();
+      markResultStale('Reading speed changed — generate again to update the download.');
+      renderSegments();
     });
     $('studio-multi').addEventListener('change', () => {
       multi = $('studio-multi').checked;
       renderSummary(); saveProjectSoon();
+      markResultStale('Dialogue voice setting changed — generate again to update the download.');
+      renderSegments();
     });
+
+    $('studio-seg-chapter').addEventListener('change', event => {
+      const index = Number(event.target.value);
+      if (Number.isInteger(index) && book && book.chapters[index]) {
+        segChapterIndex = index;
+        stopPreview();
+        setStatus('studio-seg-status', '');
+        renderSegments();
+      }
+    });
+    $('studio-seg-sync').addEventListener('click', () => { generate(); });
 
     $('studio-generate').addEventListener('click', generate);
     $('studio-cancel').addEventListener('click', () => { cancelActive?.(); });
@@ -1069,6 +1587,8 @@
     state: () => ({engine, speed, multi, rules: rules.map(rule => ({...rule})), characters: characters.map(character => ({...character})), voices: {...voices}, library: library.map(entry => ({...entry})), bookChapters: book ? book.chapters.length : 0, gate: {state: gate.state, checkoutEnabled: gate.checkoutEnabled}}),
     buildChapters: () => buildChapters(selectedChapters()),
     applyRuleText: (text, list) => Store.applyRules(text, list),
+    segments: () => ({chapter: segChapterIndex, blocks: segView.blocks.map(block => ({pos: block.pos, index: block.index, key: block.key, status: block.status, editable: block.editable}))}),
+    paragraphPlan: async () => (await planChapters(selectedChapters())).map(plan => ({title: plan.chapter.title, blocks: plan.blocks.map(block => ({pos: block.pos, key: block.key, text: block.raw, voices: block.passages.map(passage => passage.voice)}))})),
   };
 
   wire();

@@ -1,8 +1,13 @@
-/* Production studio local state: pronunciation rules, character library and
-   the current project. Local only: IndexedDB, no network, no upload. */
+/* Production studio local state: pronunciation rules, character library,
+   the current project and paragraph audio. Local only: IndexedDB, no network,
+   no upload. */
 (() => {
   const DB_NAME = 'makeanaudiobook-studio-v1';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
+  // Paragraph audio is kept here instead of relying on the narration worker's
+  // 7-day chapter cache, so a book can be repaired weeks later without
+  // re-synthesising paragraphs that did not change.
+  const SEGMENT_LIMIT_BYTES = 350 * 1024 * 1024;
   let dbPromise;
 
   function openDb() {
@@ -15,6 +20,7 @@
         const db = request.result;
         if (!db.objectStoreNames.contains('library')) db.createObjectStore('library', {keyPath: 'id'});
         if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', {keyPath: 'id'});
+        if (!db.objectStoreNames.contains('segments')) db.createObjectStore('segments', {keyPath: 'key'});
       };
       request.onsuccess = () => { if (!settled) { settled = true; resolve(request.result); } };
       request.onerror = request.onblocked = () => {
@@ -162,9 +168,67 @@
     await operation('projects', 'readwrite', store => store.delete(PROJECT_ID));
   }
 
+  // ---- Paragraph audio -----------------------------------------------------
+  // Content-addressed by the hash of (engine, speed, passages after dictionary
+  // rules), computed in studio-core.js. A changed paragraph gets a new key and
+  // is the only one that misses; unchanged paragraphs keep their saved audio.
+  async function getSegment(key) {
+    if (!key) return null;
+    const row = await operation('segments', 'readonly', store => store.get(String(key)));
+    return row && row.blob ? row.blob : null;
+  }
+
+  async function listSegmentKeys() {
+    const keys = await operation('segments', 'readonly', store => store.getAllKeys());
+    return new Set((keys || []).map(String));
+  }
+
+  async function segmentBytes() {
+    const rows = await operation('segments', 'readonly', store => store.getAll());
+    return (rows || []).reduce((sum, row) => sum + (Number(row.bytes) || row.blob?.size || 0), 0);
+  }
+
+  // Removes least recently written paragraphs that are not in keepKeys until
+  // the store is back under targetBytes (or limitBytes when no target is given).
+  async function pruneSegments(options = {}) {
+    const rows = await operation('segments', 'readonly', store => store.getAll());
+    const total = (rows || []).reduce((sum, row) => sum + (Number(row.bytes) || row.blob?.size || 0), 0);
+    const limit = Number(options.limitBytes) || SEGMENT_LIMIT_BYTES;
+    const target = options.targetBytes !== undefined ? Math.min(Number(options.targetBytes) || 0, limit) : Math.floor(limit * 0.8);
+    if (total <= limit && options.targetBytes === undefined) return 0;
+    const keep = new Set((options.keepKeys || []).map(String));
+    const removable = (rows || [])
+      .filter(row => !keep.has(String(row.key)))
+      .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+    let bytes = total, removed = 0;
+    for (const row of removable) {
+      if (bytes <= target) break;
+      await operation('segments', 'readwrite', store => store.delete(row.key));
+      bytes -= Number(row.bytes) || row.blob?.size || 0;
+      removed++;
+    }
+    return removed;
+  }
+
+  // Saves one paragraph of audio. On a full disk the oldest paragraphs that are
+  // not part of the current book are evicted first, then the write is retried.
+  async function putSegment(key, blob, options = {}) {
+    const record = {key: String(key), blob, bytes: blob.size, createdAt: Date.now()};
+    const write = () => operation('segments', 'readwrite', store => store.put(record));
+    try {
+      await write();
+    } catch (error) {
+      await pruneSegments({keepKeys: options.keepKeys || [], targetBytes: Math.floor((Number(options.limitBytes) || SEGMENT_LIMIT_BYTES) * 0.7)});
+      await write();
+    }
+    return record;
+  }
+
   globalThis.AudiobookStudioStore = {
     uid, cleanRule, normalizeRules, compileRules, applyRules,
     normalizeName, normalizeEntry, loadLibrary, saveLibraryEntry, deleteLibraryEntry,
     loadProject, saveProject, clearProject,
+    getSegment, listSegmentKeys, segmentBytes, pruneSegments, putSegment,
+    SEGMENT_LIMIT_BYTES,
   };
 })();

@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Production Studio — Character Library &amp; Pronunciation Dictionary</title>
-<meta name="description" content="Cast a book with named characters you can reuse across a series, fix how names are pronounced, and generate the audiobook in your browser. No upload.">
+<title>Production Studio — Paragraph Repairs, Character Library &amp; Pronunciation Dictionary</title>
+<meta name="description" content="Cast a book with named characters you can reuse across a series, fix how names are pronounced, and repair one paragraph without regenerating the whole audiobook. Runs in your browser. No upload.">
 <link rel="canonical" href="https://makeanaudiobook.com/production-studio">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Make an Audiobook">
-<meta property="og:title" content="Production Studio — Character Library &amp; Pronunciation Dictionary">
-<meta property="og:description" content="Reusable named characters, a pronunciation dictionary and chapter-level reuse — for authors working on long books and series.">
+<meta property="og:title" content="Production Studio — Paragraph Repairs, Character Library &amp; Pronunciation Dictionary">
+<meta property="og:description" content="Reusable named characters, a pronunciation dictionary and paragraph-level repairs — for authors working on long books and series.">
 <meta property="og:url" content="https://makeanaudiobook.com/production-studio">
 <meta property="og:image" content="https://makeanaudiobook.com/share-card.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Production Studio — Character Library &amp; Pronunciation Dictionary">
-<meta name="twitter:description" content="Reusable named characters, a pronunciation dictionary and chapter-level reuse — for authors working on long books and series.">
+<meta name="twitter:title" content="Production Studio — Paragraph Repairs, Character Library &amp; Pronunciation Dictionary">
+<meta name="twitter:description" content="Reusable named characters, a pronunciation dictionary and paragraph-level repairs — for authors working on long books and series.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/site.css?v=20261221a">
 <link rel="stylesheet" href="/guest-message.css?v=20261222a">
-<link rel="stylesheet" href="/studio.css?v=20261223d">
+<link rel="stylesheet" href="/studio.css?v=20261223e">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -29,7 +29,7 @@
 <main id="main" class="studio-page">
   <p class="eyebrow">Production studio · for authors</p>
   <h1>Production studio</h1>
-  <p class="lead">Cast a whole book with named characters, keep a character library you can reuse across a series, and teach the voice how to say the names it gets wrong. Everything runs in your browser — your manuscript and audio never leave this device.</p>
+  <p class="lead">Cast a whole book with named characters, keep a character library you can reuse across a series, teach the voice how to say the names it gets wrong, and repair a single paragraph without regenerating the rest of the audiobook. Everything runs in your browser — your manuscript and audio never leave this device.</p>
 
   <div class="studio-access" id="studio-access" role="region" aria-label="Studio access" aria-live="polite" hidden></div>
 
@@ -101,7 +101,7 @@
 
   <section class="studio-card" id="studio-dict-section" aria-labelledby="studio-dict-title">
     <h2 id="studio-dict-title"><span class="studio-step">3</span> Pronunciation dictionary</h2>
-    <p class="work-hint">Write a word the way the voice should say it. Rules apply to this book only and never change your manuscript. Edit any rule and only the chapters it touches are regenerated.</p>
+    <p class="work-hint">Write a word the way the voice should say it. Rules apply to this book only and never change your manuscript. Edit any rule and only the paragraphs that contain the word get new audio.</p>
     <div class="studio-dict-add">
       <input id="studio-dict-from" type="text" maxlength="80" placeholder="Written: Hermione" aria-label="Word as written" autocomplete="off">
       <span class="studio-dict-arrow" aria-hidden="true">→</span>
@@ -151,13 +151,33 @@
     </div>
   </section>
 
+  <section class="studio-card" id="studio-seg-section" aria-labelledby="studio-seg-title" hidden>
+    <h2 id="studio-seg-title"><span class="studio-step">6</span> Review paragraphs and repair one at a time</h2>
+    <p class="work-hint">Each paragraph is saved as its own audio clip in this browser, with no 7-day limit. Change a paragraph's text, a voice or a pronunciation rule and only the paragraphs affected get new audio — everything else is reused. Generate again, or use Regenerate on one paragraph, and the download is rebuilt with your repair.</p>
+    <div class="studio-seg-toolbar">
+      <label for="studio-seg-chapter">Chapter
+        <select id="studio-seg-chapter"></select>
+      </label>
+      <button id="studio-seg-sync" class="secondary" type="button">Regenerate changed paragraphs</button>
+    </div>
+    <p id="studio-seg-summary" class="work-hint"></p>
+    <p id="studio-seg-list-empty" class="work-hint" hidden>This chapter has no readable paragraphs with these settings.</p>
+    <ol id="studio-seg-list" class="studio-seg-list"></ol>
+    <div class="studio-seg-player" id="studio-seg-player">
+      <audio id="studio-seg-audio" controls hidden preload="none"></audio>
+      <span id="studio-seg-now" class="work-hint">Preview plays the saved audio for one paragraph.</span>
+    </div>
+    <p id="studio-seg-status" class="work-hint" role="status"></p>
+  </section>
+
   <section class="studio-notes" aria-labelledby="studio-notes-title">
     <h2 id="studio-notes-title">What the studio does — and what it does not</h2>
     <ul>
       <li><strong>Named characters and a reusable library.</strong> Add a character, pick any voice in the current mode, save it, and add it to the next book. Characters follow the book: lines spoken by a detected speaker name use that character's voice.</li>
       <li><strong>A pronunciation dictionary, not audio editing.</strong> Rules respell words before the voice reads them. They work for English text; the local engines do not narrate Chinese, and one rule matches one spelling (add plurals or other forms as their own rules).</li>
       <li><strong>Fixed voices, no voice cloning.</strong> Fast has 4 voices; Enhanced (Kokoro) has 16. Enhanced sounds fuller but is much slower on phones — use Fast on mobile.</li>
-      <li><strong>Your files stay here.</strong> Text is parsed and narrated in this browser. The character library and your last project are stored in this browser's local storage.</li>
+      <li><strong>Paragraph-level repairs, not audio editing.</strong> Every paragraph (or each line of an opened <code>.cast</code> script) is saved as its own audio clip in this browser. Edit a paragraph's text, change a voice or a pronunciation rule and only the paragraphs whose text, voice, speed, mode or rules changed get new audio; unchanged paragraphs are reused, so you can come back weeks later. A script-opened chapter is edited by line in the free multi-voice editor and reopened here. Paragraph clips are not wave-edited: a repaired clip meets its neighbours at an MP3 frame boundary, and each chapter is still one MP3 in the download.</li>
+      <li><strong>Your files stay here.</strong> Text is parsed and narrated in this browser. The character library, your last project and the paragraph audio are stored in this browser's local storage. Paragraph audio has no automatic expiry; the studio trims the oldest clips only when the browser's storage is nearly full.</li>
       <li><strong>Automatic dialogue detection is a rule-based helper.</strong> It can miss a speaker or guess wrong. Fix any line in the free multi-voice editor, export its <code>.cast</code>, and open it here.</li>
       <li><strong>Free to try; US$9.99 founding price once to narrate (regular US$19.99).</strong> Importing, characters, the library and the dictionary are free. Generating and downloading need a one-time unlock for your Google account — unlimited books, no subscription. The founding price is for early authors; the unlock does not expire when the regular price applies. Free one-book narration stays on the home page.</li>
     </ul>
@@ -180,7 +200,7 @@
 <details id="feedback" class="guest-message" data-guest-message aria-label="Send feedback"><summary>Send feedback</summary></details>
 </div>
 </footer>
-<div class="consent-bar" data-analytics-config="{&quot;clarityMask&quot;:[&quot;[data-google-account]&quot;,&quot;#book-title&quot;,&quot;#book-author&quot;,&quot;#book-cover&quot;,&quot;.chapter-name&quot;,&quot;#chapter-editor&quot;,&quot;#preview-excerpt&quot;,&quot;#file-name&quot;,&quot;#status&quot;,&quot;#preview-status&quot;,&quot;#export-status&quot;,&quot;#generation-summary h3&quot;,&quot;#result-summary h3&quot;,&quot;#export-link&quot;,&quot;#result-player&quot;,&quot;#book-preview&quot;,&quot;#cast-script&quot;,&quot;#cast-passages&quot;,&quot;#cast-status&quot;,&quot;#cast-chapter&quot;,&quot;#cast-download&quot;,&quot;#studio-paste-text&quot;,&quot;#studio-characters&quot;,&quot;#studio-cast-status&quot;,&quot;#studio-dict-table&quot;,&quot;#studio-dict-rows&quot;,&quot;#studio-status&quot;,&quot;#studio-result-text&quot;,&quot;#studio-download&quot;,&quot;#studio-book-status&quot;,&quot;#studio-summary&quot;,&quot;#studio-file&quot;,&quot;#studio-book-title&quot;,&quot;#studio-book-name&quot;,&quot;#studio-book-meta&quot;,&quot;#studio-chapters&quot;,&quot;#studio-chapters-summary&quot;,&quot;#studio-new-character&quot;,&quot;#studio-dict-from&quot;,&quot;#studio-dict-to&quot;,&quot;#studio-library-list&quot;],&quot;providers&quot;:{&quot;ahrefs&quot;:{&quot;dataKey&quot;:&quot;B5tOfrMIz2fReHPvuG92Bg&quot;},&quot;clarity&quot;:{&quot;projectId&quot;:&quot;zm8wcencvl&quot;,&quot;runtime&quot;:{&quot;sdkUrl&quot;:&quot;https://scripts.clarity.ms/0.8.77/clarity.js&quot;,&quot;sha256&quot;:&quot;3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40&quot;,&quot;uploadUrl&quot;:&quot;https://s.clarity.ms/collect&quot;}},&quot;ga4&quot;:{&quot;measurementId&quot;:&quot;G-KDK06TB5K8&quot;},&quot;plausible&quot;:{&quot;apiEndpoint&quot;:&quot;https://plausible.shipsolo.io/api/event&quot;,&quot;domain&quot;:&quot;makeanaudiobook.com&quot;}}}" role="region" aria-label="Analytics consent" hidden>
+<div class="consent-bar" data-analytics-config="{&quot;clarityMask&quot;:[&quot;[data-google-account]&quot;,&quot;#book-title&quot;,&quot;#book-author&quot;,&quot;#book-cover&quot;,&quot;.chapter-name&quot;,&quot;#chapter-editor&quot;,&quot;#preview-excerpt&quot;,&quot;#file-name&quot;,&quot;#status&quot;,&quot;#preview-status&quot;,&quot;#export-status&quot;,&quot;#generation-summary h3&quot;,&quot;#result-summary h3&quot;,&quot;#export-link&quot;,&quot;#result-player&quot;,&quot;#book-preview&quot;,&quot;#cast-script&quot;,&quot;#cast-passages&quot;,&quot;#cast-status&quot;,&quot;#cast-chapter&quot;,&quot;#cast-download&quot;,&quot;#studio-paste-text&quot;,&quot;#studio-characters&quot;,&quot;#studio-cast-status&quot;,&quot;#studio-dict-table&quot;,&quot;#studio-dict-rows&quot;,&quot;#studio-status&quot;,&quot;#studio-result-text&quot;,&quot;#studio-download&quot;,&quot;#studio-book-status&quot;,&quot;#studio-summary&quot;,&quot;#studio-file&quot;,&quot;#studio-book-title&quot;,&quot;#studio-book-name&quot;,&quot;#studio-book-meta&quot;,&quot;#studio-chapters&quot;,&quot;#studio-chapters-summary&quot;,&quot;#studio-new-character&quot;,&quot;#studio-dict-from&quot;,&quot;#studio-dict-to&quot;,&quot;#studio-library-list&quot;,&quot;#studio-seg-list&quot;,&quot;#studio-seg-chapter&quot;,&quot;#studio-seg-now&quot;],&quot;providers&quot;:{&quot;ahrefs&quot;:{&quot;dataKey&quot;:&quot;B5tOfrMIz2fReHPvuG92Bg&quot;},&quot;clarity&quot;:{&quot;projectId&quot;:&quot;zm8wcencvl&quot;,&quot;runtime&quot;:{&quot;sdkUrl&quot;:&quot;https://scripts.clarity.ms/0.8.77/clarity.js&quot;,&quot;sha256&quot;:&quot;3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40&quot;,&quot;uploadUrl&quot;:&quot;https://s.clarity.ms/collect&quot;}},&quot;ga4&quot;:{&quot;measurementId&quot;:&quot;G-KDK06TB5K8&quot;},&quot;plausible&quot;:{&quot;apiEndpoint&quot;:&quot;https://plausible.shipsolo.io/api/event&quot;,&quot;domain&quot;:&quot;makeanaudiobook.com&quot;}}}" role="region" aria-label="Analytics consent" hidden>
   <p><strong>Help us find and fix problems faster.</strong> With your permission we record anonymised usage, including session replays, to see where the tool breaks. Your book text, titles and file names are never sent. <a href="/privacy#optional-analytics">Details</a></p>
   <div class="consent-actions">
     <button type="button" data-consent="analytics" aria-pressed="false">Allow analytics</button>
@@ -194,8 +214,8 @@
 <script defer src="/dialogue-rules.js?v=9fb771fb776f"></script>
 <script defer src="/narration-modes.js?v=20261223e"></script>
 <script defer src="/cast-script.js?v=e67d123d71b0"></script>
-<script defer src="/studio-library.js?v=20261223a"></script>
-<script defer src="/studio-core.js?v=20261223f"></script>
+<script defer src="/studio-library.js?v=20261223b"></script>
+<script defer src="/studio-core.js?v=20261223g"></script>
 <script defer src="/guest-message.js?v=20261222a"></script>
 </body>
 </html>
