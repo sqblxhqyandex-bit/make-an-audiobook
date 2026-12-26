@@ -6,10 +6,11 @@ import {fileURLToPath} from 'node:url';
 
 const dist = process.argv[2] ? resolve(process.argv[2]) : fileURLToPath(new URL('../dist/', import.meta.url));
 const origin = 'https://makeanaudiobook.com';
-// /audiobook-maker now 301-redirects to the homepage workbench; the converter
-// entries themselves must still link straight to /#workbench.
+// /audiobook-maker is a standalone maker page again (published 2026-12-26), so
+// it is checked as its own entry; the other converter entries must still link
+// straight to /#workbench.
 const tool = '/#workbench';
-const entries = ['/', '/pdf-to-audiobook'];
+const entries = ['/', '/pdf-to-audiobook', '/audiobook-maker'];
 const formats = ['.epub', '.pdf', '.txt', '.docx', '.md', '.markdown', '.abm'];
 const dependencies = [
   'vendor/jszip.min.js', 'pdf-import.js', 'generation-checkpoints.js',
@@ -71,7 +72,8 @@ function checkPage(path, raw) {
     (el.attrs.name === 'robots' && /\bnoindex\b/i.test(el.attrs.content || '')))),
     'unexpected redirect or noindex error template');
   check(!/<h1\b[^>]*>\s*(?:404\b|Page not found)/i.test(html), 'received a 404 template');
-  check(elements.some(el => el.name === 'a' && el.attrs.href === tool), `missing internal link to ${tool}`);
+  const entryLink = path === '/audiobook-maker' ? '#workbench' : tool;
+  check(elements.some(el => el.name === 'a' && el.attrs.href === entryLink), `missing internal link to ${entryLink}`);
   if (path === '/pdf-to-audiobook') check(find('section', 'pdf-tool'), 'missing PDF-specific tool section');
 
   const bench = find('section', 'workbench');

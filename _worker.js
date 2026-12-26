@@ -2718,9 +2718,6 @@ async function readSiteSettings(request, env) {
 var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/audiobook-maker" || url.pathname === "/audiobook-maker/" || url.pathname === "/audiobook-maker.html") {
-      return Response.redirect(new URL("/", url).toString(), 301);
-    }
     if (url.pathname === "/api/_site/settings") return readSiteSettings(request, env);
     if (url.pathname === "/api/_site/events") return receiveSiteEvent(request, env);
     if (url.pathname === "/api/messages") return handleGuestMessageRequest(request, env);
