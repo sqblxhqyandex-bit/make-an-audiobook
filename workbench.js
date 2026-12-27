@@ -290,7 +290,7 @@
       else if(['txt','md','markdown'].includes(kind))result=B.plain(B.decode?B.decode(await file.arrayBuffer()):await file.text(),baseName,kind!=='txt');
       else if(kind==='pdf'){const p=await readAudiobookPdf(file,setStatus);result={title:baseName,author:'',language:'unknown',chapters:p.pages};}
       $('file-name').textContent=file.name||baseName;importing=false;showBook(result);__track('import_succeeded');__track('source_added',{step:'input',origin,source:origin,kind,chapters:result.chapters.length});
-    }catch(e){setStatus(e.message);__track('import_failed',{step:'input',origin,source:origin,kind:kind||kindOf(file),reason:reasonOf(e)});try{$('status').scrollIntoView({block:'nearest',behavior:'smooth'});}catch{}}
+    }catch(e){setStatus(e.message);__track('import_failed',{step:'input',origin,source:origin,kind:kind||kindOf(file),reason:reasonOf(e),error_name:errorNameOf(e),stage:failureStageOf(e,'input'),...(errorDetailOf(e)?{error_detail:errorDetailOf(e)}:{})});try{$('status').scrollIntoView({block:'nearest',behavior:'smooth'});}catch{}}
     finally{importing=false;for(const id of ['choose-file','try-epub-sample','source','review','file'])$(id).disabled=false;$('file').value='';}
   }
   $('choose-file').onclick=()=>$('file').click();$('file').onchange=e=>{if(e.target.files[0])importFile(e.target.files[0]);};

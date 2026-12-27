@@ -10,7 +10,7 @@
   const read=()=>safe(()=>localStorage.getItem(key))==='yes';
   // Funnel steps carry only fixed, allow-listed props: never book text, titles or file names.
   const surface=(()=>{const path=safe(()=>location.pathname.replace(/\/+$/,''))||'/';return !path||path==='/'?'home':path.slice(1).replace(/[^a-z0-9-]+/gi,'-').toLowerCase().slice(0,48)||'home';})();
-  const propKeys=new Set(['step','origin','source','kind','format','files','chapters','index','voice','speed','path','duration','reason','result','moment','offer_id','variant','duration_ms','voices']);
+  const propKeys=new Set(['step','origin','source','kind','format','files','chapters','index','voice','speed','path','duration','reason','result','moment','offer_id','variant','duration_ms','voices','error_name','error_detail','stage']);
   const cleanValue=value=>{
     if(typeof value==='number')return Number.isFinite(value)?Math.round(value*100)/100:undefined;
     if(typeof value==='boolean')return value;

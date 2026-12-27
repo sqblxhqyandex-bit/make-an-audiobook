@@ -16,6 +16,8 @@
   var FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
   var CHUNK = 900;
   var TIMEOUT = 25e3;
+  var CONNECT_ATTEMPTS = 2; // one extra handshake attempt on connect_error only
+  var RETRY_DELAY = 150;
 
   var catalogPromise = null;
 
@@ -270,12 +272,13 @@
   // Existing four-argument callers and worker termination remain supported.
   function speak(text, voice, lang, rate, signal) {
     return new Promise(function (resolve, reject) {
-      var socket, timer, phase = 'initializing', parts = [];
+      var socket, timer, retryTimer, phase = 'initializing', parts = [], attempts = 0;
       function cancel() { finish('canceled'); }
       function finish(code) {
         if (phase === 'done') return;
         phase = 'done';
         clearTimeout(timer);
+        clearTimeout(retryTimer);
         if (signal) signal.removeEventListener('abort', cancel);
         if (socket) {
           socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
@@ -296,68 +299,88 @@
         if (signal.aborted) { cancel(); return; }
         signal.addEventListener('abort', cancel, { once: true });
       }
-      deadline('init_timeout');
-      Promise.resolve().then(function () {
-        if (phase === 'initializing') return signature();
-      }).then(function (sig) {
-        if (phase !== 'initializing') return;
-        var url = SOCKET
-          + '?Ocp-Apim-Subscription-Key=' + encodeURIComponent(TOKEN)
-          + '&Sec-MS-GEC=' + encodeURIComponent(sig)
-          + '&Sec-MS-GEC-Version=' + encodeURIComponent(VERSION)
-          + '&ConnectionId=' + identifier();
-        try {
-          socket = new WebSocket(url);
-          socket.binaryType = 'arraybuffer';
-        } catch (_) { finish('socket_create'); return; }
-        phase = 'connecting';
-        deadline('connect_timeout');
-        socket.onopen = function () {
-          if (phase !== 'connecting') return;
-          phase = 'streaming';
-          deadline('response_timeout');
+      // A failed WebSocket handshake is often transient. Retry once with a fresh
+      // connection id and signature before reporting connect_error; never retry
+      // after the socket opened, and never switch the visitor's chosen voice.
+      function connect() {
+        attempts++;
+        phase = 'initializing';
+        deadline('init_timeout');
+        Promise.resolve().then(function () {
+          if (phase === 'initializing') return signature();
+        }).then(function (sig) {
+          if (phase !== 'initializing') return;
+          var url = SOCKET
+            + '?Ocp-Apim-Subscription-Key=' + encodeURIComponent(TOKEN)
+            + '&Sec-MS-GEC=' + encodeURIComponent(sig)
+            + '&Sec-MS-GEC-Version=' + encodeURIComponent(VERSION)
+            + '&ConnectionId=' + identifier();
           try {
-            socket.send('X-Timestamp:' + edgeStamp()
-              + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n'
-              + JSON.stringify({ context: { synthesis: { audio: {
-                metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' },
-                outputFormat: FORMAT
-              } } } }) + '\r\n');
+            socket = new WebSocket(url);
+            socket.binaryType = 'arraybuffer';
+          } catch (_) { finish('socket_create'); return; }
+          phase = 'connecting';
+          deadline('connect_timeout');
+          socket.onopen = function () {
+            if (phase !== 'connecting') return;
+            phase = 'streaming';
+            deadline('response_timeout');
+            try {
+              socket.send('X-Timestamp:' + edgeStamp()
+                + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n'
+                + JSON.stringify({ context: { synthesis: { audio: {
+                  metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' },
+                  outputFormat: FORMAT
+                } } } }) + '\r\n');
+              if (phase !== 'streaming') return;
+              socket.send('X-RequestId:' + identifier()
+                + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + edgeStamp() + 'Z'
+                + '\r\nPath:ssml\r\n\r\n' + ssml(text, voice, lang, rate));
+            } catch (_) { finish('send_failed'); }
+          };
+          socket.onmessage = function (event) {
             if (phase !== 'streaming') return;
-            socket.send('X-RequestId:' + identifier()
-              + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + edgeStamp() + 'Z'
-              + '\r\nPath:ssml\r\n\r\n' + ssml(text, voice, lang, rate));
-          } catch (_) { finish('send_failed'); }
-        };
-        socket.onmessage = function (event) {
-          if (phase !== 'streaming') return;
-          try {
-            if (typeof event.data === 'string') {
-              var path = pathOf(event.data);
-              if (path === 'turn.end') finish(hasAudio(parts) ? '' : 'empty');
-              else if (path === 'turn.error' || path === 'error') finish('response_failed');
+            try {
+              if (typeof event.data === 'string') {
+                var path = pathOf(event.data);
+                if (path === 'turn.end') finish(hasAudio(parts) ? '' : 'empty');
+                else if (path === 'turn.error' || path === 'error') finish('response_failed');
+                return;
+              }
+              var bytes = new Uint8Array(event.data);
+              if (bytes.length < 2) return;
+              var offset = 2 + ((bytes[0] << 8) | bytes[1]);
+              if (offset >= bytes.length) return;
+              var headers = new TextDecoder().decode(bytes.subarray(2, offset));
+              if (pathOf(headers) === 'audio') parts.push(bytes.subarray(offset));
+            } catch (_) { finish('response_failed'); }
+          };
+          socket.onerror = function () {
+            if (phase === 'connecting' && attempts < CONNECT_ATTEMPTS) {
+              var failed = socket;
+              socket = null;
+              if (failed) {
+                failed.onopen = failed.onmessage = failed.onerror = failed.onclose = null;
+                try { failed.close(); } catch (_) {}
+              }
+              phase = 'retrying';
+              clearTimeout(timer);
+              retryTimer = setTimeout(function () { if (phase === 'retrying') connect(); }, RETRY_DELAY);
               return;
             }
-            var bytes = new Uint8Array(event.data);
-            if (bytes.length < 2) return;
-            var offset = 2 + ((bytes[0] << 8) | bytes[1]);
-            if (offset >= bytes.length) return;
-            var headers = new TextDecoder().decode(bytes.subarray(2, offset));
-            if (pathOf(headers) === 'audio') parts.push(bytes.subarray(offset));
-          } catch (_) { finish('response_failed'); }
-        };
-        socket.onerror = function () {
-          finish(phase === 'connecting' ? 'connect_error' : 'stream_error');
-        };
-        socket.onclose = function (event) {
-          if (phase === 'connecting') finish('connect_closed');
-          else if (phase === 'streaming') {
-            // Never cache partial narration after an abnormal disconnect.
-            if (event && event.wasClean && event.code === 1000) finish(hasAudio(parts) ? '' : 'empty');
-            else finish('stream_closed');
-          }
-        };
-      }).catch(function () { finish(phase === 'initializing' ? 'init_failed' : 'socket_create'); });
+            finish(phase === 'connecting' ? 'connect_error' : 'stream_error');
+          };
+          socket.onclose = function (event) {
+            if (phase === 'connecting') finish('connect_closed');
+            else if (phase === 'streaming') {
+              // Never cache partial narration after an abnormal disconnect.
+              if (event && event.wasClean && event.code === 1000) finish(hasAudio(parts) ? '' : 'empty');
+              else finish('stream_closed');
+            }
+          };
+        }).catch(function () { finish(phase === 'initializing' ? 'init_failed' : 'socket_create'); });
+      }
+      connect();
     });
   }
 

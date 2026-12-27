@@ -34,7 +34,7 @@ function harness(fault = '') {
       this.addressOK = url.protocol === 'wss:' && url.hostname === 'api.msedgeservices.com' &&
         url.pathname === '/tts/cognitiveservices/websocket/v1' &&
         /^[a-f0-9]{32}$/i.test(url.searchParams.get('ConnectionId')) &&
-        /^[A-F0-9]{64}$/.test(url.searchParams.get('Sec-MS-GEC')) &&
+        /^[A-F0-9]{16}-[A-F0-9]{64}$/.test(url.searchParams.get('Sec-MS-GEC')) &&
         !address.includes(sentinel);
       this.sent = [];
       this.closes = 0;
@@ -150,16 +150,15 @@ async function check(h, code) {
 
 let scenario = 'initialization';
 try {
-  for (const [fault, code] of [['digest-throw', 'init_failed'], ['digest-reject', 'init_failed'], ['id', 'init_failed'], ['create', 'socket_create'], ['configure', 'socket_create']]) {
+  // Sec-MS-GEC v2 is computed with a synchronous local SHA/CS64 digest and does
+  // not call Web Crypto subtle.digest, so initialization faults are injected via
+  // identifier creation and WebSocket construction instead.
+  for (const [fault, code] of [['id', 'init_failed'], ['create', 'socket_create'], ['configure', 'socket_create']]) {
     scenario = fault;
     await check(await start(fault), code);
   }
-  scenario = 'pending initialization';
-  let h = await start('digest-pending');
-  h.expire();
-  h.release();
-  await check(h, 'init_timeout');
-  assert.equal(h.sockets.length, 0);
+  scenario = 'initialization';
+  let h = await start();
 
   scenario = 'pre-open timeout';
   h = await start();
@@ -177,11 +176,38 @@ try {
   scenario = 'first error and cleanup';
   h = await start('close-throws');
   h.socket.onerror(unsafe);
-  h.late.error(unsafe);
+  // A failed handshake retries once; late events on the detached socket are ignored.
   h.late.open();
   h.late.close({code: 1006, reason: unsafe.message});
+  assert.equal(h.results.length, 0);
+  assert.equal(h.socket.sent.length, 0);
+  assert.equal(h.sockets.length, 1);
+  h.expire();
+  await tick();
+  assert.equal(h.sockets.length, 2);
+  h.sockets[1].onerror(unsafe);
   await check(h, 'connect_error');
   assert.equal(h.socket.sent.length, 0);
+  assert.equal(h.sockets[1].closes, 1);
+
+  scenario = 'connect_error retry succeeds';
+  h = await start();
+  h.socket.onerror(unsafe);
+  h.expire();
+  await tick();
+  assert.equal(h.sockets.length, 2);
+  h.sockets[1].onopen();
+  h.sockets[1].onmessage({data: binary(frame)});
+  h.sockets[1].onmessage({data: end});
+  await check(h);
+
+  scenario = 'cancel during retry wait';
+  const retryController = new AbortController();
+  h = await start('', retryController.signal);
+  h.socket.onerror(unsafe);
+  retryController.abort(unsafe);
+  await check(h, 'canceled');
+  assert.equal(h.sockets.length, 1);
 
   for (const fault of ['send', 'second-send']) {
     scenario = fault;
@@ -233,16 +259,15 @@ try {
   messages.forEach(safe);
   assert.equal(new Set(messages).size, codes.length);
 
-  for (const stage of ['before', 'initializing', 'connecting', 'streaming']) {
+  for (const stage of ['before', 'connecting', 'streaming']) {
     scenario = 'cancel ' + stage;
     const controller = new AbortController();
     if (stage === 'before') controller.abort(unsafe);
-    h = await start(stage === 'initializing' ? 'digest-pending' : '', controller.signal);
+    h = await start('', controller.signal);
     if (stage === 'streaming') h.socket.onopen();
     controller.abort(unsafe);
-    if (stage === 'initializing') h.release();
     await check(h, 'canceled');
-    if (stage === 'before' || stage === 'initializing') assert.equal(h.sockets.length, 0);
+    if (stage === 'before') assert.equal(h.sockets.length, 0);
   }
 
   for (const fault of ['', 'fallback-id']) {
