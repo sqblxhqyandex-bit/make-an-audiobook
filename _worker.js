@@ -213,7 +213,7 @@ async function saveSignedInUser(db, account) {
   ).bind(account.sub, account.email || null, account.name || null).run();
 }
 
-// node_modules/@waffo/pancake-ts/dist/index.js
+// ../../../experiments/account-payments/node_modules/@waffo/pancake-ts/dist/index.js
 import { createHash, createPrivateKey, createPublicKey, createSign } from "crypto";
 import { createVerify } from "crypto";
 var WaffoPancakeError = class extends Error {
@@ -2587,11 +2587,11 @@ async function handleAdminMessagesRequest(request, env, account) {
   const offsetRaw = url.searchParams.get("offset") || "0";
   if (!/^\d{1,7}$/.test(offsetRaw)) return Response.json({ error: "Invalid offset" }, { status: 400, headers });
   const offset = Number(offsetRaw);
-  let limit = GUEST_MESSAGE_PAGE_SIZE;
+  let limit2 = GUEST_MESSAGE_PAGE_SIZE;
   const limitRaw = url.searchParams.get("limit");
   if (limitRaw !== null && limitRaw !== "") {
     if (!/^\d{1,3}$/.test(limitRaw)) return Response.json({ error: "Invalid limit" }, { status: 400, headers });
-    limit = Math.min(GUEST_MESSAGE_PAGE_SIZE_MAX, Math.max(1, Number(limitRaw)));
+    limit2 = Math.min(GUEST_MESSAGE_PAGE_SIZE_MAX, Math.max(1, Number(limitRaw)));
   }
   const filters = [];
   const values = [];
@@ -2607,12 +2607,563 @@ async function handleAdminMessagesRequest(request, env, account) {
   try {
     const result = await db.prepare(
       `SELECT id, category, content, contact, page_path, created_at FROM guest_messages${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
-    ).bind(...values, limit, offset).all();
+    ).bind(...values, limit2, offset).all();
     const messages = Array.isArray(result && result.results) ? result.results : [];
     return Response.json({ messages }, { headers });
   } catch (error) {
     console.error("Unable to list guest messages", error);
     return Response.json({ error: "Message storage is unavailable" }, { status: 503, headers });
+  }
+}
+
+// ../cloud-speech-upstream.js
+(function(root) {
+  "use strict";
+  var SOCKET = "wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1";
+  var TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+  var VERSION = "2-155.0.4283.45";
+  var FORMAT = "audio-24khz-48kbitrate-mono-mp3";
+  var CHUNK = 900;
+  var TIMEOUT = 25e3;
+  var CONNECT_ATTEMPTS = 2;
+  var RETRY_DELAY = 150;
+  var catalogPromise2 = null;
+  function localeFor(voice) {
+    if (!catalogPromise2) {
+      catalogPromise2 = Promise.resolve().then(function() {
+        return fetch("/cloud-voices.json", { cache: "force-cache" });
+      }).then(function(response2) {
+        return response2.ok ? response2.json() : [];
+      }).then(function(list) {
+        var map = /* @__PURE__ */ new Map();
+        if (Array.isArray(list)) {
+          for (var entry of list) if (entry && entry.id) map.set(entry.id, entry.locale || "");
+        }
+        return map;
+      }).catch(function() {
+        return /* @__PURE__ */ new Map();
+      });
+    }
+    return catalogPromise2.then(function(map) {
+      return map.get(voice) || "en-US";
+    });
+  }
+  var SHA_INITIAL = [1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225];
+  var SHA_STATE = [4255104674, 2435071207, 3192492180, 3442351626, 1811967817, 79508907, 4272990180, 66059218];
+  var SHA_SCHEDULE = [3945054110, 358115615, 2696978146, 217723578, 2787307148, 3520959633, 3235718560, 4192668342, 4039316851, 1884868174, 1904797190, 15051571, 3529027680, 1920361828];
+  var SHA_ROUND = [1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987, 1925078388, 2162078206, 2614888103, 3248222580, 3835390401, 4022224774, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986, 2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711, 113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, 2177026350, 2456956037, 2730485921, 2820302411, 3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344, 430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424, 2428436474, 2756734187, 3204031479, 3329325298];
+  var SHA_BLOCK = SHA_ROUND.slice(0, 14).concat([3386640039], SHA_ROUND.slice(15));
+  var SHA_SIGMA0_ADJ = 94112640, SHA_SIGMA1_ADJ = 758464;
+  var CS_COEFF = [[3895366065, 3005677776], [1155409094, 2296378653], [1005282748, 693190712], [3365689651, 3005795295], [2367603217, 3557143765], [827258325, 652566332], [3911487921, 1618477510], [4037392853, 2192753147], [101076211, 4199654362], [3665427040, 545047652], [3201434976, 1010595059], [2314848760, 3536931681], [905590982, 3137643201], [3410617286, 3311559015]];
+  var CS_FACTOR = 2190031155, CS_ADJ0 = 4076407578, CS_ADJ1 = 186253312;
+  var TOKEN_CACHE = { bucket: -1, value: "" };
+  function rotr(x, n) {
+    return (x >>> n | x << 32 - n) >>> 0;
+  }
+  function rol16(x) {
+    return (x << 16 | x >>> 16) >>> 0;
+  }
+  function shaSigma0(x) {
+    return (rotr(x, 7) ^ rotr(x, 18) ^ x >>> 3) >>> 0;
+  }
+  function shaSigma1(x) {
+    return (rotr(x, 17) ^ rotr(x, 19) ^ x >>> 10) >>> 0;
+  }
+  function imul(a, b) {
+    return Math.imul(a || 0, b || 0) >>> 0;
+  }
+  function shaRounds(state, words, first) {
+    var a = state[0], b = state[1], c = state[2], d = state[3], e = state[4], f = state[5], g = state[6], h = state[7];
+    var constants = first === 14 ? SHA_BLOCK : SHA_ROUND;
+    for (var i = first; i < 64; i++) {
+      var s1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+      var ch = (e & f ^ ~e & g) >>> 0;
+      var t1 = h + s1 + ch + constants[i] + words[i] >>> 0;
+      var s0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+      var maj = (a & b ^ a & c ^ b & c) >>> 0;
+      var t2 = s0 + maj >>> 0;
+      h = g;
+      g = f;
+      f = e;
+      e = d + t1 >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = t1 + t2 >>> 0;
+    }
+    return [a, b, c, d, e, f, g, h];
+  }
+  function shaExpand(words, first) {
+    for (var i = first; i < 64; i++) words.push(shaSigma1(words[i - 2]) + words[i - 7] + shaSigma0(words[i - 15]) + words[i - 16] >>> 0);
+  }
+  function shaInitState(d7) {
+    var w = [];
+    for (var z = 0; z < 16; z++) w.push(0);
+    w[14] = (d7[0] << 16 | d7[1] << 8 | d7[2]) >>> 0;
+    w[15] = (d7[3] << 24 | d7[4] << 16 | d7[5] << 8 | d7[6]) >>> 0;
+    for (var i = 16; i < 30; i++) {
+      var v = SHA_SCHEDULE[i - 16];
+      if (i - 2 >= 14) v += i === 16 ? shaSigma1(w[i - 2]) ^ SHA_SIGMA1_ADJ : shaSigma1(w[i - 2]);
+      if (i - 7 >= 14) v += w[i - 7];
+      if (i - 15 >= 14) v += i === 29 ? shaSigma0(w[i - 15]) ^ SHA_SIGMA0_ADJ : shaSigma0(w[i - 15]);
+      w.push(v >>> 0);
+    }
+    w.push(shaSigma1(w[28]) + w[23] + shaSigma0(w[15]) + w[14] + 3386640039 - SHA_ROUND[14] >>> 0);
+    shaExpand(w, 31);
+    var work = shaRounds(SHA_STATE, w, 14);
+    return SHA_INITIAL.map(function(x, i2) {
+      return x + work[i2] >>> 0;
+    });
+  }
+  function shaDigest(data) {
+    var len = 57 + data.length, pad = data.slice(7);
+    pad.push(128);
+    var zeros = ((55 - len) % 64 + 64) % 64;
+    for (var z = 0; z < zeros; z++) pad.push(0);
+    var bits = len * 8;
+    pad.push(0, 0, 0, 0, bits >>> 24 & 255, bits >>> 16 & 255, bits >>> 8 & 255, bits & 255);
+    var state = shaInitState(data.slice(0, 7));
+    for (var off = 0; off < pad.length; off += 64) {
+      var w = [];
+      for (var i = 0; i < 16; i++) {
+        var o = off + i * 4;
+        w.push((pad[o] << 24 | pad[o + 1] << 16 | pad[o + 2] << 8 | pad[o + 3]) >>> 0);
+      }
+      shaExpand(w, 16);
+      var work = shaRounds(state, w, 0);
+      state = state.map(function(x, i2) {
+        return x + work[i2] >>> 0;
+      });
+    }
+    return state;
+  }
+  function hexLE(word) {
+    return [word & 255, word >>> 8 & 255, word >>> 16 & 255, word >>> 24 & 255].map(function(x) {
+      return x.toString(16).padStart(2, "0");
+    }).join("").toUpperCase();
+  }
+  function cs64Digest(data, digestBytes) {
+    function wordAt(o) {
+      return (digestBytes[o] | digestBytes[o + 1] << 8 | digestBytes[o + 2] << 16 | digestBytes[o + 3] << 24) >>> 0;
+    }
+    var keyA = (wordAt(0) | 1) >>> 0, keyB = (wordAt(4) | 1) >>> 0;
+    var factors = [imul(keyA, CS_FACTOR), imul(keyB, CS_FACTOR)];
+    var terms = [], offsets = [];
+    for (var i = 0; i < CS_COEFF.length; i++) {
+      terms.push(imul(CS_COEFF[i][0], factors[i % 2]));
+      offsets.push(CS_COEFF[i][1]);
+    }
+    var raw = [0].concat(data), padded = raw.slice();
+    while (padded.length % 4) padded.push(0);
+    var words = [];
+    for (var j = 0; j < padded.length; j += 4) words.push((padded[j] | padded[j + 1] << 8 | padded[j + 2] << 16 | padded[j + 3] << 24) >>> 0);
+    if (words.length % 2) words.push(0);
+    words.forEach(function(w, idx) {
+      var term = imul(w, idx % 2 === 0 ? keyA : keyB);
+      var off = imul(rol16(w), idx % 2 === 0 ? 4010109435 : 3273069531);
+      if (idx === 0) {
+        term = term + imul(CS_ADJ0, factors[0]) >>> 0;
+        off = off + CS_ADJ1 >>> 0;
+      }
+      terms.push(term);
+      offsets.push(off);
+    });
+    var swapAcc = 0, swapLast = 0, state = 0, acc = 0;
+    for (var k = 0; k < terms.length; k += 2) {
+      var x = terms[k], y = terms[k + 1];
+      var t = rol16(offsets[k] + x >>> 0);
+      var q = imul(t, 1995771700);
+      swapAcc = swapAcc + imul(rol16(q), 3287280279) + q >>> 0;
+      t = rol16(offsets[k + 1] + y >>> 0);
+      q = imul(t, 411160124);
+      swapLast = imul(rol16(q), 901586633) + q >>> 0;
+      swapAcc = swapAcc + swapLast >>> 0;
+      state = imul(state, keyA) + x >>> 0;
+      state = imul(rol16(state), 3482890513);
+      state = imul(rol16(state), 2265471903);
+      state = imul(rol16(state), 315537773);
+      state = imul(rol16(state), 629022083);
+      acc = acc + state >>> 0;
+      t = imul(state, keyB) + y >>> 0;
+      t = imul(rol16(t), 2725517045);
+      t = imul(rol16(t), 3548616447);
+      state = imul(rol16(imul(rol16(t), 2090019721)), 3215236969);
+      acc = acc + state >>> 0;
+    }
+    return hexLE((swapLast ^ state) >>> 0) + hexLE((swapAcc ^ acc) >>> 0);
+  }
+  function gecToken() {
+    var ticks = Math.floor(Date.now() / 1e3) + 11644473600;
+    ticks -= ticks % 300;
+    if (TOKEN_CACHE.bucket === ticks) return TOKEN_CACHE.value;
+    var text = String(ticks * 1e7) + TOKEN;
+    var data = [];
+    for (var i = 0; i < text.length; i++) data.push(text.charCodeAt(i));
+    var digestWords = shaDigest(data);
+    var bytes = new Uint8Array(32);
+    digestWords.forEach(function(v, idx) {
+      bytes[idx * 4] = v >>> 24;
+      bytes[idx * 4 + 1] = v >>> 16 & 255;
+      bytes[idx * 4 + 2] = v >>> 8 & 255;
+      bytes[idx * 4 + 3] = v & 255;
+    });
+    var hex2 = "";
+    for (var h = 0; h < bytes.length; h++) hex2 += bytes[h].toString(16).padStart(2, "0");
+    var value = cs64Digest(data, bytes) + "-" + hex2.toUpperCase();
+    TOKEN_CACHE = { bucket: ticks, value };
+    return value;
+  }
+  function signature() {
+    return Promise.resolve(gecToken());
+  }
+  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function edgeStamp(iso) {
+    var d = /* @__PURE__ */ new Date();
+    function p(n) {
+      return String(n).padStart(2, "0");
+    }
+    return DAYS[d.getUTCDay()] + " " + MONTHS[d.getUTCMonth()] + " " + p(d.getUTCDate()) + " " + d.getUTCFullYear() + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" + p(d.getUTCSeconds()) + " GMT+0000 (Coordinated Universal Time)";
+  }
+  function escape(text) {
+    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  }
+  function ssml(text, voice, lang, rate) {
+    return '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="' + (lang || "en-US") + '"><voice name="' + voice + '"><prosody rate="' + (rate >= 0 ? "+" : "") + rate + '%" pitch="+0Hz">' + escape(text) + "</prosody></voice></speak>";
+  }
+  function split(text) {
+    var out = [], rest = String(text).replace(/\s+/g, " ").trim();
+    while (rest.length > CHUNK) {
+      var cut = -1, match;
+      var pattern = /[.!?\u3002\uFF01\uFF1F\u2026\uFF1B;]\s?/g;
+      while (match = pattern.exec(rest)) {
+        if (match.index < 160) continue;
+        if (match.index > CHUNK) break;
+        cut = match.index + match[0].length;
+      }
+      if (cut < 0) cut = rest.lastIndexOf(" ", CHUNK);
+      if (cut < 0) cut = CHUNK;
+      out.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+    return out.filter(Boolean);
+  }
+  function identifier() {
+    if (typeof crypto.randomUUID === "function") return crypto.randomUUID().replace(/-/g, "");
+    var bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = bytes[6] & 15 | 64;
+    bytes[8] = bytes[8] & 63 | 128;
+    return Array.from(bytes, function(byte) {
+      return byte.toString(16).padStart(2, "0");
+    }).join("");
+  }
+  function pathOf(headers) {
+    var match = /^Path:[ \t]*([^\r\n]+)$/im.exec(headers.split(/\r?\n\r?\n/, 1)[0]);
+    return match ? match[1].trim().toLowerCase() : "";
+  }
+  function hasAudio(parts) {
+    var total = parts.reduce(function(sum, part2) {
+      return sum + part2.length;
+    }, 0);
+    var header = 0, seen = 0;
+    for (var part of parts) {
+      for (var byte of part) {
+        header = header << 8 | byte;
+        seen++;
+        if (header >>> 21 !== 2047 || (header >>> 17 & 3) !== 1) continue;
+        var version = header >>> 19 & 3, index = header >>> 12 & 15;
+        var frequency = header >>> 10 & 3;
+        if (version === 1 || !index || index === 15 || frequency === 3) continue;
+        var rates = version === 3 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+        var hz = [44100, 48e3, 32e3][frequency] / (version === 3 ? 1 : version === 2 ? 2 : 4);
+        var size = Math.floor((version === 3 ? 144e3 : 72e3) * rates[index] / hz) + (header >>> 9 & 1);
+        if (total - seen + 4 >= size) return true;
+      }
+    }
+    return false;
+  }
+  function speak(text, voice, lang, rate, signal) {
+    return new Promise(function(resolve, reject) {
+      var socket, timer, retryTimer, phase = "initializing", parts = [], attempts = 0;
+      function cancel() {
+        finish("canceled");
+      }
+      function finish(code) {
+        if (phase === "done") return;
+        phase = "done";
+        clearTimeout(timer);
+        clearTimeout(retryTimer);
+        if (signal) signal.removeEventListener("abort", cancel);
+        if (socket) {
+          socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
+          try {
+            socket.close();
+          } catch (_) {
+          }
+        }
+        if (!code) {
+          resolve(parts);
+          return;
+        }
+        var error = Error(code);
+        error.code = code;
+        if (code === "canceled") error.name = "AbortError";
+        reject(error);
+      }
+      function deadline(code) {
+        clearTimeout(timer);
+        var expected = phase;
+        timer = setTimeout(function() {
+          if (phase === expected) finish(code);
+        }, TIMEOUT);
+      }
+      if (signal) {
+        if (signal.aborted) {
+          cancel();
+          return;
+        }
+        signal.addEventListener("abort", cancel, { once: true });
+      }
+      function connect() {
+        attempts++;
+        phase = "initializing";
+        deadline("init_timeout");
+        Promise.resolve().then(function() {
+          if (phase === "initializing") return signature();
+        }).then(function(sig) {
+          if (phase !== "initializing") return;
+          var url = SOCKET + "?Ocp-Apim-Subscription-Key=" + encodeURIComponent(TOKEN) + "&Sec-MS-GEC=" + encodeURIComponent(sig) + "&Sec-MS-GEC-Version=" + encodeURIComponent(VERSION) + "&ConnectionId=" + identifier();
+          try {
+            socket = new WebSocket(url);
+            socket.binaryType = "arraybuffer";
+          } catch (_) {
+            finish("socket_create");
+            return;
+          }
+          phase = "connecting";
+          deadline("connect_timeout");
+          socket.onopen = function() {
+            if (phase !== "connecting") return;
+            phase = "streaming";
+            deadline("response_timeout");
+            try {
+              socket.send("X-Timestamp:" + edgeStamp() + "\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" + JSON.stringify({ context: { synthesis: { audio: {
+                metadataoptions: { sentenceBoundaryEnabled: "false", wordBoundaryEnabled: "false" },
+                outputFormat: FORMAT
+              } } } }) + "\r\n");
+              if (phase !== "streaming") return;
+              socket.send("X-RequestId:" + identifier() + "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + edgeStamp() + "Z\r\nPath:ssml\r\n\r\n" + ssml(text, voice, lang, rate));
+            } catch (_) {
+              finish("send_failed");
+            }
+          };
+          socket.onmessage = function(event) {
+            if (phase !== "streaming") return;
+            try {
+              if (typeof event.data === "string") {
+                var path = pathOf(event.data);
+                if (path === "turn.end") finish(hasAudio(parts) ? "" : "empty");
+                else if (path === "turn.error" || path === "error") finish("response_failed");
+                return;
+              }
+              var bytes = new Uint8Array(event.data);
+              if (bytes.length < 2) return;
+              var offset = 2 + (bytes[0] << 8 | bytes[1]);
+              if (offset >= bytes.length) return;
+              var headers = new TextDecoder().decode(bytes.subarray(2, offset));
+              if (pathOf(headers) === "audio") parts.push(bytes.subarray(offset));
+            } catch (_) {
+              finish("response_failed");
+            }
+          };
+          socket.onerror = function() {
+            if (phase === "connecting" && attempts < CONNECT_ATTEMPTS) {
+              var failed = socket;
+              socket = null;
+              if (failed) {
+                failed.onopen = failed.onmessage = failed.onerror = failed.onclose = null;
+                try {
+                  failed.close();
+                } catch (_) {
+                }
+              }
+              phase = "retrying";
+              clearTimeout(timer);
+              retryTimer = setTimeout(function() {
+                if (phase === "retrying") connect();
+              }, RETRY_DELAY);
+              return;
+            }
+            finish(phase === "connecting" ? "connect_error" : "stream_error");
+          };
+          socket.onclose = function(event) {
+            if (phase === "connecting") finish("connect_closed");
+            else if (phase === "streaming") {
+              if (event && event.wasClean && event.code === 1e3) finish(hasAudio(parts) ? "" : "empty");
+              else finish("stream_closed");
+            }
+          };
+        }).catch(function() {
+          finish(phase === "initializing" ? "init_failed" : "socket_create");
+        });
+      }
+      connect();
+    });
+  }
+  var messages = {
+    init_failed: "Cloud narration could not prepare the connection.",
+    init_timeout: "Cloud narration timed out while preparing the connection.",
+    socket_create: "The cloud voice connection could not be created.",
+    connect_timeout: "The cloud voice connection timed out before it opened.",
+    connect_closed: "The cloud voice connection closed before it opened.",
+    connect_error: "An error occurred while connecting to the cloud voice service.",
+    send_failed: "Cloud narration connected but could not send the speech request.",
+    stream_error: "Cloud narration encountered a connection error while receiving audio.",
+    stream_closed: "The cloud voice connection closed before narration finished.",
+    response_timeout: "Cloud narration connected but timed out waiting for the audio to finish.",
+    response_failed: "Cloud narration connected but the speech response failed.",
+    empty: "The cloud voice service returned no usable MP3 audio.",
+    blocked: "Cloud narration could not connect to the speech service.",
+    timeout: "The cloud voice request timed out.",
+    failed: "Cloud narration could not finish."
+  };
+  function message(code) {
+    if (code === "canceled") return "Cloud narration canceled.";
+    var text = typeof code === "string" && Object.prototype.hasOwnProperty.call(messages, code) ? messages[code] : messages.failed;
+    return text + " Try again, or choose a local voice in Audio settings.";
+  }
+  root.AudiobookCloudSpeech = {
+    speak,
+    split,
+    localeFor,
+    message,
+    messageFor: function(error) {
+      if (error && error.name === "AbortError") return message("canceled");
+      return message(typeof error === "string" ? error : error && (error.code || error.message));
+    }
+  };
+})(typeof self !== "undefined" ? self : window);
+
+// narrate.mjs
+var BODY_LIMIT = 6e3;
+var MAX_CHARS = 1200;
+var WINDOW_MS = 6e4;
+var WINDOW_REQUESTS = 60;
+var MAX_IN_FLIGHT = 4;
+var DAILY_REQUESTS = 4e3;
+var DAILY_CHARS = 2e6;
+var windowStart = 0;
+var windowCount = 0;
+var inFlight = 0;
+var catalogPromise = null;
+var baseHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+function fail2(status, error) {
+  return Response.json({ error }, { status, headers: { ...baseHeaders, ...status === 405 ? { Allow: "POST" } : {} } });
+}
+function localeMap(request, env) {
+  if (!catalogPromise) {
+    catalogPromise = (async () => {
+      const response2 = await env.ASSETS.fetch(new Request(new URL("/cloud-voices.json", request.url).href));
+      if (!response2.ok) throw Error("catalog unavailable");
+      const list = await response2.json();
+      const map = /* @__PURE__ */ new Map();
+      if (Array.isArray(list)) {
+        for (const entry of list) {
+          if (entry && typeof entry.id === "string" && typeof entry.locale === "string") map.set(entry.id, entry.locale);
+        }
+      }
+      if (!map.size) throw Error("catalog empty");
+      return map;
+    })().catch((error) => {
+      catalogPromise = null;
+      throw error;
+    });
+  }
+  return catalogPromise;
+}
+function limit(value, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : fallback;
+}
+async function reserveDaily(env, characters) {
+  if (!env.ACCOUNTS_DB) return true;
+  const day = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const requestCap = limit(env.NARRATE_DAILY_REQUESTS, DAILY_REQUESTS);
+  const charCap = limit(env.NARRATE_DAILY_CHARS, DAILY_CHARS);
+  try {
+    const row = await env.ACCOUNTS_DB.prepare(
+      "INSERT INTO narrate_daily (day, requests, characters) VALUES (?, 1, ?) ON CONFLICT(day) DO UPDATE SET requests = requests + 1, characters = characters + excluded.characters WHERE requests < ? AND characters + excluded.characters <= ? RETURNING requests"
+    ).bind(day, characters, requestCap, charCap).first();
+    return Boolean(row);
+  } catch (error) {
+    console.error("narrate daily quota unavailable", error);
+    return true;
+  }
+}
+async function handleNarrateRequest(request, env) {
+  const url = new URL(request.url);
+  if (request.method !== "POST") return fail2(405, "method");
+  if (request.headers.get("Origin") !== url.origin) return fail2(403, "origin");
+  const contentType = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (contentType !== "application/json") return fail2(415, "json_required");
+  const declared = Number(request.headers.get("Content-Length") || "0");
+  if (Number.isFinite(declared) && declared > BODY_LIMIT) return fail2(413, "size");
+  let raw;
+  try {
+    raw = await request.text();
+  } catch {
+    return fail2(400, "invalid");
+  }
+  if (raw.length > BODY_LIMIT) return fail2(413, "size");
+  let input;
+  try {
+    input = JSON.parse(raw);
+  } catch {
+    return fail2(400, "invalid");
+  }
+  if (!input || typeof input !== "object" || Array.isArray(input)) return fail2(400, "invalid");
+  const { text, voice, rate } = input;
+  if (typeof text !== "string" || typeof voice !== "string") return fail2(400, "invalid");
+  const characters = Array.from(text).length;
+  if (!characters) return fail2(400, "invalid");
+  if (characters > MAX_CHARS) return fail2(413, "size");
+  if (!Number.isInteger(rate) || rate < -50 || rate > 100) return fail2(400, "invalid");
+  let locales;
+  try {
+    locales = await localeMap(request, env);
+  } catch (error) {
+    console.error("narrate catalog unavailable", error);
+    return fail2(503, "unavailable");
+  }
+  const locale = locales.get(voice);
+  if (!locale) return fail2(400, "unsupported");
+  const now = Date.now();
+  if (now - windowStart >= WINDOW_MS) {
+    windowStart = now;
+    windowCount = 0;
+  }
+  if (windowCount >= WINDOW_REQUESTS || inFlight >= MAX_IN_FLIGHT) return fail2(429, "limited");
+  windowCount += 1;
+  inFlight += 1;
+  try {
+    if (!await reserveDaily(env, characters)) return fail2(429, "limited");
+    const speech = self.AudiobookCloudSpeech;
+    if (!speech || typeof speech.speak !== "function") return fail2(503, "unavailable");
+    let parts;
+    try {
+      parts = await speech.speak(text, voice, locale, rate, request.signal);
+    } catch (error) {
+      const code = String(error && (error.code || error.message) || "");
+      if (code === "canceled" || error && error.name === "AbortError") return fail2(499, "canceled");
+      return fail2(502, /^[a-z_]{2,32}$/.test(code) ? code : "failed");
+    }
+    if (!Array.isArray(parts) || !parts.length) return fail2(502, "empty");
+    const audio = new Blob(parts, { type: "audio/mpeg" });
+    if (audio.size < 256) return fail2(502, "empty");
+    return new Response(audio, { headers: { ...baseHeaders, "Content-Type": "audio/mpeg" } });
+  } finally {
+    inFlight -= 1;
   }
 }
 
@@ -2718,6 +3269,7 @@ async function readSiteSettings(request, env) {
 var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/narrate") return handleNarrateRequest(request, env);
     if (url.pathname === "/api/_site/settings") return readSiteSettings(request, env);
     if (url.pathname === "/api/_site/events") return receiveSiteEvent(request, env);
     if (url.pathname === "/api/messages") return handleGuestMessageRequest(request, env);

@@ -3,6 +3,7 @@ import {handleAccountRequest, saveSignedInUser} from './accounts.mjs';
 import {createTestCheckout, receiveTestWebhook, createLiveCheckout, receiveLiveWebhook, createStudioCheckout, publicPaymentConfiguration, studioEntitlements, recordStudioUsage} from './waffo.mjs';
 import {GENERATION_FAILED_EVENT, normalizeGenerationFailedEvent, handleAdminFailuresRequest} from './failures.mjs';
 import {handleGuestMessageRequest, handleAdminMessagesRequest} from './messages.mjs';
+import {handleNarrateRequest} from './narrate.mjs';
 
 const SITE_EVENT_NAME = /^[a-z][a-z0-9_]{1,39}$/;
 const SITE_EVENT_SID = /^[a-f0-9]{16}$/;
@@ -114,6 +115,7 @@ async function readSiteSettings(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/narrate') return handleNarrateRequest(request, env);
     if (url.pathname === '/api/_site/settings') return readSiteSettings(request, env);
     if (url.pathname === '/api/_site/events') return receiveSiteEvent(request, env);
     if (url.pathname === '/api/messages') return handleGuestMessageRequest(request, env);

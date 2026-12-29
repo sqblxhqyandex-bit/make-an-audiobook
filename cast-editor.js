@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const CAST = window.AudiobookCast;
   const ROW_CHUNK = 120;
-  const WORKER_SRC = '/narration-worker.js?v=20261223c';
+  const WORKER_SRC = '/narration-worker.js?v=20261230d';
 
   let book = null;
   const casts = new Map();

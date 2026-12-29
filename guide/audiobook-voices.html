@@ -20,7 +20,7 @@
 </div></header>
 <main id="main" class="narrow reading-guide"><nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/guide">Guide</a></li><li><span aria-current="page">Compare English voices</span></li></ol></nav>
 <h1>Compare English audiobook voices</h1>
-<p class="lead">Every voice on this page runs in your browser, and a short recording plays before you commit a whole book to it. Below are the audiobook voice types that are actually built in, how a local voice differs from an Edge cloud voice, and how to carry the voice you chose back to the maker.</p>
+<p class="lead">Every voice on this page runs in your browser, and a short recording plays before you commit a whole book to it. Below are the audiobook voice types that are actually built in, how a local voice differs from a cloud voice, and how to carry the voice you chose back to the maker.</p>
 
 <h2>Listen before you decide</h2>
 <p>Listening is the only test that settles an audiobook narrator voice. A label such as &ldquo;US female&rdquo; or &ldquo;UK male&rdquo; describes a set of recordings, not a promise of age, mood or acting range, so treat the labels as a starting point and let your ears finish the decision.</p>
@@ -40,10 +40,10 @@ Amber begins the journey. This paragraph must be heard first.</pre>
 <p>The recordings above are a fair first filter, but they use a fixed excerpt, not your prose. Once a voice sounds promising, stop comparing samples and continue to the preview step: open the maker, load your own chapter, and use the reading preview so you hear the words you actually plan to convert. Choosing from the recorded samples alone is how people end up re-generating a whole book.</p>
 <p>To keep the comparison fair, listen at 1&times; for word endings and pauses before you try a faster setting, and compare voices on the same paragraph. Then generate a short reading preview and choose from what you hear.</p>
 
-<h2>Local voices and Edge cloud voices</h2>
+<h2>Local voices and cloud voices</h2>
 <p>The two local groups behave differently. The four Fast voices share about 9 MB of voice weights and start generating quickly; the sixteen Enhanced Kokoro voices need about 92 MB and generate much more slowly. Pick Enhanced for the extra voices, not because a bigger model is expected to sound better.</p>
 <p>Both groups are local. The model downloads once, narration happens in the open tab, and the book text is not sent to a narration server. The first run is slower because that download has to arrive; later runs normally reuse the cached model.</p>
-<p>Edge cloud voices are a separate, optional path. When the site is opened in Microsoft Edge, the maker can offer more voices and languages through Microsoft&rsquo;s speech service, and that is the one route where the selected sentences leave your browser for another company to synthesise. The switch sits inside the voice step, is off by default, and a browser without that support simply keeps the local voices.</p>
+<p>Cloud voices are a separate, optional path. The maker can offer more voices and languages through Microsoft&rsquo;s speech service: the selected sentences leave your browser and pass through our server to Microsoft to be synthesised, which makes this the one route where narration text leaves your device. The switch sits inside the voice step, is off by default, and if the service is unavailable the local voices keep working.</p>
 <p>If your book is English, the local sets usually cover the job. Compare a local voice and a cloud voice on the same paragraph in the reading preview, then generate with the one you preferred.</p>
 
 <h2>Narrator and character voices</h2>

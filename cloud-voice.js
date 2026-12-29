@@ -1,12 +1,12 @@
 /* Free cloud narration picker.
 
    Off by default: nothing leaves the device until the visitor ticks the box.
-   The browser opens the speech WebSocket directly. The existing Edge-only
-   picker is a product availability rule, not a diagnosis of transport errors. */
+   Selected passages go to the same-origin /api/narrate relay, which forwards
+   them to Microsoft's speech service for every modern browser; local voices
+   always stay available as the fallback. */
 (() => {
   const $ = id => document.getElementById(id);
   const say = text => { const el = $('cloud-voice-status'); if (el) el.textContent = text; };
-  const EDGE = /\bEdg(?:A|iOS)?\//.test(navigator.userAgent || '');
   let catalog = null, loading = null;
 
   const use = () => Boolean($('cloud-voice-use')?.checked);
@@ -165,8 +165,8 @@
     if (!catalog) return;
     installSearch();
     if ($('cloud-search')) $('cloud-search').hidden = !on;
-    if (on) say('Your browser sends the text to Microsoft\'s speech service to make the audio. It goes straight from your browser, not through our servers. Local voices stay available.');
-    else say(summary() + ' Synthesized by Microsoft\'s speech service when you switch them on.');
+    if (on) say('Selected text is sent through our server to Microsoft\'s speech service to make the audio. We do not store it. Local voices stay available.');
+    else say(summary() + ' Synthesized by Microsoft\'s speech service through our server when you switch them on.');
   }
 
   async function sample(text, voiceId, rate, signal) {
@@ -179,10 +179,10 @@
   function boot() {
     const block = $('cloud-voice-block'), fallback = $('cloud-voice-fallback');
     if (!block) return;
-    if (!EDGE) {
+    if (!window.fetch) {
       block.hidden = true;
       if (fallback) {
-        fallback.textContent = 'Cloud narration is not offered here. You can use the local English voices above.';
+        fallback.textContent = 'Cloud narration needs a browser with fetch support. You can use the local English voices above.';
         fallback.hidden = false;
       }
       return;
@@ -211,7 +211,6 @@
     voice,
     load,
     sample,
-    edge: EDGE,
     rate: speed => Math.max(-50, Math.min(100, Math.round((Number(speed) - 1) * 100))),
     label: () => {
       const option = $('cloud-narrator')?.selectedOptions?.[0];

@@ -107,7 +107,7 @@
   let recoveryPanel, sampleRequest;
   // The narration worker currently sends the public message rather than the
   // code. Match only known messages/codes from the shared speech module.
-  const cloudReasons=['init_failed','init_timeout','socket_create','connect_timeout','connect_closed','connect_error','send_failed','stream_error','stream_closed','response_timeout','response_failed','empty','blocked','timeout','failed'];
+  const cloudReasons=['init_failed','init_timeout','socket_create','connect_timeout','connect_closed','connect_error','send_failed','stream_error','stream_closed','response_timeout','response_failed','empty','blocked','timeout','limited','unavailable','invalid','size','unsupported','network','failed'];
   function cloudFailure(value){
     const speech=window.AudiobookCloudSpeech;
     const raw=typeof value==='string'?value:value?.code||value?.message;
@@ -364,7 +364,7 @@
   async function synthesize(items,onMessage,cancelId){
     const cloud=cloudOn();
     if(cloud && !cloudVoiceId() && !(await ensureCloudVoice()))throw cloudFailure('failed');
-    worker??=new Worker('/narration-worker.js?v=20261223c');
+    worker??=new Worker('/narration-worker.js?v=20261230d');
     const current=worker;
     return new Promise((resolve,reject)=>{
       let settled=false;

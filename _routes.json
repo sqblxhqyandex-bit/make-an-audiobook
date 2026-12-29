@@ -2,6 +2,7 @@
   "version": 1,
   "include": [
     "/api/auth/*",
+    "/api/narrate",
     "/api/account/*",
     "/api/messages",
     "/api/admin/*",
