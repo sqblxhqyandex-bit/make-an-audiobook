@@ -15,7 +15,7 @@
     const name = entry.id.split('-').pop().replace(/Neural$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2');
     return name + ' · ' + (entry.gender === 'Female' ? 'female' : 'male');
   };
-  const summary = () => catalog.length + ' cloud voices in ' + new Set(catalog.map(entry => entry.locale)).size + ' languages.';
+  const summary = () => catalog.length + ' cloud voices in ' + new Set(catalog.map(entry => entry.locale)).size + ' language and region options.';
 
   function preferredLocale() {
     const language = String(window.AudiobookWorkbench?.getBook?.()?.language || '');
@@ -86,6 +86,76 @@
     return loading;
   }
 
+  // Searching is local. Only an explicit selection changes the book's voice.
+  function installSearch() {
+    const language = $('cloud-language'), narrator = $('cloud-narrator');
+    const grid = language?.closest('.audio-grid, .work-settings');
+    if (!grid || !narrator || $('cloud-search')) return;
+    const panel = document.createElement('div');
+    panel.id = 'cloud-search';
+    panel.className = grid.className;
+    panel.hidden = true;
+    const field = (tag, id, title) => {
+      const box = document.createElement('div');
+      const label = document.createElement('label');
+      label.htmlFor = id;
+      label.textContent = title;
+      const control = document.createElement(tag);
+      control.id = id;
+      box.append(label, control);
+      panel.append(box);
+      return control;
+    };
+    const search = field('input', 'cloud-query', 'Find a voice');
+    search.type = 'search';
+    Object.assign(search.style, {width: '100%', minHeight: '42px', padding: '8px 12px', boxSizing: 'border-box', border: '1px solid var(--line, #d9ded3)', borderRadius: '8px'});
+    search.placeholder = 'Language, region or voice name';
+    search.autocomplete = 'off';
+    const results = field('select', 'cloud-matches', 'Matching voices');
+    const selected = document.createElement('p');
+    selected.id = 'cloud-current';
+    selected.className = 'work-hint';
+    selected.setAttribute('role', 'status');
+    const update = () => {
+      const searching = !!search.value.trim();
+      grid.hidden = searching && use();
+      selected.hidden = !searching || !use();
+      selected.textContent = 'Current voice: ' + (narrator.selectedOptions[0]?.textContent || '') +
+        ' · ' + (language.selectedOptions[0]?.textContent || '');
+    };
+    $('cloud-voice-use').addEventListener('change', update);
+    narrator.addEventListener('change', update);
+    const codes = new Set(catalog.flatMap(entry => entry.locale.toLowerCase().split('-')));
+    const render = () => {
+      const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+
+      const matches = terms.length ? catalog.filter(entry => {
+        const words = [entry.name, entry.locale, entry.id, speaker(entry)].join(' ').toLowerCase();
+        return terms.every(term => /^(male|female)$/.test(term)
+          ? entry.gender.toLowerCase() === term
+          : codes.has(term) ? entry.locale.toLowerCase().split('-').includes(term) : words.includes(term));
+      }) : [];
+      update();
+      results.parentElement.hidden = !terms.length;
+      const prompt = new Option(matches.length ? 'Choose a voice (' + matches.length + ')' : 'No matches. Try another name.', '');
+      prompt.disabled = true; prompt.selected = true;
+      results.replaceChildren(prompt, ...matches.map(entry =>
+        new Option(entry.name + ' · ' + speaker(entry), entry.id)));
+    };
+    search.addEventListener('input', render);
+    results.addEventListener('change', () => {
+      const entry = catalog.find(item => item.id === results.value);
+      if (!entry || !use() || narrator.disabled) return;
+      language.value = entry.locale;
+      fillVoices();
+      narrator.value = entry.id;
+      update();
+      narrator.dispatchEvent(new Event('change', { bubbles: true }));
+      results.focus();
+    });
+    grid.before(panel, selected);
+    render();
+  }
   function sync() {
     const on = use();
     for (const id of ['cloud-language', 'cloud-narrator']) {
@@ -93,6 +163,8 @@
       if (el) el.disabled = !on || !catalog;
     }
     if (!catalog) return;
+    installSearch();
+    if ($('cloud-search')) $('cloud-search').hidden = !on;
     if (on) say('Your browser sends the text to Microsoft\'s speech service to make the audio. It goes straight from your browser, not through our servers. Local voices stay available.');
     else say(summary() + ' Synthesized by Microsoft\'s speech service when you switch them on.');
   }

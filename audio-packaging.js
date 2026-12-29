@@ -26,9 +26,18 @@
   async function loadLame(){if(window.lamejs)return;await new Promise((done,fail)=>{const s=document.createElement('script');s.src='/vendor/lame.min.js';s.onload=done;s.onerror=()=>fail(Error('Could not load the MP3 encoder.'));document.head.append(s);});}
   async function packageAudio({zip,tracks,book,format,base,canceled,onProgress}){
     let context=null;const ctx=()=>context??(context=new AudioContext({sampleRate:24000}));
-    // The narration worker already writes 96 kbps CBR MP3; duration is derived
-    // from the byte count instead of decoding the whole chapter into PCM.
-    const mp3Seconds=bytes=>bytes.byteLength/12000;
+    // Read the Layer III CBR rate from our encoder output. Cloud and local
+    // files can have different rates. Avoid allocating decoded PCM for books.
+    const mp3Seconds=bytes=>{
+      const b=new Uint8Array(bytes);
+      let pos=0;
+      if(b.length>=10 && b[0]===73 && b[1]===68 && b[2]===51)
+        pos=10+(b[6]<<21)+(b[7]<<14)+(b[8]<<7)+b[9]+((b[5]&16)?10:0);
+      const version=(b[pos+1]>>3)&3, index=b[pos+2]>>4;
+      const rates=version===3?[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320]:[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160];
+      const valid=b[pos]===255 && (b[pos+1]&230)===226 && version!==1 && rates[index];
+      return valid?(b.length-pos)*8/(rates[index]*1000):b.length/12000;
+    };
     let total=0;const blobs=[],parts=[];let encoder,media,output,source,offset=0;
     const check=()=>{if(canceled())throw new DOMException('Canceled','AbortError');};
     try{

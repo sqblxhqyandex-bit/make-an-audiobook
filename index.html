@@ -115,6 +115,18 @@ window.siteConfig.analyticsTags = {
 .home-steps li::before{content:counter(step) '. ';font-weight:700;color:var(--green,#2c4931)}
 .home-sample{padding:18px 20px;border:1px solid var(--line,#d9ded3);border-radius:14px;background:var(--surface,#fffdf8)}
 .home-sample p{margin:0;font-size:.9rem;line-height:1.6;color:var(--muted,#4b5a4d)}
+#listening-room{border:1px solid var(--line,#d9ded3);border-radius:16px;background:#f4f6ee;padding:clamp(14px,3vw,24px);margin:18px 0;text-align:left;color:#203e30}
+#listening-room h3{font:600 1.25rem Georgia,serif;margin:0 0 14px}
+#listening-room .genres{display:flex;flex-wrap:wrap;gap:6px}
+#listening-room .genres button{border:1px solid #b6c4b5;background:transparent;color:#294535;padding:8px 12px;min-height:40px;font-size:.9rem;border-radius:24px}
+#listening-room button[aria-pressed=true]{background:#244934;color:white;border-color:#244934}
+#listening-room blockquote{font:1.1rem/1.55 Georgia,serif;margin:18px 0;padding:0 0 0 15px;border-left:3px solid #a6b99a}
+#listening-room .readings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+#listening-room figure{margin:0;min-width:0;font-size:.92rem;font-weight:600}
+#listening-room audio{display:block;width:100%;margin-top:6px}
+#listening-room #load-reading{margin-top:16px}
+.home-listen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin-top:18px}
+.home-listen figure{margin:0;min-width:0;font-weight:600;color:var(--green,#2c4931)}
 .home-sample audio{width:100%;margin:12px 0 0}
 .home-trust{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;list-style:none;padding:0;margin:0}
 .home-trust li{padding:16px 18px;border-left:3px solid var(--green,#2c4931);background:#f6f8f2;line-height:1.6;font-size:.92rem}
@@ -165,6 +177,20 @@ window.siteConfig.analyticsTags = {
       <div class='work-sample'><button id='play-multi-example' class='text-button' type='button'>▶ Hear a multi-voice example</button></div>
       <audio id='multi-voice-example' controls preload='none' src='/samples/multivoice-paradee.mp3' hidden aria-label='Multi-voice narration example'></audio>
       <p id='multi-example-note' class='work-hint' hidden>This prerecorded sample uses explicit speaker cues. Automatic dialogue assignments can be wrong.</p>
+      <div id="listening-room" hidden>
+        <h3>Hear the same passage in two voices</h3>
+        <div class="genres" role="group" aria-label="Choose a passage">
+          <button type="button" data-reading="fiction" aria-pressed="true">Fiction</button>
+          <button type="button" data-reading="nonfiction" aria-pressed="false">Nonfiction</button>
+          <button type="button" data-reading="study" aria-pressed="false">Study notes</button>
+        </div>
+        <blockquote id="reading-copy" aria-live="polite"></blockquote>
+        <div class="readings">
+          <figure><figcaption id="reading-us">Heart · US English</figcaption><audio controls preload="metadata" data-reader="af_heart" aria-labelledby="reading-us"></audio></figure>
+          <figure><figcaption id="reading-uk">Isabella · UK English</figcaption><audio controls preload="metadata" data-reader="bf_isabella" aria-labelledby="reading-uk"></audio></figure>
+        </div>
+        <button id="load-reading" type="button" class="secondary">Use this passage</button>
+      </div>
       <p class='work-privacy'>Free, with no account required. Only convert material you have permission to use. Local voices keep your text on this device. Fast downloads about 9 MB on first use, plus the speech runtime. Optional Edge cloud voices send selected text directly to Microsoft.</p>
     </section>
     <section data-step='2' hidden aria-labelledby='chapters-title'>
@@ -242,8 +268,13 @@ window.siteConfig.analyticsTags = {
 <section class='home-section'>
 <h2>Hear a voice first</h2>
 <div class='home-sample'>
-<p>A short multi-voice sample made with the built-in narrators. Every voice can be previewed the same way before you convert a whole book; see the <a href='/guide/audiobook-voices'>voices guide</a>.</p>
-<audio controls preload='none' src='/samples/multivoice-paradee.mp3'>Your browser cannot play this sample.</audio>
+<p>Listen to the opening chapter of <cite>The Last Ferry Home</cite> twice. Hear how the conversation changes when the characters have separate voices. Explore more options in the <a href='/guide/audiobook-voices'>voices guide</a>.</p>
+<div class='home-listen'>
+<figure><figcaption id='single-caption'>One narrator</figcaption>
+<audio controls preload='none' aria-labelledby='single-caption' src='/samples/last-ferry/chapter-1-single.mp3'>Your browser cannot play this sample.</audio></figure>
+<figure><figcaption id='cast-caption'>Multiple voices</figcaption>
+<audio controls preload='none' aria-labelledby='cast-caption' src='/samples/last-ferry/chapter-1-dialogue.mp3'>Your browser cannot play this sample.</audio></figure>
+</div>
 </div>
 </section>
 
@@ -304,13 +335,13 @@ window.siteConfig.analyticsTags = {
 <script defer src='/generation-checkpoints.js?v=c051a43e506b'></script>
 <script defer src='/narration-math.js?v=c50879855929'></script>
 <script defer src='/book-import.js?v=20261223a'></script>
-<script defer src='/audio-packaging.js?v=20261221a'></script>
+<script defer src='/audio-packaging.js?v=20261230c'></script>
 <script defer src='/workbench-progress.js?v=251533da6d36'></script>
 <script defer src='/dialogue-rules.js?v=9fb771fb776f'></script>
 <script defer src='/narration-modes.js?v=20261223e'></script>
 <script defer src='/cloud-speech.js?v=20261227a'></script>
-<script defer src='/cloud-voice.js?v=20261221a'></script>
-<script defer src='/workbench.js?v=20261227a'></script>
+<script defer src='/cloud-voice.js?v=20261230c'></script>
+<script defer src='/workbench.js?v=20261230c'></script>
 <script defer src='/dialogue-controls.js?v=20261223a'></script>
 <script defer src='/cast-script.js?v=e67d123d71b0'></script>
 <script defer src='/cast-handoff.js?v=4dbf52316796'></script>
