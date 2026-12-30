@@ -5,20 +5,25 @@
   dock.innerHTML = '<button type="button" data-action="show">View conversion progress</button><span data-generation="dock-label"></span>';
   const panel = document.createElement('dialog'); panel.id = 'generation-dialog';
   panel.setAttribute('aria-label','Audiobook conversion progress');
-  panel.innerHTML = createView(false) + '<p class="generation-hint">Keep this tab open. Switching tabs may pause work; closing or refreshing stops this run.</p><div class="generation-actions"><button type="button" data-action="minimize">Minimize</button><button type="button" data-action="download" hidden>Download audiobook</button><button type="button" data-action="cancel">Cancel conversion</button></div>';
+  panel.innerHTML = createView(false) + '<p class="generation-hint">Keep this tab open. Switching tabs may pause work; closing or refreshing stops this run. Refreshing restores your saved place.</p><div class="generation-actions"><button type="button" data-action="minimize">Minimize</button><button type="button" data-action="download" hidden>Download audiobook</button><button type="button" data-action="cancel">Cancel conversion</button></div>';
   const leave = document.createElement('dialog'); leave.id = 'generation-leave-dialog';
   leave.setAttribute('aria-label','Leave the active conversion?');
   leave.innerHTML = '<h2>Your conversion is still running</h2><p>Open the page in another tab to keep this conversion here. Leaving this tab stops the current run. Completed sections saved on this device can be reused when you select the same content, narration mode and voice settings again.</p><div class="generation-actions"><button type="button" data-leave="stay">Keep converting here</button><a data-leave="new" target="_blank" rel="noopener">Open page in a new tab</a><button type="button" data-leave="stop">Stop and leave</button></div>';
   document.body.append(dock,panel,leave);
   document.querySelectorAll('[data-inline-progress]').forEach(el => { el.innerHTML=createView(true); el.querySelector('[data-action="cancel-inline"]').onclick = () => config?.cancel(); });
   const saved = document.createElement('details'); saved.className = 'generation-saved';
-  saved.innerHTML = '<summary>Saved conversion progress on this device</summary><p>Completed sections are saved as audio in this browser when storage is available. To reuse them after an interruption, select the same content, narration mode, voice and speed and generate again. Your original file and text are not stored in recovery records or uploaded. Audio contains the spoken content, so clear it on a shared device. Records expire after 7 days and are cleaned when the converter is used; browser cleanup can remove them sooner.</p><button type="button">Clear saved audio progress</button><span role="status"></span>';
+  saved.innerHTML = '<summary>Saved conversion progress on this device</summary><p>Completed sections are saved as audio in this browser when storage is available. To restore your place after refreshing this tab, the converter also keeps the current book text, chapter choices, settings and finished download in this browser only; to reuse sections in another tab, select the same content, narration mode, voice and speed and generate again. Nothing is uploaded. Saved text and audio include your book’s content, so clear them on a shared device. Records expire after 7 days and are cleaned when the converter is used; browser cleanup can remove them sooner.</p><button type="button">Clear saved audio progress</button><span role="status"></span>';
   const workspace = document.querySelector('#convert') || document.querySelector('#cast-demo');
   workspace.after(saved);
   const clear = saved.querySelector('button');
   clear.onclick = async () => {
     clear.disabled = true;
-    try { await AudiobookCheckpoints.clear(); saved.querySelector('[role=status]').textContent = ' Saved recovery audio cleared.'; }
+    try {
+      await AudiobookCheckpoints.clear();
+      await window.AudiobookWorkbenchSession?.clearAll?.();
+      saved.querySelector('[role=status]').textContent = ' Saved recovery audio and session text cleared.';
+      window.dispatchEvent(new CustomEvent('workbench-session-cleared'));
+    }
     catch { saved.querySelector('[role=status]').textContent = ' Could not access this browser’s storage. You can clear site data in browser settings.'; }
     finally { clear.disabled = active; }
   };

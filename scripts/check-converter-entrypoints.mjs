@@ -16,7 +16,7 @@ const dependencies = [
   'vendor/jszip.min.js', 'pdf-import.js', 'generation-checkpoints.js',
   'narration-math.js', 'book-import.js', 'audio-packaging.js',
   'workbench-progress.js', 'dialogue-rules.js', 'narration-modes.js',
-  'cloud-speech.js', 'cloud-voice.js', 'workbench.js',
+  'cloud-speech.js', 'cloud-voice.js', 'workbench-session.js', 'workbench.js',
   'dialogue-controls.js', 'cast-script.js', 'cast-handoff.js'
 ];
 const failures = [];

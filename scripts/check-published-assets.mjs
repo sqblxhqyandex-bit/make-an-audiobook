@@ -24,7 +24,7 @@ const failures = [];
 const critical = [
   '_worker.js', '_routes.json', '_headers',
   'index.html', 'studio.html', 'audiobook-maker.html',
-  'workbench.js', 'workbench-progress.js', 'narration-worker.js', 'fast-engine.js',
+  'workbench.js', 'workbench-session.js', 'workbench-progress.js', 'narration-worker.js', 'fast-engine.js',
   'model-delivery.js', 'kokoro-candidate.js', 'phonemizer-candidate.js',
   'cloud-speech.js', 'cloud-voice.js', 'cloud-voices.json', 'failure-reasons.js',
   'lib/site-config.json',
