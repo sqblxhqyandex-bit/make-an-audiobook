@@ -31,7 +31,7 @@
     const now = performance.now();
     const total = state?.totalChars || 0, done = Math.min(total,state?.completedChars || 0);
     const generated = total ? Math.floor(done / total * 100) : 0;
-    const phaseLabel = phase === 'packaging' ? 'Packaging ZIP' : phase === 'complete' ? 'Ready to download' : phase === 'generating' ? 'Generating audio' : 'Preparing voice model';
+    const phaseLabel = phase === 'packaging' ? (state?.packagingLabel || 'Packaging ZIP') : phase === 'complete' ? 'Ready to download' : phase === 'generating' ? 'Generating audio' : 'Preparing voice model';
     const modelPercent = phase === 'preparing' ? status.match(/(\d+)%/)?.[1] : undefined;
     const percent = phase === 'complete' ? 100 : phase === 'packaging' ? state?.packagingPercent : phase === 'generating' && total ? Math.min(99,generated) : modelPercent;
     for (const element of selectors('status')) {
@@ -115,8 +115,9 @@
         if (/voice model|alternate model download/i.test(status)) phase='preparing';
       }
       if (data.progress) {
-        state={...data.progress,updatedAt:now,synthesisStarted:data.progress.synthesisElapsedMs>0 ? now-data.progress.synthesisElapsedMs : null};
-        phase=data.progress.phase;
+        const merged={...(state||{}),...data.progress};
+        state={...merged,updatedAt:now,synthesisStarted:merged.synthesisElapsedMs>0 ? now-merged.synthesisElapsedMs : null};
+        phase=merged.phase;
         if (available) savedSections=Math.max(savedSections,data.progress.completedSections||0);
       }
       if (data.checkpoint) { available=data.checkpoint.available; if (data.checkpoint.completedSections) savedSections=data.checkpoint.completedSections; }

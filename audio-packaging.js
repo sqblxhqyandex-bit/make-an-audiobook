@@ -24,6 +24,40 @@
     }throw Error('M4B metadata not found.');
   }
   async function loadLame(){if(window.lamejs)return;await new Promise((done,fail)=>{const s=document.createElement('script');s.src='/vendor/lame.min.js';s.onload=done;s.onerror=()=>fail(Error('Could not load the MP3 encoder.'));document.head.append(s);});}
+  // Walk Layer III frames so chapter durations are exact and MP3 chapters can
+  // be joined by copying frames instead of decoding and re-encoding the whole
+  // book. Tracks from one run share MPEG version, sample rate and channels;
+  // a different bitrate (cloud 48 kbps, local 96 kbps) still concatenates.
+  const mpegBitrates={1:[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320],2:[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160]};
+  function mp3Layout(bytes){
+    const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+    let pos=0;
+    if(b.length>=10&&b[0]===73&&b[1]===68&&b[2]===51){
+      if(b[6]>127||b[7]>127||b[8]>127||b[9]>127)return null;
+      pos=10+(b[6]<<21)+(b[7]<<14)+(b[8]<<7)+b[9]+((b[5]&16)?10:0);
+    }
+    const start=pos;let seconds=0,key='';
+    while(pos+4<=b.length){
+      if(b[pos]!==255||(b[pos+1]&224)!==224)break;
+      const version=(b[pos+1]>>3)&3,layer=(b[pos+1]>>1)&3;
+      if(version===1||layer!==1)return null;
+      const index=b[pos+2]>>4,srate=(b[pos+2]>>2)&3,padding=(b[pos+2]>>1)&1,mode=b[pos+3]>>6;
+      const rates=mpegBitrates[version===3?1:2];
+      if(!index||index===15||srate===3||!rates[index])return null;
+      const sampleRate=[44100,48000,32000][srate]/(version===3?1:version===2?2:4);
+      const size=Math.floor((version===3?144:72)*rates[index]*1000/sampleRate)+padding;
+      if(size<4||pos+size>b.length)return null;
+      const next=version+':'+layer+':'+sampleRate+':'+(mode===3?'mono':'stereo');
+      if(key&&key!==next)return null;
+      key=next;
+      seconds+=(version===3?1152:576)/sampleRate;
+      pos+=size;
+    }
+    const trailer=b.length-pos;
+    if(trailer!==0&&!(trailer===128&&b[pos]===84&&b[pos+1]===65&&b[pos+2]===71))return null;
+    if(!key||pos<=start)return null;
+    return {start,end:pos,seconds,key};
+  }
   async function packageAudio({zip,tracks,book,format,base,canceled,onProgress}){
     let context=null;const ctx=()=>context??(context=new AudioContext({sampleRate:24000}));
     // Read the Layer III CBR rate from our encoder output. Cloud and local
@@ -49,8 +83,29 @@
         const bytes=await zip.file(tracks[0].file).async('arraybuffer');
         check();
         const blob=new Blob([bytes],{type:'audio/mpeg'});
-        tracks[0].duration=mp3Seconds(bytes);tracks[0].bytes=bytes.byteLength;
+        const layout=mp3Layout(new Uint8Array(bytes));
+        tracks[0].duration=layout?layout.seconds:mp3Seconds(bytes);tracks[0].bytes=bytes.byteLength;
         return {blob,preview:blob,extension:'mp3',label:'MP3',duration:tracks[0].duration};
+      }
+      // One MP3 from several chapters: copy frames as-is when every track is a
+      // compatible Layer III stream. This turns a ~15 minute re-encode into a
+      // few seconds of copying and avoids a second lossy generation.
+      if(format==='mp3'&&tracks.length>1){
+        check();onProgress('Assembling your MP3 file…');
+        const pieces=[];let key='',seconds=0,failed=false;
+        for(const [i,t]of tracks.entries()){
+          check();
+          const bytes=await zip.file(t.file).async('arraybuffer');
+          const b=new Uint8Array(bytes),layout=mp3Layout(b);
+          if(!layout||(key&&layout.key!==key)){failed=true;break;}
+          key=layout.key;seconds+=layout.seconds;t.duration=layout.seconds;t.bytes=bytes.byteLength;
+          pieces.push(b.subarray(layout.start,layout.end));
+          if(i%8===7)await wait();
+        }
+        if(!failed){
+          check();
+          return {blob:new Blob(pieces,{type:'audio/mpeg'}),preview:new Blob([pieces[0]],{type:'audio/mpeg'}),extension:'mp3',label:'MP3',duration:seconds};
+        }
       }
       if(format==='mp3'){await loadLame();encoder=new lamejs.Mp3Encoder(1,24000,96);}
       if(format==='m4b'){
@@ -68,7 +123,7 @@
         const bytes=await zip.file(t.file).async('arraybuffer');
         if(!i&&!encoder&&!source)preview=new Blob([bytes],{type:'audio/mpeg'});
         let audio=null;
-        if(encoder||source){audio=await ctx().decodeAudioData(bytes.slice(0));t.duration=audio.duration;}else{t.duration=mp3Seconds(bytes);}
+        if(encoder||source){audio=await ctx().decodeAudioData(bytes.slice(0));t.duration=audio.duration;}else{const layout=mp3Layout(new Uint8Array(bytes));t.duration=layout?layout.seconds:mp3Seconds(bytes);}
         t.bytes=bytes.byteLength;total+=t.duration;
         if(encoder){const samples=audio.getChannelData(0);for(let p=0;p<samples.length;p+=1152){const pcm=Int16Array.from(samples.subarray(p,p+1152),x=>Math.round(Math.max(-1,Math.min(1,x))*32767));const encoded=encoder.encodeBuffer(pcm);if(encoded.length)parts.push(new Int8Array(encoded));if(p%115200===0){await wait();check();}}}
         if(source){await source.add(audio);offset+=audio.duration;check();}

@@ -527,7 +527,7 @@
       failStage='unzip';
       const zip=await JSZip.loadAsync(blob);const tracks=JSON.parse(await zip.file('chapters.json').async('string'));
       failStage='package';
-      const result=await AudiobookOutput.packageAudio({zip,tracks,book,format:$('output-format').value,base:$('podcast-base').value,canceled:()=>canceled||job!==run,onProgress:s=>{$('export-status').textContent=s;AudiobookGeneration.message({status:s,progress:{phase:'packaging'}});}});
+      const result=await AudiobookOutput.packageAudio({zip,tracks,book,format:$('output-format').value,base:$('podcast-base').value,canceled:()=>canceled||job!==run,onProgress:s=>{$('export-status').textContent=s;AudiobookGeneration.message({status:s,progress:{phase:'packaging',packagingLabel:({mp3:'Preparing your MP3 file',m4b:'Packaging your M4B file',zip:'Packaging ZIP',podcast:'Packaging your podcast ZIP'})[$('output-format').value]||'Packaging your download'}});}});
       if(canceled||job!==run)throw new DOMException('Canceled','AbortError');
       if(outputUrl)URL.revokeObjectURL(outputUrl);
       if(resultAudioUrl)URL.revokeObjectURL(resultAudioUrl);
@@ -535,7 +535,7 @@
       lastOutput=result;lastTracks=tracks;outputUrl=URL.createObjectURL(result.blob);$('export-link').href=outputUrl;$('export-link').download='audiobook.'+result.extension;const downloadLabel=document.createElement('span');downloadLabel.setAttribute('data-clarity-unmask','true');downloadLabel.textContent='Download audiobook ('+result.label+')';$('export-link').replaceChildren(downloadLabel);$('export-link').hidden=false;
       if(result.preview){resultAudioUrl=URL.createObjectURL(result.preview);$('result-player').src=resultAudioUrl;$('result-player').hidden=false;$('result-player-label').textContent=['zip','podcast'].includes($('output-format').value)?'Listen to the first selected chapter. The ZIP contains all selected chapters.':'Listen to your audiobook.';$('result-player-label').hidden=false;}
       summary($('result-summary'),Math.floor(Math.round(result.duration)/60)+' min '+(Math.round(result.duration)%60)+' sec');
-      $('export-status').textContent='Audiobook ready.';if(!reuse)__track('generation_succeeded');__track('task_complete',{step:reuse?'export':'generate',origin:bookOrigin,path:engine(),format:formatOf(),chapters:tracks.length,duration_ms:Math.round(performance.now()-generateStarted)});if(!reuse)__track('generation_completed',{step:'generate',origin:bookOrigin,chapters:tracks.length,duration:durationBucket(result.duration),path:engine(),format:formatOf(),files:fileCountOf()});AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);revealDownload();
+      $('export-status').textContent='Audiobook ready.';if(!reuse)__track('generation_succeeded');__track('task_complete',{step:reuse?'export':'generate',origin:bookOrigin,path:engine(),format:formatOf(),chapters:tracks.length,duration_ms:Math.round(performance.now()-generateStarted)});if(!reuse)__track('generation_completed',{step:'generate',origin:bookOrigin,chapters:tracks.length,duration:durationBucket(result.duration),path:engine(),format:formatOf(),files:fileCountOf()});AudiobookGeneration.end('complete','Audiobook ready. The download starts automatically — use the button if your browser blocks it.');setBusy(false);go(5);revealDownload();saveDownload();
     }catch(e){
       const stopped=canceled||e.name==='AbortError';
       if(narrationArchive){
@@ -568,12 +568,16 @@
   syncFormats();
   AudiobookOutput.supportedM4b().then(supported=>{m4bSupported=supported;const el=$('output-format').querySelector('[value=m4b]');el.disabled=!supported;el.dataset.supported=supported?'yes':'';el.textContent=supported?'M4B with chapters and cover':'M4B — unavailable in this browser';$('m4b-support').textContent=supported?'M4B embeds chapter names and an available cover. An extra local AAC encoder loads only if needed.':'M4B packaging is unavailable in this browser. MP3 downloads work without it.';syncFormats();});
   // The moment an audiobook is ready, saving it is the visitor's next action:
-  // put the download button above the long summary, keep it in view on small
-  // screens, and keep the optional support ask out of the way until a file is saved.
+  // keep the download button right under the player (in view on small screens
+  // and clear of the tall summary) and keep the optional support ask out of
+  // the way until a file is saved by hand.
   function arrangeCompleteStep(){
-    const step5=document.querySelector('[data-step="5"]'),summaryBox=$('result-summary'),link=$('export-link');
-    if(step5&&summaryBox&&link&&step5.contains(summaryBox)&&step5.contains(link)&&summaryBox.parentNode===link.parentNode
-      &&(link.compareDocumentPosition(summaryBox)&Node.DOCUMENT_POSITION_PRECEDING))summaryBox.parentNode.insertBefore(link,summaryBox);
+    const step5=document.querySelector('[data-step="5"]'),link=$('export-link'),player=$('result-player');
+    // The player and the primary download button sit together: the summary
+    // card is taller than a laptop viewport, so a button above it can end up
+    // out of sight while the visitor is looking at the player.
+    if(step5&&link&&player&&step5.contains(player)&&player.parentNode===link.parentNode&&link.previousElementSibling!==player)
+      player.parentNode.insertBefore(link,player.nextSibling);
     if(step5&&!step5.querySelector('.support-inline')){
       const note=document.createElement('p');note.className='work-hint support-inline';
       note.innerHTML='Free to use? <a href="/account#support-project" target="_blank" rel="noopener" data-support-link>Optional: support this project — US$3</a>. It unlocks nothing; the converter stays free.';
@@ -584,13 +588,16 @@
     arrangeCompleteStep();
     requestAnimationFrame(()=>{const link=$('export-link');if(!link||link.hidden)return;const r=link.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)link.scrollIntoView({block:'center'});});
   }
-  $('export-link').addEventListener('click',event=>{
-    if(!lastOutput){event.preventDefault();__track('tool_blocked',{step:'export',reason:'no_result'});return;}
-    event.preventDefault();
+  function saveDownload(manual){
+    if(!lastOutput){__track('tool_blocked',{step:'export',reason:'no_result'});return;}
     const share={step:'export',origin:bookOrigin,format:readyFormat==='m4b'?'m4b':'mp3',files:['zip','podcast'].includes(readyFormat)?'multi':'single'};
     __track('export_started',share);
-    try{const link=document.createElement('a');link.href=$('export-link').href;link.download=fileStem()+'.'+lastOutput.extension;link.click();__track('export_completed',share);setTimeout(supportPrompt,800);}
+    try{const link=document.createElement('a');link.href=$('export-link').href;link.download=fileStem()+'.'+lastOutput.extension;link.click();__track('export_completed',share);if(manual)setTimeout(supportPrompt,800);}
     catch(e){__track('export_failed',{...share,reason:reasonOf(e)});}
+  }
+  $('export-link').addEventListener('click',event=>{
+    event.preventDefault();
+    saveDownload(true);
   });
   // Optional support prompt: once per page life, only after the visitor has saved a download.
   let supportShown=false;

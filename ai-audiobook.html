@@ -22,7 +22,7 @@
 <link rel='stylesheet' href='/site.css?v=20261221a'>
 <link rel='stylesheet' href='/upload-modes.css?v=20261221a'>
 <link rel='stylesheet' href='/generation-progress.css?v=20261221a'>
-<link rel='stylesheet' href='/workbench.css?v=20261221a'>
+<link rel='stylesheet' href='/workbench.css?v=20261230i'>
 <link rel='stylesheet' href='/dialogue.css?v=86dd24e91a08'>
 <link rel='stylesheet' href='/page-layout.css?v=28f091b13bdf'>
 <link rel='stylesheet' href='/guest-message.css?v=20261222a'>
@@ -235,8 +235,9 @@ window.siteConfig.analyticsTags = {
     </section>
     <section data-step='5' hidden aria-labelledby='complete-title'>
       <div class='complete-icon' aria-hidden='true'>✓</div><h2 id='complete-title' tabindex='-1'>Your audiobook is ready</h2><div id='result-summary' class='work-summary' data-clarity-mask='true'></div><p id='result-player-label' class='work-hint' hidden></p><audio id='result-player' data-clarity-mask='true' controls aria-labelledby='result-player-label' hidden></audio>
-      <a id='export-link' data-clarity-mask='true' class='button result-download' hidden download>Download audiobook</a><button id='result-review' class='secondary'>Download reviewed text (.ABM)</button>
+      <a id='export-link' data-clarity-mask='true' class='button result-download' hidden download>Download audiobook</a>
       <p class='work-hint'>Save your download before closing this page. No server copy or email delivery is created.</p>
+      <p class='work-hint result-review-hint'>Only need the text? <button id='result-review' class='text-button' type='button'>Download reviewed text (.ABM)</button> — chapter text for proofreading, not audio.</p>
       <div class='work-footer'><button id='other-chapters' class='secondary'>Choose other chapters</button><button id='new-book'>Open another book →</button></div>
     </section>
     <div class='work-status'><p id='file-name' data-clarity-mask='true' hidden></p><p id='status' data-clarity-mask='true' role='status' aria-live='polite'></p></div>
@@ -277,13 +278,13 @@ window.siteConfig.analyticsTags = {
 <script defer src='/generation-checkpoints.js?v=c051a43e506b'></script>
 <script defer src='/narration-math.js?v=c50879855929'></script>
 <script defer src='/book-import.js?v=20261223a'></script>
-<script defer src='/audio-packaging.js?v=20261230h'></script>
-<script defer src='/workbench-progress.js?v=251533da6d36'></script>
+<script defer src='/audio-packaging.js?v=20261230i'></script>
+<script defer src='/workbench-progress.js?v=20261230i'></script>
 <script defer src='/dialogue-rules.js?v=9fb771fb776f'></script>
 <script defer src='/narration-modes.js?v=20261223e'></script>
 <script defer src='/cloud-speech.js?v=20261230f'></script>
 <script defer src='/cloud-voice.js?v=20261230d'></script>
-<script defer src='/workbench.js?v=20261230h'></script>
+<script defer src='/workbench.js?v=20261230i'></script>
 <script defer src='/dialogue-controls.js?v=20261223a'></script>
 <script defer src='/cast-script.js?v=e67d123d71b0'></script>
 <script defer src='/cast-handoff.js?v=4dbf52316796'></script>
