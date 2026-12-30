@@ -18,18 +18,15 @@
   function sync() {
     if (!toggle) return;
     const cloud = cloudOn();
-    if (cloud && toggle.checked) {
-      toggle.checked = false;
-      toggle.dispatchEvent(new Event('change', {bubbles: true}));
+    toggle.disabled = busy;
+    if (hint) {
+      hint.textContent = cloud && toggle.checked
+        ? 'Cloud dialogue uses the narrator plus the male and female voices under Cloud voice settings. Automatic assignments may be incorrect; try a reading preview first.'
+        : defaultHint;
     }
-    toggle.disabled = cloud || busy;
-    if (cloud && !busy) {
-      if (hint) hint.textContent = 'Cloud narration uses one voice. Turn off “Use a cloud voice” to use narrator + male/female dialogue.';
-    } else if (hint) {
-      hint.textContent = defaultHint;
-    }
+    window.AudiobookCloud?.syncRoles?.();
     if (!note) return;
-    note.hidden = !toggle.checked || cloud;
+    note.hidden = !toggle.checked;
     note.replaceChildren();
     if (note.hidden) return;
     const engine = $('narration-mode')?.value === 'enhanced' ? 'enhanced' : 'fast';
@@ -37,19 +34,30 @@
     const voices = window.AudiobookDialogue.voices(engine, narrator);
     note.style.cssText = 'margin:8px 0 0;padding:8px 10px;border:1px solid #b9c7b4;border-left:3px solid #2f5d43;border-radius:8px;background:#f4f8f0;color:#24352b;font-size:.86rem;line-height:1.45;';
     const strong = document.createElement('strong');
-    strong.textContent = 'Voices for ' + window.AudiobookModes.label(engine) + ': ';
-    note.append(strong);
-    const parts = [
+    let title = 'Voices for ' + window.AudiobookModes.label(engine) + ': ';
+    let parts = [
       ['Narrator', voices.Narrator],
       ['Male dialogue', voices['Male dialogue']],
       ['Female dialogue', voices['Female dialogue']],
     ];
-    parts.forEach(([role, id], index) => {
+    if (cloud) {
+      const labels = window.AudiobookCloud?.roleLabels?.();
+      if (!labels) { note.hidden = true; note.replaceChildren(); return; }
+      title = 'Cloud voices: ';
+      parts = [
+        ['Narrator', labels.Narrator],
+        ['Male dialogue', labels['Male dialogue']],
+        ['Female dialogue', labels['Female dialogue']],
+      ];
+    }
+    strong.textContent = title;
+    note.append(strong);
+    parts.forEach(([role, value], index) => {
       if (index) note.append(document.createTextNode(' · '));
       note.append(document.createTextNode(role + ': '));
       const b = document.createElement('span');
       b.style.fontWeight = '650';
-      b.textContent = label(id);
+      b.textContent = cloud ? value : label(value);
       note.append(b);
     });
     note.append(document.createTextNode('. Unclear lines stay with the narrator. Automatic assignments can be wrong.'));

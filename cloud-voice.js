@@ -8,6 +8,8 @@
   const $ = id => document.getElementById(id);
   const say = text => { const el = $('cloud-voice-status'); if (el) el.textContent = text; };
   let catalog = null, loading = null;
+  let rolesBuilt = false, roleWanted = null, unlocked = false;
+  const FREE_LIMIT = 5000;
 
   const use = () => Boolean($('cloud-voice-use')?.checked);
   const voice = () => ($('cloud-narrator')?.value || '').trim();
@@ -28,11 +30,116 @@
     return loose ? loose.locale : '';
   }
 
+  function localeList() {
+    const language = $('cloud-language');
+    if (!language || !catalog) return [];
+    return catalog.filter(entry => entry.locale === language.value).sort((a, b) => speaker(a).localeCompare(speaker(b)));
+  }
+
+  // Cloud dialogue roles reuse the narrator chosen above plus one male and one
+  // female cloud voice from the same language. Some languages only ship one
+  // voice; the roles then fall back to that voice and the note says so.
+  function buildRoles() {
+    if (rolesBuilt || $('cloud-roles')) return;
+    const grid = $('cloud-language')?.closest('.audio-grid, .work-settings');
+    if (!grid) return;
+    const wrap = document.createElement('div');
+    wrap.className = grid.className;
+    wrap.id = 'cloud-roles';
+    wrap.hidden = true;
+    for (const [id, title] of [['cloud-male', 'Male dialogue voice'], ['cloud-female', 'Female dialogue voice']]) {
+      const box = document.createElement('div');
+      const label = document.createElement('label');
+      label.htmlFor = id;
+      label.textContent = title;
+      const select = document.createElement('select');
+      select.id = id;
+      select.disabled = true;
+      box.append(label, select);
+      wrap.append(box);
+    }
+    const note = document.createElement('p');
+    note.id = 'cloud-roles-note';
+    note.className = 'work-hint';
+    note.hidden = true;
+    grid.after(wrap, note);
+    for (const id of ['cloud-male', 'cloud-female']) $(id).addEventListener('change', () => {
+      $(id).dispatchEvent(new CustomEvent('cloud-voice-change', { bubbles: true }));
+    });
+    rolesBuilt = true;
+  }
+
+  function populateRoles() {
+    buildRoles();
+    const language = $('cloud-language'), narratorEl = $('cloud-narrator');
+    const male = $('cloud-male'), female = $('cloud-female');
+    if (!language || !narratorEl || !male || !female || !catalog) return;
+    const list = localeList();
+    if (!list.length) return;
+    const narrator = list.some(entry => entry.id === narratorEl.value) ? narratorEl.value : list[0].id;
+    const wanted = roleWanted;
+    roleWanted = null;
+    const keeps = !wanted && list.some(entry => entry.id === male.value) && list.some(entry => entry.id === female.value);
+    const options = () => list.map(entry => {
+      const option = document.createElement('option');
+      option.value = entry.id;
+      option.textContent = speaker(entry);
+      return option;
+    });
+    male.replaceChildren(...options());
+    female.replaceChildren(...options());
+    if (wanted && list.some(entry => entry.id === wanted.male) && list.some(entry => entry.id === wanted.female)) {
+      male.value = wanted.male;
+      female.value = wanted.female;
+      return;
+    }
+    if (keeps) return;
+    const pool = list.filter(entry => entry.id !== narrator);
+    const malePick = pool.find(entry => entry.gender === 'Male') || pool[0] || list[0];
+    const femalePool = pool.filter(entry => entry.id !== malePick.id);
+    const femalePick = femalePool.find(entry => entry.gender === 'Female') || pool.find(entry => entry.gender === 'Female') || femalePool[0] || list[0];
+    male.value = malePick.id;
+    female.value = femalePick.id;
+  }
+
+  function hasTwoVoices() {
+    return localeList().length > 1;
+  }
+
+  function syncRoles() {
+    buildRoles();
+    const wrap = $('cloud-roles'), note = $('cloud-roles-note');
+    const dialogue = Boolean($('dialogue-voices')?.checked);
+    const on = use() && dialogue && Boolean(catalog);
+    if (wrap) {
+      wrap.hidden = !on;
+      for (const select of wrap.querySelectorAll('select')) select.disabled = !on;
+    }
+    if (!note) return;
+    note.hidden = !on;
+    if (!on) { note.replaceChildren(); return; }
+    note.replaceChildren();
+    const two = hasTwoVoices();
+    note.append(two
+      ? 'Cloud dialogue uses the narrator above plus the male and female voices chosen here; unclear lines stay with the narrator. '
+      : 'This cloud language has only one voice, so every role uses it. ');
+    if (unlocked) {
+      note.append('Unlimited cloud narration with your Production studio unlock.');
+    } else {
+      note.append('Free cloud runs are limited to ' + FREE_LIMIT.toLocaleString() + ' characters. ');
+      const link = document.createElement('a');
+      link.href = '/production-studio';
+      link.textContent = 'Unlock unlimited';
+      link.addEventListener('click', () => { try { window.trackAudiobookEvent?.('studio_unlock_clicked', { source: 'cloud_multi_voice_note' }); } catch {} });
+      note.append(link, ' (US$9.99 one-time, also unlocks Production studio).');
+    }
+  }
+
   function fillVoices() {
     const language = $('cloud-language'), target = $('cloud-narrator');
     if (!language || !target || !catalog) return;
     const current = target.value;
-    const list = catalog.filter(entry => entry.locale === language.value).sort((a, b) => speaker(a).localeCompare(speaker(b)));
+    const list = localeList();
     target.replaceChildren(...list.map(entry => {
       const option = document.createElement('option');
       option.value = entry.id;
@@ -40,6 +147,7 @@
       return option;
     }));
     if (list.some(entry => entry.id === current)) target.value = current;
+    populateRoles();
   }
 
   function fillLanguages() {
@@ -162,11 +270,34 @@
       const el = $(id);
       if (el) el.disabled = !on || !catalog;
     }
+    syncRoles();
     if (!catalog) return;
     installSearch();
     if ($('cloud-search')) $('cloud-search').hidden = !on;
-    if (on) say('Selected text is sent through our server to Microsoft\'s speech service to make the audio. We do not store it. Local voices stay available.');
+    if (on) say('Selected text is sent through our server to Microsoft\'s speech service to make the audio. We do not store it. Local voices stay available.' + (unlocked ? '' : ' Free cloud runs are limited to ' + FREE_LIMIT.toLocaleString() + ' characters per run; local voices are unlimited.'));
     else say(summary() + ' Synthesized by Microsoft\'s speech service through our server when you switch them on.');
+  }
+
+  function roleVoices() {
+    if (!use()) return null;
+    const narrator = voice();
+    if (!narrator) return null;
+    const male = $('cloud-male')?.value || narrator;
+    const female = $('cloud-female')?.value || narrator;
+    return { Narrator: narrator, 'Male dialogue': male, 'Female dialogue': female };
+  }
+
+  function roleLabels() {
+    const chosen = roleVoices();
+    if (!chosen) return null;
+    const title = id => {
+      for (const select of [$('cloud-narrator'), $('cloud-male'), $('cloud-female')]) {
+        const option = select && [...select.options].find(item => item.value === id);
+        if (option) return option.textContent;
+      }
+      return id;
+    };
+    return { Narrator: title(chosen.Narrator), 'Male dialogue': title(chosen['Male dialogue']), 'Female dialogue': title(chosen['Female dialogue']) };
   }
 
   async function sample(text, voiceId, rate, signal) {
@@ -198,6 +329,7 @@
     });
     $('cloud-language')?.addEventListener('change', () => { fillVoices(); $('cloud-language').dispatchEvent(new CustomEvent('cloud-voice-change', { bubbles: true })); });
     $('cloud-narrator')?.addEventListener('change', () => $('cloud-narrator').dispatchEvent(new CustomEvent('cloud-voice-change', { bubbles: true })));
+    $('dialogue-voices')?.addEventListener('change', () => queueMicrotask(syncRoles));
     sync();
     if ('requestIdleCallback' in window) requestIdleCallback(() => load(), { timeout: 4000 });
     else setTimeout(() => load(), 1500);
@@ -211,6 +343,17 @@
     voice,
     load,
     sample,
+    FREE_LIMIT,
+    roleVoices,
+    roleLabels,
+    syncRoles,
+    setUnlocked: value => { unlocked = Boolean(value); sync(); },
+    setRoles: (male, female) => {
+      roleWanted = { male: male || '', female: female || '' };
+      populateRoles();
+      syncRoles();
+      try { window.dispatchEvent(new CustomEvent('cloud-voice-change')); } catch {}
+    },
     rate: speed => Math.max(-50, Math.min(100, Math.round((Number(speed) - 1) * 100))),
     label: () => {
       const option = $('cloud-narrator')?.selectedOptions?.[0];

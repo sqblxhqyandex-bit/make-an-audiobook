@@ -58,7 +58,7 @@
     const text=Array.from(input.value.trim()||sample).slice(0,320).join('');
     const failed=()=>{if(current===ticket){reset();status('Preview unavailable. Try a voice sample or continue to Audio settings.');}};
     try{
-      worker=new Worker('/narration-worker.js?v=20261230f');
+      worker=new Worker('/narration-worker.js?v=20261231a');
       button.textContent='Cancel preview';
       status('Preparing a local preview with '+name+'…');
       worker.onerror=failed;

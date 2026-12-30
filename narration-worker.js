@@ -68,8 +68,14 @@ async function cloudNarrate(passages, voiceName, speed, section, cache, advance)
   const cloud = cloudCheck();
   const parts = [];
   const rate = Math.max(-50, Math.min(100, Math.round((Number(speed) - 1) * 100)));
-  const lang = await cloud.localeFor(voiceName);
+  const locales = new Map();
+  const localeOf = async id => {
+    if (!locales.has(id)) locales.set(id, await cloud.localeFor(id));
+    return locales.get(id);
+  };
   for (const passage of passages) {
+    const roleVoice = passage.voice || voiceName;
+    const lang = await localeOf(roleVoice);
     const chunks = cloud.split(passage.text);
     let spoken = 0;
     for (const [i, chunk] of chunks.entries()) {
@@ -87,7 +93,7 @@ async function cloudNarrate(passages, voiceName, speed, section, cache, advance)
           const gap = nextCloudStart - performance.now();
           if (gap > 0) await pauseCloud(Math.ceil(gap));
           nextCloudStart = performance.now() + 2000;
-          audio = await cloud.speak(chunk, voiceName, lang, rate);
+          audio = await cloud.speak(chunk, roleVoice, lang, rate);
           if (audio.length !== 1 || !validCloudFrames(audio[0])) {
             audio = null;
             throw Object.assign(Error('empty'), {code:'empty'});
@@ -125,15 +131,37 @@ self.onmessage = async ({data}) => {
   const voice = cloud ? cloudVoice : availableVoices.has(data.voice) ? data.voice : 'af_heart';
   const speed = narrationSpeeds.has(data.speed) ? data.speed : 1;
   if (cloud && !cloudVoice) { postMessage({error:'Choose a cloud voice, or turn cloud narration off in Audio settings.'}); return; }
-  const cloudKey = 'cloud-v1:' + cloudVoice + ':' + Math.round((speed - 1) * 100);
+  const cloudRoles = cloud ? {
+    Narrator: String(data.cloudRoles?.Narrator || cloudVoice),
+    'Male dialogue': String(data.cloudRoles?.['Male dialogue'] || cloudVoice),
+    'Female dialogue': String(data.cloudRoles?.['Female dialogue'] || cloudVoice),
+  } : null;
+  const cloudKey = cloud ? 'cloud-v1:' + (data.multiVoice ? [cloudRoles.Narrator, cloudRoles['Male dialogue'], cloudRoles['Female dialogue']].join('|') : cloudVoice) + ':' + Math.round((speed - 1) * 100) : '';
   try {
-    if(data.multiVoice)postMessage({status:'Assigning experimental dialogue voices locally…'});
+    if(data.multiVoice)postMessage({status:'Assigning experimental dialogue voices'+(cloud?'':' locally')+'…'});
     const casting={dialogue:0,switched:0,narrated:0};
-    const inputs=selected.map(chapter=>{
-      let passages=chapter.passages;
-      if(!passages&&data.multiVoice){const assigned=AudiobookDialogue.cast(chapter.text,{engine,narrator:voice});passages=assigned.passages;for(const k of Object.keys(casting))casting[k]+=assigned.stats[k];}
-      return(passages??[{text:chapter.text,voice}]).map(p=>({text:p.text,voice:availableVoices.has(p.voice)?p.voice:voice}));
-    });
+    let inputs;
+    if (cloud) {
+      inputs = selected.map(chapter => {
+        let passages = chapter.passages;
+        if (!passages && data.multiVoice) {
+          const detected = AudiobookDialogue.detect(chapter.text);
+          const dialogue = detected.filter(p => p.dialogue);
+          const switched = dialogue.filter(p => p.voiceType !== 'Narrator');
+          casting.dialogue += dialogue.length;
+          casting.switched += switched.length;
+          casting.narrated += dialogue.length - switched.length;
+          passages = detected.map(p => ({text: p.text, voice: cloudRoles[p.voiceType] || cloudRoles.Narrator}));
+        }
+        return (passages ?? [{text: chapter.text, voice: cloudRoles.Narrator}]).map(p => ({text: p.text, voice: p.voice || cloudRoles.Narrator}));
+      });
+    } else {
+      inputs = selected.map(chapter => {
+        let passages=chapter.passages;
+        if(!passages&&data.multiVoice){const assigned=AudiobookDialogue.cast(chapter.text,{engine,narrator:voice});passages=assigned.passages;for(const k of Object.keys(casting))casting[k]+=assigned.stats[k];}
+        return(passages??[{text:chapter.text,voice}]).map(p=>({text:p.text,voice:availableVoices.has(p.voice)?p.voice:voice}));
+      });
+    }
     if(data.multiVoice)postMessage({casting});
     const lengths = inputs.map(passages => passages.reduce((sum,p) => sum + p.text.length, 0));
     const totalChars = lengths.reduce((a,b) => a+b, 0);
@@ -163,7 +191,7 @@ self.onmessage = async ({data}) => {
         progress('generating', index);
       } else if (engine === 'cloud') {
         synthesisStarted ??= performance.now();
-        postMessage({status: 'Generating section ' + (index + 1) + ' of ' + selected.length + ' with the free cloud voice…'});
+        postMessage({status: 'Generating section ' + (index + 1) + ' of ' + selected.length + (data.multiVoice ? ' with the free cloud voices…' : ' with the free cloud voice…')});
         progress('generating', index);
         const fragments = [];
         const parts = await cloudNarrate(passages, cloudVoice, speed, index + 1, {key, fragments, enabled:()=>cacheAvailable, error:cacheError}, (advanced, reused) => {
