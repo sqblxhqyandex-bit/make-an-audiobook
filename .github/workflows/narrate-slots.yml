@@ -1,0 +1,26 @@
+name: Verify and add narration slots
+on:
+  push:
+    branches: [ops/narrate-slots-77acd8a]
+permissions:
+  contents: read
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 77acd8a5469b2f0ab6ae0339c855c1758072da1d
+      - name: Check 0007, apply only 0008 and verify columns
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          d1=(npx --yes wrangler@4.171.1 d1 execute audiobook-accounts-production --remote --config server-source/wrangler.d1.jsonc)
+          "${d1[@]}" --command "SELECT day,requests,characters FROM narrate_daily LIMIT 0"
+          "${d1[@]}" --file server-source/migrations/0008_narrate_slots.sql
+          "${d1[@]}" --command "SELECT id,started,finished,outcome FROM narrate_slots LIMIT 0"
