@@ -46,6 +46,13 @@
       return value.audio;
     },
     async put(key, audio) { await operation('readwrite', store => store.put({key, audio, updatedAt: Date.now()})); },
+    async finishChapter(key, audio, fragments) {
+      // Atomic replacement keeps recoverable chunks if the final write fails.
+      await operation('readwrite', store => {
+        for (const fragment of fragments) store.delete(fragment);
+        return store.put({key, audio, updatedAt:Date.now()});
+      });
+    },
     async clear() { await operation('readwrite', store => store.clear()); },
     async prune() {
       const db = await open();

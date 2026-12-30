@@ -364,7 +364,7 @@
   async function synthesize(items,onMessage,cancelId){
     const cloud=cloudOn();
     if(cloud && !cloudVoiceId() && !(await ensureCloudVoice()))throw cloudFailure('failed');
-    worker??=new Worker('/narration-worker.js?v=20261230d');
+    worker??=new Worker('/narration-worker.js?v=20261230f');
     const current=worker;
     return new Promise((resolve,reject)=>{
       let settled=false;
@@ -378,7 +378,17 @@
       current.onmessage=({data})=>{
         if(settled || current!==worker)return;
         if(data.error){
-          if(cloud){finish(cloudFailure(data.error));return;}
+          if(cloud && data.packaging){
+            const failure=Error('Could not package the audio. Try exporting fewer chapters at a time.');
+            failure.failureStep='export';
+            finish(failure);return;
+          }
+          if(cloud && data.position){
+            const failure=cloudFailure(data.error);
+            const {section,segment,count}=data.position;
+            failure.message='Section '+section+' of '+items.length+', part '+segment+' of '+count+'. '+failure.message;
+            finish(failure);return;
+          }
           const failure=Error(typeof data.error==='string'?data.error:'Local narration could not finish.');
           if(data.workerCode)failure.workerCode=String(data.workerCode);
           if(data.workerStep)failure.failureStep=String(data.workerStep);

@@ -37,11 +37,12 @@
       var pattern = /[.!?\u3002\uFF01\uFF1F\u2026\uFF1B;]\s?/g;
       while ((match = pattern.exec(rest))) {
         if (match.index < 160) continue;
-        if (match.index > CHUNK) break;
+        if (match.index + match[0].length > CHUNK) break;
         cut = match.index + match[0].length;
       }
       if (cut < 0) cut = rest.lastIndexOf(' ', CHUNK);
       if (cut < 0) cut = CHUNK;
+      if (/[\uD800-\uDBFF]/.test(rest[cut - 1])) cut--;
       out.push(rest.slice(0, cut).trim());
       rest = rest.slice(cut).trim();
     }
@@ -91,7 +92,11 @@
           if (response.status === 429) code = 'limited';
           else if (response.status === 503) code = 'unavailable';
           else if (!code) code = response.status === 413 ? 'size' : response.status >= 500 ? 'failed' : 'invalid';
-          throw coded(code);
+          var error = coded(code);
+          error.status = response.status;
+          var wait = response.headers?.get('Retry-After');
+          if (wait) error.retryMs = /^\d+$/.test(wait) ? Number(wait) * 1000 : Date.parse(wait) - Date.now();
+          throw error;
         });
       }).then(resolve, function (error) {
         if (error && error.name === 'AbortError') { reject(error); return; }

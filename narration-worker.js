@@ -1,7 +1,7 @@
 importScripts('/dialogue-rules.js?v=9fb771fb776f');
 importScripts('/failure-reasons.js?v=20261215a');
-importScripts('/model-delivery.js?v=20261223c', '/generation-checkpoints.js?v=c051a43e506b');
-importScripts('/cloud-speech.js?v=20261230d');
+importScripts('/model-delivery.js?v=20261223c', '/generation-checkpoints.js?v=20261230g');
+importScripts('/cloud-speech.js?v=20261230f');
 let model;
 let failureStep = 'init';
 const fastVoices=new Set(['af_heart','am_puck','bf_isabella','bm_fable']);
@@ -31,7 +31,40 @@ function cloudCheck() {
   if (!self.AudiobookCloudSpeech) throw Error('The free cloud voice did not load. Reload the page and try again.');
   return self.AudiobookCloudSpeech;
 }
-async function cloudNarrate(passages, voiceName, speed, advance) {
+// Per generation worker, including chapter boundaries. Never parallelize passages.
+let nextCloudStart = 0;
+const pauseCloud = ms => new Promise(resolve => setTimeout(resolve, ms));
+function retryDelay(error, attempt) {
+  if (attempt >= 2 || error.name === 'AbortError') return 0;
+  const {status, code, retryMs} = error;
+  if (status === 429) {
+    // Only retry a temporary quota with an explicit, bounded server delay.
+    return attempt === 0 && retryMs > 0 && retryMs <= 120000 ? Math.max(60000, retryMs) : 0;
+  }
+  if (status && status < 500) return 0;
+  const temporary = ['network','connect_timeout','connect_closed','stream_error','stream_closed','response_timeout','timeout','empty'];
+  // The upstream already retries connect_error. Never retry explicit blocks.
+  if (!temporary.includes(code) && !(code === 'failed' && [500,502,504].includes(status))) return 0;
+  if (retryMs !== undefined && !(retryMs >= 0 && retryMs <= 120000)) return 0;
+  return Math.max(retryMs || 0, attempt ? 15000 : 5000);
+}
+// Validate the relay's fixed MPEG-2 Layer III 24 kHz 48 kbps stream.
+function validCloudFrames(bytes) {
+  let offset = 0;
+  if (bytes[0] === 73 && bytes[1] === 68 && bytes[2] === 51) {
+    if (bytes.length < 10 || bytes.slice(6,10).some(b => b > 127)) return false;
+    offset = 10 + bytes.slice(6,10).reduce((n,b) => n * 128 + b,0);
+  }
+  let frames = 0;
+  while (offset < bytes.length) {
+    if (bytes[offset] !== 255 || (bytes[offset+1] & 254) !== 242 ||
+        (bytes[offset+2] & 252) !== 100) return false;
+    offset += 144 + ((bytes[offset+2] >> 1) & 1);
+    frames++;
+  }
+  return frames >= 2 && offset === bytes.length;
+}
+async function cloudNarrate(passages, voiceName, speed, section, cache, advance) {
   const cloud = cloudCheck();
   const parts = [];
   const rate = Math.max(-50, Math.min(100, Math.round((Number(speed) - 1) * 100)));
@@ -39,16 +72,44 @@ async function cloudNarrate(passages, voiceName, speed, advance) {
   for (const passage of passages) {
     const chunks = cloud.split(passage.text);
     let spoken = 0;
-    for (const chunk of chunks) {
+    for (const [i, chunk] of chunks.entries()) {
       let audio;
-      try {
-        audio = await cloud.speak(chunk, voiceName, lang, rate);
-      } catch (error) {
-        throw Error(cloud.messageFor(error));
+      const position = {section, segment:i + 1, count:chunks.length};
+      const fragment = 'fragment-v1:' + cache.key + ':' + cache.fragments.length;
+      cache.fragments.push(fragment);
+      if (cache.enabled()) try {
+        const saved = await AudiobookCheckpoints.get(fragment);
+        if (saved && validCloudFrames(new Uint8Array(await saved.arrayBuffer()))) audio = [saved];
+      } catch { cache.error(); }
+      const reused = Boolean(audio);
+      for (let attempt = 0; !audio; attempt++) {
+        try {
+          const gap = nextCloudStart - performance.now();
+          if (gap > 0) await pauseCloud(Math.ceil(gap));
+          nextCloudStart = performance.now() + 2000;
+          audio = await cloud.speak(chunk, voiceName, lang, rate);
+          if (audio.length !== 1 || !validCloudFrames(audio[0])) {
+            audio = null;
+            throw Object.assign(Error('empty'), {code:'empty'});
+          }
+          break;
+        } catch (error) {
+          const delay = retryDelay(error, attempt);
+          if (!delay) {
+            throw Object.assign(Error(cloud.messageFor(error)), {position});
+          }
+          postMessage({status:'Waiting ' + Math.ceil(delay / 1000) + 's before retrying section ' + section + ', part ' + (i + 1) + ' of ' + chunks.length + '…'});
+          await pauseCloud(delay);
+          postMessage({status:'Generating section ' + section + '…'});
+        }
       }
+      if (!reused && cache.enabled()) try {
+        await AudiobookCheckpoints.put(fragment, new Blob(audio, {type:'audio/mpeg'}));
+      } catch { cache.error(); }
+      if (reused) postMessage({status:'Reusing saved part ' + (i+1) + ' of section ' + section + '…'});
       for (const part of audio) parts.push(part);
       spoken += chunk.length;
-      advance(chunk.length);
+      advance(chunk.length, reused);
     }
     if (passage.text.length > spoken) advance(passage.text.length - spoken);
   }
@@ -56,6 +117,7 @@ async function cloudNarrate(passages, voiceName, speed, advance) {
   return parts;
 }
 self.onmessage = async ({data}) => {
+  failureStep = 'init';
   const cloud = data.engine === 'cloud';
   const engine = cloud ? 'cloud' : data.engine === 'enhanced' ? 'enhanced' : 'fast',availableVoices=engine==='fast'?fastVoices:englishVoices;
   const cloudVoice = cloud ? String(data.cloudVoice || '') : '';
@@ -90,6 +152,7 @@ self.onmessage = async ({data}) => {
     const tracks = [];
     let library;
     for (const [index, chapter] of selected.entries()) {
+      if (cloud) failureStep='worker';
       const passages = inputs[index];
       const key = await AudiobookCheckpoints.key(passages, speed, engine==='cloud'?cloudKey:engine==='fast'?"paradee-1.3-b569f5e-f68ed875-e2m9b15f691cec3-spellophone0.2.1-ed86c28d848c-8a8e35e21895-mp3-v1":undefined);
       let audioBlob;
@@ -102,12 +165,13 @@ self.onmessage = async ({data}) => {
         synthesisStarted ??= performance.now();
         postMessage({status: 'Generating section ' + (index + 1) + ' of ' + selected.length + ' with the free cloud voice…'});
         progress('generating', index);
-        const parts = await cloudNarrate(passages, cloudVoice, speed, advanced => {
-          completedChars += advanced; newChars += advanced; segments++;
+        const fragments = [];
+        const parts = await cloudNarrate(passages, cloudVoice, speed, index + 1, {key, fragments, enabled:()=>cacheAvailable, error:cacheError}, (advanced, reused) => {
+          completedChars += advanced; if (!reused) newChars += advanced; segments++;
           progress('generating', index);
         });
         audioBlob = new Blob(parts, {type:'audio/mpeg'});
-        if (cacheAvailable) try { await AudiobookCheckpoints.put(key,audioBlob); } catch { cacheError(); }
+        if (cacheAvailable) try { await AudiobookCheckpoints.finishChapter(key,audioBlob,fragments); } catch { cacheError(); }
         completedSections++;
         postMessage({checkpoint:{available:cacheAvailable,completedSections,reusedSections}});
         progress('generating',index);
@@ -161,6 +225,7 @@ self.onmessage = async ({data}) => {
         progress('generating',index);
       }
       const file = String(index+1).padStart(3,'0') + '.mp3';
+      if (cloud) failureStep='export';
       zip.file(file,await audioBlob.arrayBuffer()); tracks.push({file,title:chapter.title});
     }
     zip.file('chapters.json',JSON.stringify(tracks,null,2)+'\n');
@@ -186,6 +251,6 @@ self.onmessage = async ({data}) => {
       else if(failureStep==='model_download'||/download|failed to fetch|networkerror|load failed|unavailable|checksum|timed out|timeout/.test(message))reason='model_download_failed';
       else reason='worker_error';
     }
-    postMessage({error:error&&error.message?error.message:'Generation failed.',workerCode:reason,workerStep:step});
+    postMessage({error:error&&error.message?error.message:'Generation failed.',workerCode:reason,workerStep:step,position:error?.position,packaging:failureStep==='export'});
   }
 };

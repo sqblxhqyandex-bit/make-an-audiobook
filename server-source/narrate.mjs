@@ -56,11 +56,30 @@ function limit(value, fallback) {
   return Number.isFinite(number) && number > 0 ? number : fallback;
 }
 
+// Single atomic admission across isolates. Orphaned slots expire after 3 minutes.
+// SQLite's clock avoids disagreements between regions. Purge on the next request.
+async function reserveNarrationSlot(db, id) {
+  const results = await db.batch([
+    db.prepare("DELETE FROM narrate_slots WHERE started <= unixepoch()-300"),
+    db.prepare(`INSERT INTO narrate_slots(id, started)
+      SELECT ?, unixepoch() FROM (SELECT count(*) AS active FROM narrate_slots
+      WHERE finished IS NULL AND started > unixepoch()-180) WHERE active < 4
+         AND (SELECT count(*) FROM narrate_slots WHERE started > unixepoch()-60) < 60
+         AND (SELECT count(*) FROM narrate_slots WHERE outcome='error' AND finished > unixepoch()-60) < 5
+         AND (SELECT count(*) FROM narrate_slots WHERE outcome='blocked' AND finished > unixepoch()-120) = 0
+      RETURNING id`).bind(id)
+  ]);
+  return results[1].results.length === 1;
+}
+async function finishNarrationSlot(db, id, outcome) {
+  await db.prepare("UPDATE narrate_slots SET finished=unixepoch(), outcome=? WHERE id=?").bind(outcome,id).run();
+}
 async function reserveDaily(env, characters) {
-  if (!env.ACCOUNTS_DB) return true;
+  if (!env.ACCOUNTS_DB) return null;
   const day = new Date().toISOString().slice(0, 10);
   const requestCap = limit(env.NARRATE_DAILY_REQUESTS, DAILY_REQUESTS);
   const charCap = limit(env.NARRATE_DAILY_CHARS, DAILY_CHARS);
+  if (characters > charCap) return false;
   try {
     const row = await env.ACCOUNTS_DB.prepare(
       'INSERT INTO narrate_daily (day, requests, characters) VALUES (?, 1, ?) ' +
@@ -69,10 +88,8 @@ async function reserveDaily(env, characters) {
     ).bind(day, characters, requestCap, charCap).first();
     return Boolean(row);
   } catch (error) {
-    // Never let a quota bookkeeping failure break narration; the per-isolate
-    // window above still applies.
     console.error('narrate daily quota unavailable', error);
-    return true;
+    return null;
   }
 }
 
@@ -120,26 +137,45 @@ export async function handleNarrateRequest(request, env) {
     windowStart = now;
     windowCount = 0;
   }
-  if (windowCount >= WINDOW_REQUESTS || inFlight >= MAX_IN_FLIGHT) return fail(429, 'limited');
+  if (windowCount >= WINDOW_REQUESTS || inFlight >= MAX_IN_FLIGHT) return Response.json({error: "limited"}, {status: 429, headers: {...baseHeaders, "Retry-After": "60"}});
   windowCount += 1;
   inFlight += 1;
+  let slot, outcome = 'skipped';
   try {
-    if (!(await reserveDaily(env, characters))) return fail(429, 'limited');
+    if (!env.ACCOUNTS_DB) return fail(503, 'unavailable');
+    const id = crypto.randomUUID();
+    if (!await reserveNarrationSlot(env.ACCOUNTS_DB, id)) {
+      return Response.json({error:'limited'}, {status:429, headers:{...baseHeaders,'Retry-After':'60'}});
+    }
+    slot = id;
+    const allowed = await reserveDaily(env, characters);
+    if (allowed === null) return fail(503, 'unavailable');
+    if (!allowed) return fail(429, 'limited');
     const speech = self.AudiobookCloudSpeech;
     if (!speech || typeof speech.speak !== 'function') return fail(503, 'unavailable');
     let parts;
+    outcome = 'error';
     try {
       parts = await speech.speak(text, voice, locale, rate, request.signal);
     } catch (error) {
       const code = String((error && (error.code || error.message)) || '');
+      if (code === 'blocked') outcome = 'blocked';
+      if (code === 'canceled' || error?.name === 'AbortError') outcome = 'skipped';
       if (code === 'canceled' || (error && error.name === 'AbortError')) return fail(499, 'canceled');
       return fail(502, /^[a-z_]{2,32}$/.test(code) ? code : 'failed');
     }
     if (!Array.isArray(parts) || !parts.length) return fail(502, 'empty');
     const audio = new Blob(parts, {type: 'audio/mpeg'});
     if (audio.size < 256) return fail(502, 'empty');
+    outcome = 'ok';
     return new Response(audio, {headers: {...baseHeaders, 'Content-Type': 'audio/mpeg'}});
+  } catch {
+    console.error('Narration admission or processing unavailable');
+    return fail(503, 'unavailable');
   } finally {
     inFlight -= 1;
+    if (slot) try { await finishNarrationSlot(env.ACCOUNTS_DB, slot, outcome); }
+    catch { console.error('Narration slot release failed'); }
+    if (outcome === 'error' || outcome === 'blocked') console.warn('Narration upstream', outcome);
   }
 }
