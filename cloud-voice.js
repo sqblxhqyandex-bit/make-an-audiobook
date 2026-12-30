@@ -123,16 +123,7 @@
     note.append(two
       ? 'Cloud dialogue uses the narrator above plus the male and female voices chosen here; unclear lines stay with the narrator. '
       : 'This cloud language has only one voice, so every role uses it. ');
-    if (unlocked) {
-      note.append('Unlimited cloud narration with your Production studio unlock.');
-    } else {
-      note.append('Free cloud runs are limited to ' + FREE_LIMIT.toLocaleString() + ' characters. ');
-      const link = document.createElement('a');
-      link.href = '/production-studio';
-      link.textContent = 'Unlock unlimited';
-      link.addEventListener('click', () => { try { window.trackAudiobookEvent?.('studio_unlock_clicked', { source: 'cloud_multi_voice_note' }); } catch {} });
-      note.append(link, ' (US$9.99 one-time, also unlocks Production studio).');
-    }
+    note.append('Cloud multi-voice is limited to short runs of up to ' + FREE_LIMIT.toLocaleString() + ' characters for now, for every account, while we test rate limits. Local voices stay free and unlimited.');
   }
 
   function fillVoices() {
@@ -274,7 +265,7 @@
     if (!catalog) return;
     installSearch();
     if ($('cloud-search')) $('cloud-search').hidden = !on;
-    if (on) say('Selected text is sent through our server to Microsoft\'s speech service to make the audio. We do not store it. Local voices stay available.' + (unlocked ? '' : ' Free cloud runs are limited to ' + FREE_LIMIT.toLocaleString() + ' characters per run; local voices are unlimited.'));
+    if (on) say('Selected text is sent through our server to Microsoft\'s speech service to make the audio. We do not store it. Local voices stay available.' + (unlocked ? ' Single-voice cloud narration is unlimited with your Production studio unlock; cloud multi-voice stays capped at ' + FREE_LIMIT.toLocaleString() + ' characters per run while we test rate limits.' : ' Free cloud runs are limited to ' + FREE_LIMIT.toLocaleString() + ' characters per run; local voices are unlimited.'));
     else say(summary() + ' Synthesized by Microsoft\'s speech service through our server when you switch them on.');
   }
 

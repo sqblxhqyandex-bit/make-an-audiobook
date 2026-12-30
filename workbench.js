@@ -129,12 +129,16 @@
   }
   const cloudRunCapped=()=>cloudOn();
   const selectionChars=items=>{let total=0;for(const item of items)total+=Array.from(item.text).length;return total;};
-  function showCloudMultiLimit(chars){
+  function showCloudLimit(chars,multi){
     const status=$('export-status');
-    status.replaceChildren(document.createTextNode('Cloud narration is free for up to '+cloudMultiFreeLimit.toLocaleString()+' characters per run. This selection has '+chars.toLocaleString()+' characters. Use a local voice for longer books (free and unlimited), or unlock unlimited cloud narration with Production studio (US$9.99 one-time, unlimited books). '));
-    const link=document.createElement('a');link.href='/production-studio';link.textContent='Unlock unlimited →';
-    link.addEventListener('click',()=>__track('studio_unlock_clicked',{source:'cloud_free_limit'}));
-    status.append(link);
+    if(multi){
+      status.replaceChildren(document.createTextNode('Cloud multi-voice is limited to short runs of up to '+cloudMultiFreeLimit.toLocaleString()+' characters for now (for every account, while we test rate limits). This selection has '+chars.toLocaleString()+' characters. Use the single cloud voice or a local voice for longer books; local voices are free and unlimited.'));
+    }else{
+      status.replaceChildren(document.createTextNode('Cloud narration is free for up to '+cloudMultiFreeLimit.toLocaleString()+' characters per run. This selection has '+chars.toLocaleString()+' characters. Use a local voice for longer books (free and unlimited), or unlock unlimited single-voice cloud narration with Production studio (US$9.99 one-time, unlimited books). '));
+      const link=document.createElement('a');link.href='/production-studio';link.textContent='Unlock unlimited →';
+      link.addEventListener('click',()=>__track('studio_unlock_clicked',{source:'cloud_free_limit'}));
+      status.append(link);
+    }
     try{status.scrollIntoView({block:'nearest',behavior:'smooth'});}catch{}
   }
   const selectedVoices={fast:'af_heart',enhanced:'af_heart'};let previousMode='fast';
@@ -631,14 +635,17 @@
     if(busy||limitChecking)return;let items;try{items=effective();validatePodcast();if(!items.length)throw Error('Select readable text first.');}catch(e){setStatus(e.message);__track('tool_blocked',{step:'generate',origin:bookOrigin,reason:reasonOf(e)});return;}
     const reuse=Boolean(narrationArchive);
     if(!reuse && cloudRunCapped()){
-      limitChecking=true;
+      const multi=Boolean($('dialogue-voices')?.checked);
       let unlocked=false;
-      try{unlocked=await entitlement();}finally{limitChecking=false;}
-      if(busy)return;
+      if(!multi){
+        limitChecking=true;
+        try{unlocked=await entitlement();}finally{limitChecking=false;}
+        if(busy)return;
+      }
       const chars=selectionChars(items);
-      if(!unlocked && chars>cloudMultiFreeLimit){
-        showCloudMultiLimit(chars);
-        __track('tool_blocked',{step:'generate',origin:bookOrigin,reason:'cloud_free_limit',chars});
+      if(chars>cloudMultiFreeLimit && (multi || !unlocked)){
+        showCloudLimit(chars,multi);
+        __track('tool_blocked',{step:'generate',origin:bookOrigin,reason:multi?'cloud_multi_voice_cap':'cloud_free_limit',chars,unlocked:multi?false:unlocked});
         return;
       }
     }
