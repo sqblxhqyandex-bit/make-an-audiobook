@@ -38,7 +38,7 @@
       const valid=b[pos]===255 && (b[pos+1]&230)===226 && version!==1 && rates[index];
       return valid?(b.length-pos)*8/(rates[index]*1000):b.length/12000;
     };
-    let total=0;const blobs=[],parts=[];let encoder,media,output,source,offset=0;
+    let total=0;let preview;const parts=[];let encoder,media,output,source,offset=0;
     const check=()=>{if(canceled())throw new DOMException('Canceled','AbortError');};
     try{
       // A single-chapter MP3 needs no decode/re-encode pass: returning the
@@ -65,7 +65,8 @@
       }
       for(const [i,t]of tracks.entries()){
         check();onProgress('Preparing '+(i+1)+' of '+tracks.length+' audio files…');
-        const bytes=await zip.file(t.file).async('arraybuffer'),blob=new Blob([bytes],{type:'audio/mpeg'});blobs.push(blob);
+        const bytes=await zip.file(t.file).async('arraybuffer');
+        if(!i&&!encoder&&!source)preview=new Blob([bytes],{type:'audio/mpeg'});
         let audio=null;
         if(encoder||source){audio=await ctx().decodeAudioData(bytes.slice(0));t.duration=audio.duration;}else{t.duration=mp3Seconds(bytes);}
         t.bytes=bytes.byteLength;total+=t.duration;
@@ -82,7 +83,7 @@
         zip.file('podcast.xml',`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>${escape(book.title)}</title><link>${escape(folder)}</link><description>${escape(book.title)} — personal audiobook feed</description><language>en</language><itunes:author>${escape(book.author)}</itunes:author>${items}</channel></rss>`);
         zip.file('PODCAST-README.txt','Upload podcast.xml and all MP3 files to '+folder+' before subscribing to '+new URL('podcast.xml',folder).href+'. This download does not host or publish a podcast. Anyone with the feed URL may access it. Only host material you have permission to distribute.');
       }
-      check();onProgress('Packaging your download…');const blob=await zip.generateAsync({type:'blob'});check();return {blob,preview:blobs[0],extension:'zip',label:format==='podcast'?'Podcast ZIP':'MP3 ZIP',duration:total};
+      check();onProgress('Packaging your download…');const blob=await zip.generateAsync({type:'blob'});check();return {blob,preview,extension:'zip',label:format==='podcast'?'Podcast ZIP':'MP3 ZIP',duration:total};
     }finally{if(context)await context.close();if(output&&output.state!=='finalized')try{await output.cancel();}catch{}}
   }
   window.AudiobookOutput={supportedM4b,podcastBase,packageAudio};

@@ -197,8 +197,13 @@
   const length = w => {const seconds = Math.ceil(w/150/speed()*60);return seconds<60 ? 'less than 1 min' : Math.ceil(seconds/60)+' min';};
   const setStatus = s => {$('status').textContent=s;};
   const fileStem = () => (book?.title || 'audiobook').replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,100) || 'audiobook';
+  // Keep only the immutable chapter archive and the current download.
+  let narrationArchive=null, readyFormat=null;
   function invalidate() {
     if (busy) return;
+    narrationArchive=null;readyFormat=null;
+    const hint=$('pending-format')?.parentElement.querySelector('.work-hint');
+    if(hint)hint.textContent='You can change formats while narration runs. Only the selected format is prepared.';
     clearRecovery();$('export-status').textContent='';
     AudiobookGeneration.invalidate();$('generate').textContent='Generate audiobook';
     if (outputUrl) URL.revokeObjectURL(outputUrl);
@@ -216,7 +221,7 @@
   }
   function go(n) {
     if (busy || importing || (n>1&&!book) || (n>2&&!selected().length) || (n===5&&!lastOutput)) {__track('tool_blocked',{step:'step-'+n,reason:busy?'busy':importing?'importing':n>1&&!book?'no_book':n>2&&!selected().length?'no_chapters':'no_result'});return;}
-    if (n===4) {try {if (!effective().length) throw Error('The selected chapters have no text with these reading options.');validatePodcast();summary($('generation-summary'));} catch(e){setStatus(e.message);__track('tool_blocked',{step:'step-4',reason:reasonOf(e)});return;}}
+    if (n===4) {syncFormats();try {if (!effective().length) throw Error('The selected chapters have no text with these reading options.');validatePodcast();summary($('generation-summary'));} catch(e){setStatus(e.message);__track('tool_blocked',{step:'step-4',reason:reasonOf(e)});return;}}
     $('voice-preview').pause();$('book-preview').pause();$('result-player').pause();$('multi-voice-example')?.pause();step=n;
     if(n!==1) document.querySelectorAll('#listening-room audio').forEach(audio=>audio.pause());
     document.querySelectorAll('[data-step]').forEach(el => {el.hidden=Number(el.dataset.step)!==n;});
@@ -236,6 +241,7 @@
     target.replaceChildren();const h=document.createElement('h3');h.textContent=book.title;target.append(h);
     const dl=document.createElement('dl');
     for (const [key,value] of [['Voice style',$('dialogue-voices').checked&&!cloudOn()?'Experimental narrator + dialogue':'Single narrator'],['Narration mode',engineLabel()],...(dialogueCastSummary()?[['Dialogue voices',dialogueCastSummary()]]:[]),['Selected chapters',selected().length+' / '+book.chapters.length],['Narrator',cloudOn()?(window.AudiobookCloud?.label?.()||'Cloud voice'):$('export-voice').selectedOptions[0].textContent],['Speed',speed()+'×'],['Format',formatName()],[actual?'Audio length':'Approximate listening length',actual || length(effective().reduce((s,c)=>s+B.words(c.text),0))]]) {
+      if(key==='Format' && !actual)continue;
       const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=key;dd.textContent=value;row.append(dt,dd);dl.append(row);
     } target.append(dl);
   }
@@ -343,10 +349,79 @@
     worker?.terminate();worker=undefined;
     invalidate();invalidatePreview();resetSample();voiceEvent('cloud-voice');
   });
-  for(const id of ['dialogue-voices','export-voice','export-speed','read-parentheses','read-brackets','output-format','podcast-base'])$(id).addEventListener('change',()=>{
+  for(const id of ['dialogue-voices','export-voice','export-speed','read-parentheses','read-brackets'])$(id).addEventListener('change',()=>{
     invalidate();invalidatePreview();resetSample();$('podcast-options').hidden=$('output-format').value!=='podcast';if(book && id==='export-speed')renderChapters();
     if(id==='export-voice'||id==='export-speed'||id==='dialogue-voices')voiceEvent(id);
   });
+  const formatPanels=[];
+  function addFormatPanel(anchor, result) {
+    const panel=document.createElement('div');
+    const id=result?'alternate-format':'pending-format';
+    panel.className='export-options';
+    panel.style.cssText='margin:16px 0;padding:16px;border-radius:12px;background:var(--line-soft,#f3f5ed);text-align:left';
+    const label=document.createElement('label');
+    label.htmlFor=id;
+    label.textContent=result?'Export another format':'Download format';
+    const select=$('output-format').cloneNode(true);
+    select.id=id;
+    select.style.cssText='width:100%;min-width:0;max-width:100%;text-overflow:ellipsis';
+    const folder=document.createElement('div');
+    const url=$('podcast-base').cloneNode();
+    url.id=id+'-folder';
+    url.style.cssText='width:100%;max-width:100%;box-sizing:border-box';
+    const folderLabel=document.createElement('label');
+    folderLabel.htmlFor=url.id;
+    folderLabel.textContent='Public HTTPS folder where you will host the podcast';
+    folder.append(folderLabel,url);
+    const hint=document.createElement('p');
+    hint.className='work-hint';
+    hint.textContent=result?'Use the same narration to prepare another download. Save the current file first.':'You can change formats while narration runs. Only the selected format is prepared.';
+    panel.append(label,select,folder,hint);
+    if(result){
+      const button=document.createElement('button');
+      button.type='button';button.className='secondary';button.id='export-another';
+      button.textContent='Prepare download';
+      const alert=document.createElement('p');alert.setAttribute('role','status');alert.className='work-hint';
+      button.onclick=()=>{
+        if(busy||!narrationArchive)return;
+        try{if(select.value==='podcast')AudiobookOutput.podcastBase(url.value)}
+        catch(e){alert.textContent=e.message;url.focus();return}
+        $('output-format').value=select.value;
+        $('podcast-base').value=url.value;
+        alert.textContent='';
+        go(4);
+        if(step===4)$('generate').click();
+      };
+      const note=document.createElement('p');note.className='work-hint';
+      note.textContent='Keep this tab open to reuse the narration. If browser storage is available, saved audio can be reused for up to 7 days on this device.';
+      panel.append(button,alert,note);
+    }
+    if(result){
+      select.onchange=()=>{
+        folder.hidden=select.value!=='podcast';
+        panel.querySelector('[role=status]').textContent='';
+      };
+    }else{
+      select.onchange=()=>{ $('output-format').value=select.value;syncFormats(); };
+      url.oninput=()=>{ $('podcast-base').value=url.value;syncFormats(); };
+    }
+    anchor.after(panel);
+    formatPanels.push({panel,select,folder,url,hint,result});
+  }
+  function syncFormats(){
+    const format=$('output-format').value;
+    $('podcast-options').hidden=format!=='podcast';
+    for(const {select,folder,url,result} of formatPanels){
+      select.value=result && readyFormat ? (readyFormat==='zip'?'mp3':'zip') : format;
+      folder.hidden=select.value!=='podcast';
+      if(url.value!==$('podcast-base').value)url.value=$('podcast-base').value;
+      const m=select.querySelector('[value=m4b]');
+      if(m){m.disabled=!m4bSupported;m.textContent=$('output-format').querySelector('[value=m4b]').textContent;}
+    }
+
+  }
+  $('output-format').addEventListener('change',()=>syncFormats());
+  $('podcast-base').addEventListener('input',()=>syncFormats());
   function validatePodcast(){if($('output-format').value==='podcast')AudiobookOutput.podcastBase($('podcast-base').value);}
   function setBusy(value){
     if(value){clearRecovery();resetSample();}
@@ -358,6 +433,7 @@
       $('chapters-next').disabled=!selected().length;
       const m=$('output-format').querySelector('[value=m4b]');m.disabled=!m.dataset.supported;
       for(const id of ['cloud-language','cloud-narrator']){const el=$(id);if(el)el.disabled=!cloudOn()||!el.options.length;}
+      syncFormats();
       window.AudiobookDialogueControls?.setBusy?.(false);
     }
   }
@@ -430,24 +506,45 @@
   };
   $('generate').onclick=async()=>{
     if(busy)return;let items;try{items=effective();validatePodcast();if(!items.length)throw Error('Select readable text first.');}catch(e){setStatus(e.message);__track('tool_blocked',{step:'generate',origin:bookOrigin,reason:reasonOf(e)});return;}
-    invalidate();invalidatePreview();$('voice-preview').pause();setBusy(true);$('export-status').textContent='Preparing '+engineLabel()+' narration…';const generateStarted=performance.now();__track('generation_started',{step:'generate',origin:bookOrigin,chapters:items.length,path:engine(),format:formatOf(),speed:speed()});__track('task_start',{step:'generate',origin:bookOrigin,path:engine(),format:formatOf(),chapters:items.length});$('generate').hidden=true;$('cancel').hidden=false;$('cancel').disabled=false;const job=++run;
+    const reuse=Boolean(narrationArchive);
+    if(!reuse)invalidate();
+    invalidatePreview();$('voice-preview').pause();setBusy(true);
+    const pending=formatPanels[0];
+    pending.select.disabled=pending.url.disabled=reuse;
+    $('cancel').textContent=reuse?'Cancel export':'Cancel generation';
+    $('export-status').textContent=reuse?'Reusing your narration…':'Preparing '+engineLabel()+' narration…';const generateStarted=performance.now();if(!reuse)__track('generation_started',{step:'generate',origin:bookOrigin,chapters:items.length,path:engine(),format:formatOf(),speed:speed()});__track('task_start',{step:reuse?'export':'generate',origin:bookOrigin,path:engine(),format:formatOf(),chapters:items.length});$('generate').hidden=true;$('cancel').hidden=false;$('cancel').disabled=false;const job=++run;
     let canceled=false;const stop=()=>{canceled=true;worker?.terminate();worker=undefined;run++;};
     AudiobookGeneration.start({engine:engine(),cancel:()=>$('cancel').click(),inline:true,download:()=>$('export-link').click()});
     let failStage='synthesize';
     try{
-      const blob=await synthesize(items,data=>{AudiobookGeneration.message(data);if(data.status)$('export-status').textContent=data.status;},'cancel');
+      const blob=narrationArchive || await synthesize(items,data=>{AudiobookGeneration.message(data);if(data.status)$('export-status').textContent=data.status;},'cancel');
+      narrationArchive=blob;
+      pending.select.disabled=pending.url.disabled=true;
+      pending.hint.textContent='Preparing your file. Cancel this step to choose another format without losing the narration.';
+      $('cancel').textContent='Cancel export';
       $('cancel').onclick=stop;
+      validatePodcast();
       failStage='unzip';
       const zip=await JSZip.loadAsync(blob);const tracks=JSON.parse(await zip.file('chapters.json').async('string'));
       failStage='package';
       const result=await AudiobookOutput.packageAudio({zip,tracks,book,format:$('output-format').value,base:$('podcast-base').value,canceled:()=>canceled||job!==run,onProgress:s=>{$('export-status').textContent=s;AudiobookGeneration.message({status:s,progress:{phase:'packaging'}});}});
       if(canceled||job!==run)throw new DOMException('Canceled','AbortError');
+      if(outputUrl)URL.revokeObjectURL(outputUrl);
+      if(resultAudioUrl)URL.revokeObjectURL(resultAudioUrl);
+      readyFormat=$('output-format').value;
       lastOutput=result;lastTracks=tracks;outputUrl=URL.createObjectURL(result.blob);$('export-link').href=outputUrl;$('export-link').download='audiobook.'+result.extension;const downloadLabel=document.createElement('span');downloadLabel.setAttribute('data-clarity-unmask','true');downloadLabel.textContent='Download audiobook ('+result.label+')';$('export-link').replaceChildren(downloadLabel);$('export-link').hidden=false;
       if(result.preview){resultAudioUrl=URL.createObjectURL(result.preview);$('result-player').src=resultAudioUrl;$('result-player').hidden=false;$('result-player-label').textContent=['zip','podcast'].includes($('output-format').value)?'Listen to the first selected chapter. The ZIP contains all selected chapters.':'Listen to your audiobook.';$('result-player-label').hidden=false;}
       summary($('result-summary'),Math.floor(Math.round(result.duration)/60)+' min '+(Math.round(result.duration)%60)+' sec');
-      $('export-status').textContent='Audiobook ready.';__track('generation_succeeded');__track('task_complete',{step:'generate',origin:bookOrigin,path:engine(),format:formatOf(),chapters:tracks.length,duration_ms:Math.round(performance.now()-generateStarted)});__track('generation_completed',{step:'generate',origin:bookOrigin,chapters:tracks.length,duration:durationBucket(result.duration),path:engine(),format:formatOf(),files:fileCountOf()});AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);revealDownload();
+      $('export-status').textContent='Audiobook ready.';if(!reuse)__track('generation_succeeded');__track('task_complete',{step:reuse?'export':'generate',origin:bookOrigin,path:engine(),format:formatOf(),chapters:tracks.length,duration_ms:Math.round(performance.now()-generateStarted)});if(!reuse)__track('generation_completed',{step:'generate',origin:bookOrigin,chapters:tracks.length,duration:durationBucket(result.duration),path:engine(),format:formatOf(),files:fileCountOf()});AudiobookGeneration.end('complete','Audiobook ready. Save the download before closing this page.');setBusy(false);go(5);revealDownload();
     }catch(e){
       const stopped=canceled||e.name==='AbortError';
+      if(narrationArchive){
+        const message=(stopped?'Export canceled.':'Export failed. '+e.message)+' Your narration is ready. Choose a format and prepare the download again.';
+        AudiobookGeneration.end(stopped?'canceled':'failed',message);
+        $('export-status').textContent=message;
+        __track(stopped?'export_canceled':'export_failed',{step:'export',format:formatOf(),reason:stopped?'canceled':generationReason(e)});
+        return;
+      }
       if(!stopped)$('generate').textContent='Retry generation';
       if(!stopped)__track('task_error',{step:'generate',origin:bookOrigin,reason:generationReason(e),path:engine(),format:formatOf(),chapters:items.length});
       __track(stopped?'generation_canceled':'generation_failed',{step:'generate',origin:bookOrigin,reason:stopped?'canceled':generationReason(e),path:engine(),format:formatOf(),chapters:items.length,duration_ms:Math.round(performance.now()-generateStarted),...(stopped?{}:{error_name:errorNameOf(e),stage:failureStageOf(e,failStage),...(errorDetailOf(e)?{error_detail:errorDetailOf(e)}:{})})});
@@ -457,12 +554,19 @@
       $('export-status').textContent=message;
       if(!stopped && e.cloudReason)offerLocalVoice('export-status','generate');
     }
-    finally{$('cancel').onclick=null;$('cancel').hidden=true;$('generate').hidden=false;setBusy(false);}
+    finally{
+      pending.hint.textContent=narrationArchive?'Your narration is ready in this tab. Changing the format will reuse it.':'You can change formats while narration runs. Only the selected format is prepared.';
+      if(narrationArchive)$('generate').textContent='Prepare download';
+      $('cancel').onclick=null;$('cancel').hidden=true;$('generate').hidden=false;setBusy(false);}
   };
   window.addEventListener('pagehide',()=>{sampleRequest?.abort();sampleRequest=undefined;worker?.terminate();worker=undefined;});
   // Keep recovery details available without placing them in the main work surface.
   const storage=document.querySelector('.generation-saved');if(storage)$('storage-container').append(storage);
-  AudiobookOutput.supportedM4b().then(supported=>{m4bSupported=supported;const el=$('output-format').querySelector('[value=m4b]');el.disabled=!supported;el.dataset.supported=supported?'yes':'';el.textContent=supported?'M4B with chapters and cover':'M4B — unavailable in this browser';$('m4b-support').textContent=supported?'M4B embeds chapter names and an available cover. An extra local AAC encoder loads only if needed.':'M4B packaging is unavailable in this browser. MP3 downloads work without it.';});
+  arrangeCompleteStep();
+  addFormatPanel($('generation-summary'),false);
+  addFormatPanel($('export-link'),true);
+  syncFormats();
+  AudiobookOutput.supportedM4b().then(supported=>{m4bSupported=supported;const el=$('output-format').querySelector('[value=m4b]');el.disabled=!supported;el.dataset.supported=supported?'yes':'';el.textContent=supported?'M4B with chapters and cover':'M4B — unavailable in this browser';$('m4b-support').textContent=supported?'M4B embeds chapter names and an available cover. An extra local AAC encoder loads only if needed.':'M4B packaging is unavailable in this browser. MP3 downloads work without it.';syncFormats();});
   // The moment an audiobook is ready, saving it is the visitor's next action:
   // put the download button above the long summary, keep it in view on small
   // screens, and keep the optional support ask out of the way until a file is saved.
@@ -480,11 +584,10 @@
     arrangeCompleteStep();
     requestAnimationFrame(()=>{const link=$('export-link');if(!link||link.hidden)return;const r=link.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)link.scrollIntoView({block:'center'});});
   }
-  arrangeCompleteStep();
   $('export-link').addEventListener('click',event=>{
     if(!lastOutput){event.preventDefault();__track('tool_blocked',{step:'export',reason:'no_result'});return;}
     event.preventDefault();
-    const share={step:'export',origin:bookOrigin,format:formatOf(),files:fileCountOf()};
+    const share={step:'export',origin:bookOrigin,format:readyFormat==='m4b'?'m4b':'mp3',files:['zip','podcast'].includes(readyFormat)?'multi':'single'};
     __track('export_started',share);
     try{const link=document.createElement('a');link.href=$('export-link').href;link.download=fileStem()+'.'+lastOutput.extension;link.click();__track('export_completed',share);setTimeout(supportPrompt,800);}
     catch(e){__track('export_failed',{...share,reason:reasonOf(e)});}
