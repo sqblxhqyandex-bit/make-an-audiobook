@@ -106,9 +106,12 @@
     if(!cloudVoiceId() && select && select.options.length)select.selectedIndex=0;
     return Boolean(cloudVoiceId());
   }
-  // Free cloud dialogue runs are capped per generation. The Production studio
-  // unlock lifts the cap; /api/account/entitlements owns that decision.
-  const cloudMultiFreeLimit=Number(window.AudiobookCloud?.FREE_LIMIT)||5000;
+  // Cloud runs are capped per generation: single-voice is free up to 10,000
+  // characters per run and the Production studio unlock lifts that cap;
+  // multi-voice stays at 5,000 for every account while rate limits are tested.
+  // /api/account/entitlements owns the unlocked decision.
+  const cloudSingleFreeLimit=Number(window.AudiobookCloud?.FREE_LIMIT)||10000;
+  const cloudMultiFreeLimit=Number(window.AudiobookCloud?.MULTI_LIMIT)||5000;
   let studioUnlocked=false,entitlementAt=0,entitlementPending=null,limitChecking=false;
   async function entitlement(force=false){
     if(!force && entitlementAt && Date.now()-entitlementAt<30000)return studioUnlocked;
@@ -122,6 +125,7 @@
         studioUnlocked=unlocked;
       }catch{studioUnlocked=false;}
       try{window.AudiobookCloud?.setUnlocked?.(studioUnlocked);}catch{}
+      try{updateCloudLimitUI();}catch{}
       entitlementPending=null;
       return studioUnlocked;
     })();
@@ -129,12 +133,86 @@
   }
   const cloudRunCapped=()=>cloudOn();
   const selectionChars=items=>{let total=0;for(const item of items)total+=Array.from(item.text).length;return total;};
+  const languageBase=code=>String(code||'').toLowerCase().split(/[-_]/)[0];
+  const languageName=code=>{const raw=String(code||'');if(!raw||raw==='unknown')return '';try{return new Intl.DisplayNames(['en'],{type:'language'}).of(languageBase(raw))||raw;}catch{return raw;}};
+  const bookIsNonEnglish=()=>{const base=languageBase(book?.language);return Boolean(book&&base&&base!=='en'&&base!=='unknown');};
+  let languageHint;
+  function localLanguageHint(){
+    if(languageHint&&languageHint.isConnected)return languageHint;
+    const anchor=$('cloud-voice-block')||$('narration-mode')?.closest('.audio-grid');
+    if(!anchor||!anchor.parentElement)return null;
+    languageHint=document.createElement('p');
+    languageHint.id='local-language-hint';
+    languageHint.className='work-hint';
+    languageHint.setAttribute('role','status');
+    languageHint.hidden=true;
+    anchor.before(languageHint);
+    return languageHint;
+  }
+  function syncLocalLanguageHint(){
+    const el=localLanguageHint();if(!el)return;
+    const show=bookIsNonEnglish()&&!cloudOn()&&!busy&&!restoring;
+    el.hidden=!show;
+    if(!show){el.textContent='';return;}
+    const name=languageName(book.language)||book.language;
+    el.textContent='This looks like '+name+' text. Local Fast and Enhanced voices read English only — tick “Use a cloud voice” below and it switches to a matching '+name+' cloud voice.';
+  }
+  let cloudCallouts;
+  function cloudCallout(input){
+    if(cloudCallouts&&cloudCallouts[input]?.isConnected)return cloudCallouts[input];
+    cloudCallouts=cloudCallouts||{};
+    let el;
+    if(input==='generate'){
+      const anchor=$('export-status');
+      if(!anchor||!anchor.parentElement)return null;
+      el=document.createElement('p');el.id='cloud-limit-callout';
+      anchor.before(el);
+    }else{
+      const anchor=$('cloud-voice-block');
+      if(!anchor||!anchor.parentElement)return null;
+      el=document.createElement('p');el.id='cloud-limit-cta';
+      anchor.after(el);
+    }
+    el.className='work-hint';
+    el.setAttribute('role','status');
+    el.hidden=true;
+    el.style.cssText='margin:10px 0;padding:8px 10px;border:1px solid #d8c9a3;border-left:3px solid #8a6d1f;border-radius:8px;background:#fdf8ea;color:#3d3220;font-size:.9rem;line-height:1.5;';
+    cloudCallouts[input]=el;
+    return el;
+  }
+  function fillCloudCallout(el,chars,multi){
+    el.replaceChildren();
+    if(multi){
+      el.append('This selection is '+chars.toLocaleString()+' characters. Cloud multi-voice is limited to '+cloudMultiFreeLimit.toLocaleString()+' characters per run for every account while we test rate limits. Use the single cloud voice or a local voice for longer books.');
+      return;
+    }
+    el.append('This selection is '+chars.toLocaleString()+' characters. Free single-voice cloud narration is limited to '+cloudSingleFreeLimit.toLocaleString()+' characters per run. Use a local voice for longer books (free and unlimited), or unlock unlimited single-voice cloud narration with Production studio (US$9.99 one-time, unlimited books). ');
+    const link=document.createElement('a');link.href='/production-studio';link.textContent='Unlock unlimited →';
+    link.addEventListener('click',()=>__track('studio_unlock_clicked',{source:'cloud_limit_callout'}));
+    el.append(link);
+  }
+  function updateCloudLimitUI(){
+    try{
+      const generate=cloudCallout('generate'),audio=cloudCallout('audio');
+      let chars=0;
+      if(cloudOn()&&book){try{chars=selectionChars(effective());}catch{chars=0;}}
+      const multi=Boolean($('dialogue-voices')?.checked);
+      const limit=multi?cloudMultiFreeLimit:cloudSingleFreeLimit;
+      const blocked=Boolean(chars)&&chars>limit&&(multi||!studioUnlocked);
+      for(const el of [generate,audio]){
+        if(!el)continue;
+        el.hidden=!blocked;
+        if(blocked)fillCloudCallout(el,chars,multi);
+        else el.replaceChildren();
+      }
+    }catch{}
+  }
   function showCloudLimit(chars,multi){
     const status=$('export-status');
     if(multi){
       status.replaceChildren(document.createTextNode('Cloud multi-voice is limited to short runs of up to '+cloudMultiFreeLimit.toLocaleString()+' characters for now (for every account, while we test rate limits). This selection has '+chars.toLocaleString()+' characters. Use the single cloud voice or a local voice for longer books; local voices are free and unlimited.'));
     }else{
-      status.replaceChildren(document.createTextNode('Cloud narration is free for up to '+cloudMultiFreeLimit.toLocaleString()+' characters per run. This selection has '+chars.toLocaleString()+' characters. Use a local voice for longer books (free and unlimited), or unlock unlimited single-voice cloud narration with Production studio (US$9.99 one-time, unlimited books). '));
+      status.replaceChildren(document.createTextNode('Free single-voice cloud narration is limited to '+cloudSingleFreeLimit.toLocaleString()+' characters per run. This selection has '+chars.toLocaleString()+' characters. Use a local voice for longer books (free and unlimited), or unlock unlimited single-voice cloud narration with Production studio (US$9.99 one-time, unlimited books). '));
       const link=document.createElement('a');link.href='/production-studio';link.textContent='Unlock unlimited →';
       link.addEventListener('click',()=>__track('studio_unlock_clicked',{source:'cloud_free_limit'}));
       status.append(link);
@@ -348,6 +426,7 @@
     setStatus('');document.querySelector('[data-step="'+n+'"] h2').focus({preventScroll:true});
     if (n>=3 && m4bSupported===false && !m4bBlocked) {m4bBlocked=true;__track('tool_blocked',{step:'format',reason:'m4b_unavailable'});}
     if ($('workbench').getBoundingClientRect().top<0) $('workbench').scrollIntoView({behavior:'smooth',block:'start'});
+    syncLocalLanguageHint();updateCloudLimitUI();
     if (!busy) scheduleSave();
   }
   document.querySelectorAll('[data-go]').forEach(el => el.onclick=()=>go(Number(el.dataset.go)));
@@ -404,7 +483,10 @@
     if(coverUrl)URL.revokeObjectURL(coverUrl);coverUrl=null;
     $('book-cover').hidden=!book.cover;if(book.cover){coverUrl=URL.createObjectURL(book.cover);$('book-cover').src=coverUrl;}
     renderChapters();go(2);
-    if(!/^en\b/i.test(book.language)&&book.language!=='unknown')setStatus('This book is marked '+book.language+'. Narration voices are English only, so non-English text is read with English pronunciation. Play a reading preview before generating a whole chapter.');
+    try{window.AudiobookCloud?.syncLanguage?.(true);}catch{}
+    syncLocalLanguageHint();
+    if(bookIsNonEnglish())setStatus('Detected '+languageName(book.language)+' text. Local voices read English only; tick “Use a cloud voice” in Audio settings to narrate it.');
+    updateCloudLimitUI();scheduleSave();
   }
   async function importFile(file, origin = 'file') {
     if(busy||importing)return;++importEpoch;importing=true;setStatus('Reading your file locally…');for(const id of ['choose-file','try-epub-sample','source','review','file'])$(id).disabled=true;
@@ -422,7 +504,7 @@
       else if(kind==='docx')result=await B.docx(file);
       else if(kind==='abm')result=await B.reviewArchive(file);
       else if(['txt','md','markdown'].includes(kind))result=B.plain(B.decode?B.decode(await file.arrayBuffer()):await file.text(),baseName,kind!=='txt');
-      else if(kind==='pdf'){const p=await readAudiobookPdf(file,setStatus);result={title:baseName,author:'',language:'unknown',chapters:p.pages};}
+      else if(kind==='pdf'){const p=await readAudiobookPdf(file,setStatus);result={title:baseName,author:'',language:B.detectLanguage?B.detectLanguage(p.pages.map(x=>x.text||'').join(' '))||'unknown':'unknown',chapters:p.pages};}
       $('file-name').textContent=file.name||baseName;importing=false;showBook(result, origin);__track('import_succeeded');__track('source_added',{step:'input',origin,source:origin,kind,chapters:result.chapters.length});
     }catch(e){setStatus(e.message);__track('import_failed',{step:'input',origin,source:origin,kind:kind||kindOf(file),reason:reasonOf(e),error_name:errorNameOf(e),stage:failureStageOf(e,'input'),...(errorDetailOf(e)?{error_detail:errorDetailOf(e)}:{})});try{$('status').scrollIntoView({block:'nearest',behavior:'smooth'});}catch{}}
     finally{importing=false;for(const id of ['choose-file','try-epub-sample','source','review','file'])$(id).disabled=false;$('file').value='';}
@@ -472,11 +554,12 @@
   addEventListener('cloud-voice-change',()=>{
     if(busy || restoring)return;
     worker?.terminate();worker=undefined;
-    invalidate();invalidatePreview();resetSample();voiceEvent('cloud-voice');scheduleSave();
+    invalidate();invalidatePreview();resetSample();voiceEvent('cloud-voice');syncLocalLanguageHint();updateCloudLimitUI();scheduleSave();
   });
   for(const id of ['dialogue-voices','export-voice','export-speed','read-parentheses','read-brackets'])$(id).addEventListener('change',()=>{
     invalidate();invalidatePreview();resetSample();$('podcast-options').hidden=$('output-format').value!=='podcast';if(book && id==='export-speed')renderChapters();
     if(id==='export-voice'||id==='export-speed'||id==='dialogue-voices')voiceEvent(id);
+    if(id==='dialogue-voices')updateCloudLimitUI();
     scheduleSave();
   });
   const formatPanels=[];
@@ -643,8 +726,10 @@
         if(busy)return;
       }
       const chars=selectionChars(items);
-      if(chars>cloudMultiFreeLimit && (multi || !unlocked)){
+      const limit=multi?cloudMultiFreeLimit:cloudSingleFreeLimit;
+      if(chars>limit && (multi || !unlocked)){
         showCloudLimit(chars,multi);
+        updateCloudLimitUI();
         __track('tool_blocked',{step:'generate',origin:bookOrigin,reason:multi?'cloud_multi_voice_cap':'cloud_free_limit',chars,unlocked:multi?false:unlocked});
         return;
       }
@@ -846,7 +931,9 @@
     if (book.cover) { coverUrl = URL.createObjectURL(book.cover); $('book-cover').src = coverUrl; }
     else $('book-cover').removeAttribute('src');
     renderChapters();
-    if (!/^en\b/i.test(book.language) && book.language !== 'unknown') setStatus('This book is marked ' + book.language + '. Narration voices are English only, so non-English text is read with English pronunciation. Play a reading preview before generating a whole chapter.');
+    try{window.AudiobookCloud?.syncLanguage?.(true);}catch{}
+    syncLocalLanguageHint();
+    if (bookIsNonEnglish()) setStatus('Detected '+languageName(book.language)+' text. Local voices read English only; tick “Use a cloud voice” in Audio settings to narrate it.');
     return true;
   }
   async function restoreCloud(settings) {
@@ -962,6 +1049,7 @@
     } finally {
       interruptedRun = false;
       restoring = false;
+      syncLocalLanguageHint();updateCloudLimitUI();
     }
   }
   try { session()?.prune?.().catch(() => {}); } catch {}

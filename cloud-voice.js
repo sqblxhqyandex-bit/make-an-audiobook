@@ -8,8 +8,25 @@
   const $ = id => document.getElementById(id);
   const say = text => { const el = $('cloud-voice-status'); if (el) el.textContent = text; };
   let catalog = null, loading = null;
-  let rolesBuilt = false, roleWanted = null, unlocked = false;
-  const FREE_LIMIT = 5000;
+  let rolesBuilt = false, roleWanted = null, unlocked = false, manualLocale = false;
+  // Single-voice cloud narration is free up to 10,000 characters per run;
+  // multi-voice is capped at 5,000 for every account while rate limits are
+  // tested. The Production studio unlock lifts the single-voice cap.
+  const FREE_LIMIT = 10000;
+  const MULTI_LIMIT = 5000;
+  // Preferred region per language when the book only carries a bare code.
+  const DEFAULT_LOCALE = {
+    en: 'en-US', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', de: 'de-DE', fr: 'fr-FR', es: 'es-ES',
+    pt: 'pt-BR', it: 'it-IT', ru: 'ru-RU', uk: 'uk-UA', ar: 'ar-SA', hi: 'hi-IN', tr: 'tr-TR',
+    pl: 'pl-PL', sv: 'sv-SE', nl: 'nl-NL', da: 'da-DK', nb: 'nb-NO', fi: 'fi-FI', cs: 'cs-CZ',
+    ro: 'ro-RO', id: 'id-ID', vi: 'vi-VN', th: 'th-TH', el: 'el-GR', he: 'he-IL', ca: 'ca-ES',
+    fa: 'fa-IR', hu: 'hu-HU', sk: 'sk-SK', bg: 'bg-BG', hr: 'hr-HR', sr: 'sr-RS', sl: 'sl-SI',
+    lt: 'lt-LT', lv: 'lv-LV', et: 'et-EE', is: 'is-IS', ms: 'ms-MY', fil: 'fil-PH', sw: 'sw-KE',
+    af: 'af-ZA', sq: 'sq-AL', mk: 'mk-MK', bs: 'bs-BA', ka: 'ka-GE', az: 'az-AZ', kk: 'kk-KZ',
+    uz: 'uz-UZ', mn: 'mn-MN', my: 'my-MM', km: 'km-KH', lo: 'lo-LA', si: 'si-LK', ne: 'ne-NP',
+    ta: 'ta-IN', te: 'te-IN', ur: 'ur-PK', bn: 'bn-BD', gu: 'gu-IN', mr: 'mr-IN', kn: 'kn-IN',
+    ml: 'ml-IN', pa: 'pa-IN', ps: 'ps-AF',
+  };
 
   const use = () => Boolean($('cloud-voice-use')?.checked);
   const voice = () => ($('cloud-narrator')?.value || '').trim();
@@ -21,13 +38,41 @@
 
   function preferredLocale() {
     const language = String(window.AudiobookWorkbench?.getBook?.()?.language || '');
-    const match = /^([a-z]{2,3})(?:[-_]([A-Za-z]{2}))?/i.exec(language);
+    const tag = language.toLowerCase().replace(/_/g, '-');
+    if (!tag || tag === 'unknown') return '';
+    const match = /^([a-z]{2,3})(?:-([a-z0-9]+))?/i.exec(tag);
     if (!match) return '';
     const [, base, region] = match;
-    const exact = region ? base.toLowerCase() + '-' + region.toUpperCase() : '';
+    // Traditional Chinese tags should not land on the Simplified default.
+    if (base === 'zh' && /^(zh-(tw|mo|hk|hant))/.test(tag)) {
+      const wanted = /^zh-(tw|mo)|hant/.test(tag) ? 'zh-TW' : 'zh-HK';
+      if (catalog.some(entry => entry.locale === wanted)) return wanted;
+    }
+    const exact = region && region.length === 2 ? base + '-' + region.toUpperCase() : '';
     if (exact && catalog.some(entry => entry.locale === exact)) return exact;
-    const loose = catalog.find(entry => entry.locale.toLowerCase().startsWith(base.toLowerCase() + '-'));
+    const fallback = DEFAULT_LOCALE[base] || '';
+    if (fallback && catalog.some(entry => entry.locale === fallback)) return fallback;
+    const loose = catalog.find(entry => entry.locale.toLowerCase().startsWith(base + '-'));
     return loose ? loose.locale : '';
+  }
+
+  // Follow the book's detected language unless the visitor picked a locale by
+  // hand. A newly imported book resets the manual flag and matches again.
+  function applyAutoLocale() {
+    if (!catalog || manualLocale) return false;
+    const language = $('cloud-language');
+    if (!language) return false;
+    const preferred = preferredLocale();
+    if (!preferred || language.value === preferred) return false;
+    language.value = preferred;
+    fillVoices();
+    return true;
+  }
+
+  function syncLanguage(reset) {
+    if (reset) manualLocale = false;
+    applyAutoLocale();
+    sync();
   }
 
   function localeList() {
@@ -123,7 +168,7 @@
     note.append(two
       ? 'Cloud dialogue uses the narrator above plus the male and female voices chosen here; unclear lines stay with the narrator. '
       : 'This cloud language has only one voice, so every role uses it. ');
-    note.append('Cloud multi-voice is limited to short runs of up to ' + FREE_LIMIT.toLocaleString() + ' characters for now, for every account, while we test rate limits. Local voices stay free and unlimited.');
+    note.append('Cloud multi-voice is limited to short runs of up to ' + MULTI_LIMIT.toLocaleString() + ' characters for now, for every account, while we test rate limits. Local voices stay free and unlimited.');
   }
 
   function fillVoices() {
@@ -245,6 +290,7 @@
     results.addEventListener('change', () => {
       const entry = catalog.find(item => item.id === results.value);
       if (!entry || !use() || narrator.disabled) return;
+      manualLocale = true;
       language.value = entry.locale;
       fillVoices();
       narrator.value = entry.id;
@@ -265,7 +311,15 @@
     if (!catalog) return;
     installSearch();
     if ($('cloud-search')) $('cloud-search').hidden = !on;
-    if (on) say('Selected text is sent through our server to Microsoft\'s speech service to make the audio. We do not store it. Local voices stay available.' + (unlocked ? ' Single-voice cloud narration is unlimited with your Production studio unlock; cloud multi-voice stays capped at ' + FREE_LIMIT.toLocaleString() + ' characters per run while we test rate limits.' : ' Free cloud runs are limited to ' + FREE_LIMIT.toLocaleString() + ' characters per run; local voices are unlimited.'));
+    if (on) {
+      const langLabel = $('cloud-language')?.selectedOptions?.[0]?.textContent || '';
+      const bookBase = String(window.AudiobookWorkbench?.getBook?.()?.language || '').toLowerCase().split(/[-_]/)[0];
+      const autoNote = !manualLocale && bookBase && bookBase !== 'en' && bookBase !== 'unknown' && langLabel
+        ? ' Language matched to your book text: ' + langLabel + '.' : '';
+      say('Selected text is sent through our server to Microsoft\'s speech service to make the audio. We do not store it. Local voices stay available.' + autoNote + (unlocked
+        ? ' Single-voice cloud narration is unlimited with your Production studio unlock; cloud multi-voice stays capped at ' + MULTI_LIMIT.toLocaleString() + ' characters per run while we test rate limits.'
+        : ' Free single-voice cloud runs are limited to ' + FREE_LIMIT.toLocaleString() + ' characters per run; local voices are unlimited. Cloud multi-voice is capped at ' + MULTI_LIMIT.toLocaleString() + ' characters per run.'));
+    }
     else say(summary() + ' Synthesized by Microsoft\'s speech service through our server when you switch them on.');
   }
 
@@ -318,7 +372,7 @@
       else sync();
       box.dispatchEvent(new CustomEvent('cloud-voice-change', { bubbles: true }));
     });
-    $('cloud-language')?.addEventListener('change', () => { fillVoices(); $('cloud-language').dispatchEvent(new CustomEvent('cloud-voice-change', { bubbles: true })); });
+    $('cloud-language')?.addEventListener('change', () => { manualLocale = true; fillVoices(); $('cloud-language').dispatchEvent(new CustomEvent('cloud-voice-change', { bubbles: true })); });
     $('cloud-narrator')?.addEventListener('change', () => $('cloud-narrator').dispatchEvent(new CustomEvent('cloud-voice-change', { bubbles: true })));
     $('dialogue-voices')?.addEventListener('change', () => queueMicrotask(syncRoles));
     sync();
@@ -335,6 +389,8 @@
     load,
     sample,
     FREE_LIMIT,
+    MULTI_LIMIT,
+    syncLanguage,
     roleVoices,
     roleLabels,
     syncRoles,

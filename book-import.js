@@ -130,7 +130,95 @@
       if (bytes.length <= 3*1024*1024) book.cover = new Blob([bytes], {type:coverItem.getAttribute('media-type')});
     }
     if (!book.chapters.length) throw Error('No readable chapters found.');
+    book.language = resolveLanguage(meta('language'), book.chapters.map(c=>c.text).slice(0,4).join(' '));
     return book;
+  }
+  // Local language detection for imported text. The script decides first (CJK,
+  // Cyrillic, ...); Latin-script languages are scored by their most common
+  // function words. Runs on a short sample, never leaves the device, and returns
+  // '' when the text is too short or ambiguous so callers keep their fallback.
+  const LATIN_WORDS = {
+    en: 'the and of to in is that for it with as was on are be by this have from at not or but his her they you we an were which one their said all would there been has had will can who what when more no if out so up into its about than them then she he do did',
+    de: 'der die das und ist nicht ein eine zu den von mit sich des auf für im dem als auch es an werden aus er hat dass sie nach bei einer um am sind wie oder aber vor zur bis mehr durch man sein wird wurde ihr wir ich',
+    fr: 'le la les de des du et est un une que qui dans pour pas sur au aux avec ce cette il elle sont mais ou par plus ne se son sa ses leur nous vous je ont été être fait comme tout bien sans peut',
+    es: 'el la los las de del y que en un una por con no se su sus para es al lo como más pero entre cuando todo muy ser son está este esta hay sin sobre también me mi tu te le les nos',
+    it: 'il lo la gli le di del della dei delle e che non un una per con su da in al alla è sono si ma come più anche questo questa nel nella tra fra cui',
+    pt: 'o a os as de do da dos das e que em um uma por para com não se no na nos nas é são mais como mas foi ao à seu sua também entre quando muito já sem',
+    nl: 'de het een en van is dat niet op te met zijn er maar om ook als aan door bij nog uit naar dan tot wel geen hij zij ik je wij zijn wordt werd',
+    sv: 'och att det som en på är av för med till den inte om ett han men var sig från vi så kan man när år under också efter eller ska',
+    da: 'og at det som en på er af for med til den ikke om et han men var sig fra vi så kan man når år under også efter eller skal',
+    nb: 'og at det som en på er av for med til den ikke om et han men var seg fra vi så kan man når år under også etter eller skal',
+    fi: 'ja on ei että se joka oli hän ne mutta kun niin myös tai vain jos ole olla kanssa ovat sen sitä tämä minä sinä me te',
+    pl: 'i w nie na się z do że to jest jak co ale za od po tak przez dla czy jego jej ich być może już tylko ten ta',
+    tr: 've bir bu için ile de da çok daha ne var olarak gibi ama sonra kadar kendi ben sen o biz siz onlar',
+    cs: 'a se na je v že to z do pro s jako ale by po tak od nebo jeho její jejich být může už jen',
+    ro: 'și în de la este că din cu nu pe care pentru un o mai dar sau ce ca să se care au fost',
+    id: 'dan yang di ini itu dengan untuk tidak dari dalam akan pada juga ke karena bisa sudah ada saya kami mereka sebagai oleh atau',
+    vi: 'và của là có không được cho trong những một các đã này người đến với khi để về nhưng hay hoặc nếu cũng chỉ',
+    ca: 'el la els les de del i que en un una per amb no se es al més però com tot molt',
+  };
+  const SCRIPT_TESTS = [
+    ['han', /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/gu],
+    ['kana', /[\u3040-\u30ff\u31f0-\u31ff]/gu],
+    ['hangul', /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/gu],
+    ['cyrillic', /[\u0400-\u052f]/gu],
+    ['arabic', /[\u0600-\u06ff\u0750-\u077f]/gu],
+    ['devanagari', /[\u0900-\u097f]/gu],
+    ['thai', /[\u0e00-\u0e7f]/gu],
+    ['greek', /[\u0370-\u03ff]/gu],
+    ['hebrew', /[\u0590-\u05ff]/gu],
+    ['latin', /[A-Za-z\u00c0-\u024f\u1e00-\u1eff]/gu],
+  ];
+  // Script-based results are near-certain, so they may override a wrong or
+  // generic metadata tag; Latin-script scoring only fills a missing tag.
+  const CONFIDENT_SCRIPTS = /^(zh|ja|ko|ru|uk|ar|fa|hi|th|el|he)$/;
+  function detectLanguage(value) {
+    const text = String(value || '').slice(0, 12000);
+    const counts = {};
+    for (const [name, re] of SCRIPT_TESTS) counts[name] = (text.match(re) || []).length;
+    const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+    if (total < 20) return '';
+    const { han, kana, hangul, cyrillic, arabic, devanagari, thai, greek, hebrew } = counts;
+    if (kana >= 4 && (kana + han) >= total * 0.2) return 'ja';
+    if (hangul >= 4 && hangul >= total * 0.2) return 'ko';
+    if (han >= 4 && han >= total * 0.2) return 'zh';
+    if (cyrillic >= total * 0.2) {
+      const uk = (text.match(/[іїєґІЇЄҐ]/g) || []).length;
+      return uk >= 2 && uk >= cyrillic * 0.01 ? 'uk' : 'ru';
+    }
+    if (arabic >= total * 0.2) {
+      const fa = (text.match(/[پچژگک]/g) || []).length;
+      return fa >= 2 && fa >= arabic * 0.02 ? 'fa' : 'ar';
+    }
+    if (devanagari >= total * 0.2) return 'hi';
+    if (thai >= total * 0.2) return 'th';
+    if (greek >= total * 0.2) return 'el';
+    if (hebrew >= total * 0.2) return 'he';
+    if (counts.latin < total * 0.5) return '';
+    const words = (text.toLowerCase().match(/[a-zà-öø-ÿœæß]+/g) || []).slice(0, 600);
+    if (!words.length) return '';
+    const scores = [];
+    for (const [code, list] of Object.entries(LATIN_WORDS)) {
+      const set = new Set(list.split(' '));
+      let hits = 0;
+      for (const word of words) if (set.has(word)) hits++;
+      if (hits) scores.push([code, hits]);
+    }
+    scores.sort((a, b) => b[1] - a[1]);
+    if (!scores.length) return '';
+    const [best, second] = scores;
+    if (best[1] >= 4 && (!second || best[1] >= second[1] * 1.15 + 1)) return best[0];
+    if (best[1] >= 2 && !second) return best[0];
+    return '';
+  }
+  // Declared metadata wins for the same language (it may carry a region such
+  // as en-GB); a confident script result corrects a missing or wrong tag.
+  function resolveLanguage(declared, text) {
+    const tag = clean(declared);
+    const detected = detectLanguage(text);
+    if (!tag || tag === 'unknown') return detected || 'unknown';
+    if (detected && CONFIDENT_SCRIPTS.test(detected) && tag.toLowerCase().split(/[-_]/)[0] !== detected) return detected;
+    return tag;
   }
   function plain(s, name = 'Pasted text', markdown = false) {
     if (s.length > MAX_TEXT) throw Error('Text exceeds the 20 MB safety limit.');
@@ -146,7 +234,7 @@
     }
     append();
     if (!chapters.length) throw Error('No readable text found.');
-    return {title:name, author:'', language:'en', chapters};
+    return {title:name, author:'', language: detectLanguage(chapters.map(c=>c.text).slice(0,4).join(' ')) || 'en', chapters};
   }
   async function docx(file) {
     const {zip, read} = await archive(file);
@@ -190,6 +278,7 @@
       if (value.trim()) book.chapters.push({title:clean(c.title) || 'Section '+(book.chapters.length+1), text:value.trim(), supplementary:!!c.supplementary});
     }
     if (!book.chapters.length) throw Error('No readable review chapters.');
+    book.language = resolveLanguage(m.language || m.book?.language, book.chapters.map(c=>c.text).slice(0,4).join(' '));
     const cover = m.cover || m.cover_file;
     if (typeof cover === 'string' && /^cover\.(jpg|png)$/.test(cover) && zip.file(cover)) {
       const data = await read(cover,true);
@@ -234,5 +323,5 @@
       return 'txt';
     } catch { return 'other'; }
   }
-  window.AudiobookBook = {epub,plain,docx,reviewArchive,exportReview,narration,words,decode,detect};
+  window.AudiobookBook = {epub,plain,docx,reviewArchive,exportReview,narration,words,decode,detect,detectLanguage,resolveLanguage};
 })();
