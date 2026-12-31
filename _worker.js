@@ -3104,6 +3104,34 @@ async function reserveNarrationSlot(db, id) {
 async function finishNarrationSlot(db, id, outcome) {
   await db.prepare("UPDATE narrate_slots SET finished=unixepoch(), outcome=? WHERE id=?").bind(outcome,id).run();
 }
+// Outcome counters for tuning limits: one row per UTC day and result, request
+// count and character total only (no text, voice or visitor identifiers).
+async function recordOutcome(env, outcome, characters) {
+  if (!env.ACCOUNTS_DB) return;
+  const day = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  try {
+    await env.ACCOUNTS_DB.prepare(
+      "INSERT INTO narrate_outcomes (day, outcome, requests, characters) VALUES (?, ?, 1, ?) ON CONFLICT(day, outcome) DO UPDATE SET requests = requests + 1, characters = characters + excluded.characters"
+    ).bind(day, outcome, characters).run();
+  } catch (error) {
+    console.error("narrate outcome counter unavailable", error);
+  }
+}
+// Diagnose which admission gate refused a slot (checked after the fact).
+async function admissionReason(db) {
+  try {
+    const row = await db.prepare(
+      "SELECT (SELECT count(*) FROM narrate_slots WHERE finished IS NULL AND started > unixepoch()-180) AS active, (SELECT count(*) FROM narrate_slots WHERE started > unixepoch()-60) AS recent, (SELECT count(*) FROM narrate_slots WHERE outcome='error' AND finished > unixepoch()-60) AS errors, (SELECT count(*) FROM narrate_slots WHERE outcome='blocked' AND finished > unixepoch()-120) AS blocked"
+    ).first();
+    if (!row) return "rejected_admission";
+    if (row.blocked > 0 || row.errors >= 5) return "rejected_breaker";
+    if (row.active >= 4) return "rejected_concurrency";
+    if (row.recent >= 60) return "rejected_window";
+    return "rejected_admission";
+  } catch {
+    return "rejected_admission";
+  }
+}
 async function reserveDaily(env, characters) {
   if (!env.ACCOUNTS_DB) return null;
   const day = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -3162,24 +3190,32 @@ async function handleNarrateRequest(request, env) {
     windowStart = now;
     windowCount = 0;
   }
-  if (windowCount >= WINDOW_REQUESTS || inFlight >= MAX_IN_FLIGHT) return Response.json({error: "limited"}, {status: 429, headers: {...baseHeaders, "Retry-After": "60"}});
+  if (windowCount >= WINDOW_REQUESTS || inFlight >= MAX_IN_FLIGHT) {
+    await recordOutcome(env, "rejected_isolate", characters);
+    return Response.json({error: "limited"}, {status: 429, headers: {...baseHeaders, "Retry-After": "60"}});
+  }
   windowCount += 1;
   inFlight += 1;
-  let slot, outcome = 'skipped';
+  let slot, outcome = 'skipped', attempted = false;
   try {
     if (!env.ACCOUNTS_DB) return fail2(503, 'unavailable');
     const id = crypto.randomUUID();
     if (!await reserveNarrationSlot(env.ACCOUNTS_DB, id)) {
+      await recordOutcome(env, await admissionReason(env.ACCOUNTS_DB), characters);
       return Response.json({error:'limited'}, {status:429, headers:{...baseHeaders,'Retry-After':'60'}});
     }
     slot = id;
     const allowed = await reserveDaily(env, characters);
     if (allowed === null) return fail2(503, 'unavailable');
-    if (!allowed) return fail2(429, 'limited');
+    if (!allowed) {
+      await recordOutcome(env, "rejected_daily", characters);
+      return fail2(429, 'limited');
+    }
     const speech = self.AudiobookCloudSpeech;
     if (!speech || typeof speech.speak !== "function") return fail2(503, "unavailable");
     let parts;
     outcome = 'error';
+    attempted = true;
     try {
       parts = await speech.speak(text, voice, locale, rate, request.signal);
     } catch (error) {
@@ -3201,6 +3237,7 @@ async function handleNarrateRequest(request, env) {
     inFlight -= 1;
     if (slot) try { await finishNarrationSlot(env.ACCOUNTS_DB, slot, outcome); }
     catch { console.error('Narration slot release failed'); }
+    if (attempted) await recordOutcome(env, outcome, characters);
     if (outcome === 'error' || outcome === 'blocked') console.warn('Narration upstream', outcome);
   }
 }

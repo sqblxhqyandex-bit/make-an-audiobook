@@ -9,10 +9,10 @@
   const say = text => { const el = $('cloud-voice-status'); if (el) el.textContent = text; };
   let catalog = null, loading = null;
   let rolesBuilt = false, roleWanted = null, unlocked = false, manualLocale = false;
-  // Single-voice cloud narration is free up to 10,000 characters per run;
+  // Single-voice cloud narration is free up to 20,000 characters per run;
   // multi-voice is capped at 5,000 for every account while rate limits are
   // tested. The Production studio unlock lifts the single-voice cap.
-  const FREE_LIMIT = 10000;
+  const FREE_LIMIT = 20000;
   const MULTI_LIMIT = 5000;
   // Preferred region per language when the book only carries a bare code.
   const DEFAULT_LOCALE = {

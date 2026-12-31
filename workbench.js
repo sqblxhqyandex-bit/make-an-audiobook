@@ -106,11 +106,11 @@
     if(!cloudVoiceId() && select && select.options.length)select.selectedIndex=0;
     return Boolean(cloudVoiceId());
   }
-  // Cloud runs are capped per generation: single-voice is free up to 10,000
+  // Cloud runs are capped per generation: single-voice is free up to 20,000
   // characters per run and the Production studio unlock lifts that cap;
   // multi-voice stays at 5,000 for every account while rate limits are tested.
   // /api/account/entitlements owns the unlocked decision.
-  const cloudSingleFreeLimit=Number(window.AudiobookCloud?.FREE_LIMIT)||10000;
+  const cloudSingleFreeLimit=Number(window.AudiobookCloud?.FREE_LIMIT)||20000;
   const cloudMultiFreeLimit=Number(window.AudiobookCloud?.MULTI_LIMIT)||5000;
   let studioUnlocked=false,entitlementAt=0,entitlementPending=null,limitChecking=false;
   async function entitlement(force=false){
