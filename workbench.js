@@ -187,7 +187,7 @@
       return;
     }
     el.append('This selection is '+chars.toLocaleString()+' characters. Free single-voice cloud narration is limited to '+cloudSingleFreeLimit.toLocaleString()+' characters per run. Use a local voice for longer books (free and unlimited), or unlock unlimited single-voice cloud narration with Production studio (US$9.99 one-time, unlimited books). ');
-    const link=document.createElement('a');link.href='/production-studio';link.textContent='Unlock unlimited →';
+    const link=document.createElement('a');link.href='/production-studio?unlock=cloud';link.textContent='Unlock cloud narration →';
     link.addEventListener('click',()=>__track('studio_unlock_clicked',{source:'cloud_limit_callout'}));
     el.append(link);
   }
@@ -213,7 +213,7 @@
       status.replaceChildren(document.createTextNode('Cloud multi-voice is limited to short runs of up to '+cloudMultiFreeLimit.toLocaleString()+' characters for now (for every account, while we test rate limits). This selection has '+chars.toLocaleString()+' characters. Use the single cloud voice or a local voice for longer books; local voices are free and unlimited.'));
     }else{
       status.replaceChildren(document.createTextNode('Free single-voice cloud narration is limited to '+cloudSingleFreeLimit.toLocaleString()+' characters per run. This selection has '+chars.toLocaleString()+' characters. Use a local voice for longer books (free and unlimited), or unlock unlimited single-voice cloud narration with Production studio (US$9.99 one-time, unlimited books). '));
-      const link=document.createElement('a');link.href='/production-studio';link.textContent='Unlock unlimited →';
+      const link=document.createElement('a');link.href='/production-studio?unlock=cloud';link.textContent='Unlock cloud narration →';
       link.addEventListener('click',()=>__track('studio_unlock_clicked',{source:'cloud_free_limit'}));
       status.append(link);
     }

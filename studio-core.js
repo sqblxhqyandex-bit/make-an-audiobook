@@ -37,6 +37,22 @@
   const OFFER_VARIANT = 'one-time';
   const gate = {state: 'loading', checkoutEnabled: false, priceInfo: {currency: 'USD', amountMinor: 999}, busy: false, poll: 0, timer: null, ready: null, orderId: null, paywallShown: false};
   let gateTracked = '';
+  let unlockScrolled = false;
+
+  // Arriving from the workbench cloud-limit CTA (?unlock=cloud): explain the
+  // shared US$9.99 unlock and bring the sign-in / checkout box into view.
+  function revealUnlockContext() {
+    const note = $('studio-unlock-context');
+    if (!note || !/[?&]unlock=cloud\b/.test(location.search)) return;
+    note.hidden = false;
+    const box = $('studio-access');
+    if (box && !box.hidden && !unlockScrolled) {
+      unlockScrolled = true;
+      box.classList.add('flash');
+      try { box.scrollIntoView({block: 'center', behavior: 'smooth'}); } catch {}
+      setTimeout(() => box.classList.remove('flash'), 3000);
+    }
+  }
 
   function priceLabel(price) {
     const minor = price && typeof price.amountMinor === 'number' && Number.isFinite(price.amountMinor) ? price.amountMinor : 999;
@@ -47,6 +63,7 @@
   function renderGate() {
     const box = $('studio-access');
     if (!box) return;
+    revealUnlockContext();
     box.textContent = '';
     box.classList.remove('locked', 'flash');
     if (gate.state === 'loading') { box.hidden = true; return; }
