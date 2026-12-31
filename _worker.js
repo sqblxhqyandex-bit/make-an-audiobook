@@ -74,7 +74,7 @@ var auth_default = {
       const digest = await crypto.subtle.digest("SHA-256", encoder.encode(verifier2));
       const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       const next = url.searchParams.get("next");
-      const destination2 = next === "account" ? ".account" : next === "studio" ? ".studio" : "";
+      const destination2 = next === "account" ? ".account" : next === "studio" ? ".studio" : next === "pricing" ? ".pricing" : "";
       setCookie(headers, transaction, `${state2}.${verifier2}${destination2}`, 600);
       const query = new URLSearchParams({
         client_id: env.GOOGLE_CLIENT_ID,
@@ -120,7 +120,7 @@ var auth_default = {
       const payload = `${Math.floor(Date.now() / 1e3) + sessionLifetime}:${encodedAccount}`;
       const signature = hex(await crypto.subtle.sign("HMAC", await sessionKey(env.AUTH_SESSION_SECRET), encoder.encode(payload)));
       setCookie(headers, session, `${payload}.${signature}`, sessionLifetime);
-      return redirect(headers, destination === "account" ? "/account#support-project" : destination === "studio" ? "/production-studio" : "/");
+      return redirect(headers, destination === "account" ? "/account#support-project" : destination === "studio" ? "/production-studio" : destination === "pricing" ? "/pricing#studio-plan" : "/");
     } catch {
       return redirect(headers, "/?signin=failed");
     }
