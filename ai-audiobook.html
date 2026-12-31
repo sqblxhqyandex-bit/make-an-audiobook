@@ -152,7 +152,7 @@ window.siteConfig.analyticsTags = {
 #workbench #source{display:block;box-sizing:border-box;width:100%;padding:14px;min-height:92px;font:inherit;border-radius:12px;resize:vertical}
 #ai-example{font:italic 1.04rem/1.5 Georgia,serif;color:#495d4b;margin:10px 0}
 .ai-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-#ai-player{width:100%}.ai-file{margin:22px 0 10px}
+#ai-player{width:100%}.ai-file{margin:8px 0 6px}
 @media(max-width:780px){#workbench .ai-voices{grid-template-columns:repeat(2,minmax(0,1fr))}#workbench .ai-voices button{gap:7px;padding:11px 7px;font-size:15px}#workbench .ai-voices small{font-size:12px}#workbench .ai-play{width:24px;height:24px}.ai-actions button{flex:1 1 180px}}
 </style></head>
 <body class='tool-surface-body'>
@@ -169,7 +169,7 @@ window.siteConfig.analyticsTags = {
 </nav>
 </header>
 <main id='main' class='home-wrap quick-home tool-surface-page'>
-<div class='tool-intro'><h1>Free AI audiobook generator</h1><p class='tool-hint'>Hear your own words in four English voices. Pick a narrator or <a href='#ai-file'>open a book</a>.</p></div>
+<div class='tool-intro'><h1>Free AI audiobook generator</h1><p class='tool-hint'>Pick a narrator or <a href='#ai-file'>open a book</a> to hear your own words in four English voices.</p></div>
 <section id='workbench' class='workbench general-maker tool-surface' aria-label='Audiobook workbench'>
   <nav class='work-steps' aria-label='Conversion steps'><ol>
     <li><button data-go='1' aria-current='step'><span>1</span>Open</button></li>
@@ -180,23 +180,24 @@ window.siteConfig.analyticsTags = {
   </ol></nav>
   <div class='work-surface' id='convert'>
     <section data-step='1' aria-labelledby='upload-title'>
-      <h2 id="upload-title" tabindex="-1">Choose a narrator</h2>
+      <h2 id="upload-title" tabindex="-1">Open a book or paste a passage</h2>
+      <h3 class="ai-file" id="ai-file">Or open a book</h3>
+      <button id='choose-file' class='work-upload' type='button' aria-describedby='upload-help'><strong>Choose a file</strong><span>or drop your file here</span><small id='upload-help'>EPUB · PDF · DOCX · Markdown · TXT · .ABM<br>Up to 50 MB · English narration</small></button>
+      <input id='file' type='file' accept='.epub,.pdf,.txt,.docx,.md,.markdown,.abm,application/epub+zip,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document' hidden>
+
+<label for="source">Try your own passage</label>
+<textarea id="source" rows="3" data-clarity-mask="true" placeholder="Paste your text or preview the example below."></textarea>
+<p id="ai-example">“The train was already moving when Clara saw her name written in the steam on the window.”</p>
+<h3>Pick a narrator</h3>
 <div class="ai-voices" role="group" aria-label="Select a voice and hear a sample">
 <button type="button" class="secondary" data-actor="af_heart" aria-pressed="true" aria-label="Play and select Heart, US female"><span class="ai-play" aria-hidden="true">▶</span><span><strong>Heart</strong><small>US · Female</small></span></button>
 <button type="button" class="secondary" data-actor="am_puck" aria-pressed="false" aria-label="Play and select Puck, US male"><span class="ai-play" aria-hidden="true">▶</span><span><strong>Puck</strong><small>US · Male</small></span></button>
 <button type="button" class="secondary" data-actor="bf_isabella" aria-pressed="false" aria-label="Play and select Isabella, UK female"><span class="ai-play" aria-hidden="true">▶</span><span><strong>Isabella</strong><small>UK · Female</small></span></button>
 <button type="button" class="secondary" data-actor="bm_fable" aria-pressed="false" aria-label="Play and select Fable, UK male"><span class="ai-play" aria-hidden="true">▶</span><span><strong>Fable</strong><small>UK · Male</small></span></button>
 </div>
-<label for="source">Try your own passage</label>
-<textarea id="source" rows="3" data-clarity-mask="true" placeholder="Paste your text or preview the example below."></textarea>
-<p id="ai-example">“The train was already moving when Clara saw her name written in the steam on the window.”</p>
 <div class="ai-actions"><button id="ai-preview" type="button" class="secondary">Preview with Heart</button><button type="button" id="review">Use this text →</button></div>
 <p class="work-hint" role="status" id="ai-status">Preview up to 320 characters locally. The first preview downloads the voice model.</p>
 <audio data-clarity-mask="true" id="ai-player" aria-label="Narrator preview" controls hidden preload="none"></audio>
-<h3 class="ai-file" id="ai-file">Or open a book</h3>
-      <button id='choose-file' class='work-upload' type='button' aria-describedby='upload-help'><strong>Choose a file</strong><span>or drop your file here</span><small id='upload-help'>EPUB · PDF · DOCX · Markdown · TXT · .ABM<br>Up to 50 MB · English narration</small></button>
-      <input id='file' type='file' accept='.epub,.pdf,.txt,.docx,.md,.markdown,.abm,application/epub+zip,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document' hidden>
-
       <div class='work-sample'><span>No file handy?</span><button id='try-epub-sample' class='text-button' type='button'>Try a short sample</button></div>
       <div class='work-sample'><button id='play-multi-example' class='text-button' type='button'>▶ Hear a multi-voice example</button></div>
       <audio id='multi-voice-example' controls preload='none' src='/samples/window-cast.mp3' hidden aria-label='Multi-voice narration example'></audio>
