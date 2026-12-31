@@ -51,3 +51,37 @@
 .pricing-preview .pricing-cta-hint.is-error{color:#8a3b2a;font-weight:600}
 .pricing-preview button.open-studio{border:0;font:inherit;cursor:pointer}
 .pricing-preview button.open-studio[disabled]{opacity:.7;cursor:default}
+
+/* Leaner purchase layout: fewer visible words, one clear primary action */
+.pricing-preview .intro p{max-width:60ch;margin:0 auto;color:#465066;font-size:1.02rem;line-height:1.6}
+.pricing-preview .intro-actions{margin-top:20px}
+.pricing-preview .plan-card{padding:26px;border-radius:18px}
+.pricing-preview .plan-card.is-live{border:2px solid #244b97;background:#fff;box-shadow:0 14px 34px rgba(30,58,110,.1)}
+.pricing-preview .plan-card h2{font-size:1.3rem;margin:6px 0 12px}
+.pricing-preview .plan-price strong{font-size:2.5rem;letter-spacing:-.02em}
+.pricing-preview .plan-price span{font-size:.9rem}
+.pricing-preview .plan-promise{margin:0 0 14px!important;font-size:.95rem;color:#36415a;line-height:1.5}
+.pricing-preview .plan-list{gap:10px;margin:0 0 14px;font-size:.94rem}
+.pricing-preview .plan-list li{line-height:1.45}
+.pricing-preview .plan-more,.pricing-preview .plan-legal{margin:0 0 12px;border-top:1px solid #e1e6ef;padding-top:10px}
+.pricing-preview .plan-more summary,.pricing-preview .plan-legal summary{cursor:pointer;list-style:none;color:#244b97;font-weight:650;font-size:.88rem}
+.pricing-preview .plan-more summary::-webkit-details-marker,.pricing-preview .plan-legal summary::-webkit-details-marker{display:none}
+.pricing-preview .plan-more summary::after,.pricing-preview .plan-legal summary::after{content:" +";font-weight:700}
+.pricing-preview .plan-more[open] summary::after,.pricing-preview .plan-legal[open] summary::after{content:" \2212"}
+.pricing-preview .plan-more p,.pricing-preview .plan-legal p{margin:10px 0 0!important;font-size:.86rem;color:#465066;line-height:1.55}
+.pricing-preview .plan-fineprint{margin:0 14px 14px!important;font-size:.84rem;color:#6b7487}
+.pricing-preview .plan-cta{display:block;text-align:center}
+.pricing-preview .pricing-studio-cta{display:grid;gap:8px}
+.pricing-preview .pricing-studio-cta p{margin:0}
+.pricing-preview .pricing-studio-cta .open-studio,.pricing-preview button.open-studio{display:block;width:100%;text-align:center;min-height:48px;font-size:1rem}
+.pricing-preview .pricing-account{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f4f7fd;border:1px solid #dde5f4;border-radius:10px;font-size:.85rem;color:#36415a}
+.pricing-preview .pricing-account[hidden]{display:none}
+.pricing-preview .pricing-account img,.pricing-preview .pricing-account .avatar-fallback{width:26px;height:26px;border-radius:50%;object-fit:cover;flex:0 0 auto}
+.pricing-preview .pricing-account .avatar-fallback{display:inline-flex;align-items:center;justify-content:center;background:#175c48;color:#fff;font-weight:700}
+.pricing-preview .pricing-account span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pricing-preview .pricing-cta-hint{margin:0!important;font-size:.82rem}
+.quick-header .auth-bar.compact [role=status]{display:none}
+.quick-header .auth-bar.compact button{background:transparent;border:1px solid #cfd8e3;color:#244b97;border-radius:8px;font:inherit;cursor:pointer}
+.pricing-preview .plan-more,.pricing-preview .plan-legal{margin:0 0 8px;border-top:0;padding-top:0}
+.pricing-preview .plan-more summary,.pricing-preview .plan-legal summary{display:inline-block;text-decoration:underline;text-underline-offset:.18em}
+.pricing-preview .plan-more,.pricing-preview .plan-legal{background:none;border:0;border-top:0;padding:0;border-radius:0;margin:0 0 8px}

@@ -11,7 +11,7 @@
   if (!CARD || !SLOT) return;
 
   const track = (name, props) => { try { window.trackAudiobookEvent?.(name, props); } catch {} };
-  const state = {mode: 'loading', checkoutEnabled: false, price: {currency: 'USD', amountMinor: 999}, busy: false, note: ''};
+  const state = {mode: 'loading', checkoutEnabled: false, price: {currency: 'USD', amountMinor: 999}, busy: false, note: '', identity: null};
 
   function priceLabel(price) {
     const minor = price && typeof price.amountMinor === 'number' && Number.isFinite(price.amountMinor) ? price.amountMinor : 999;
@@ -34,8 +34,35 @@
     return a;
   }
 
+  function renderIdentity() {
+    const box = document.getElementById('pricing-account');
+    if (!box) return;
+    box.textContent = '';
+    if (!state.identity) { box.hidden = true; return; }
+    box.hidden = false;
+    const profile = state.identity;
+    if (profile.picture && /^https:\/\//.test(profile.picture)) {
+      const img = document.createElement('img');
+      img.src = profile.picture;
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      box.append(img);
+    } else {
+      const fallback = document.createElement('span');
+      fallback.className = 'avatar-fallback';
+      fallback.textContent = (profile.name || 'G').trim().charAt(0).toUpperCase() || 'G';
+      box.append(fallback);
+    }
+    const label = document.createElement('span');
+    label.textContent = state.mode === 'unlocked' ? 'Unlocked for' : 'Unlocking for';
+    const value = document.createElement('span');
+    value.textContent = profile.email || profile.name || 'your Google account';
+    box.append(label, value);
+  }
+
   function render() {
     SLOT.textContent = '';
+    renderIdentity();
     const price = priceLabel(state.price);
     if (state.mode === 'loading') {
       SLOT.append(hint('Checking your account…'));
@@ -56,7 +83,7 @@
       button.disabled = state.busy;
       button.addEventListener('click', startCheckout);
       SLOT.append(button);
-      SLOT.append(state.note ? Object.assign(hint(state.note), {className: 'pricing-cta-hint is-error'}) : hint('One-time payment through Waffo, the merchant of record. No subscription; you stay signed in and continue in the Production studio.'));
+      SLOT.append(state.note ? Object.assign(hint(state.note), {className: 'pricing-cta-hint is-error'}) : hint('One-time payment through Waffo. No subscription; 14-day refund if unused.'));
       return;
     }
     if (state.mode === 'unlocked') {
@@ -116,6 +143,20 @@
     }
   }
 
+  // Show which Google account the unlock is tied to; the checkout uses the
+  // signed-in account, so visitors should see their avatar before paying.
+  async function loadIdentity() {
+    try {
+      const response = await fetch('/api/auth/me', {cache: 'no-store'});
+      if (!response.ok) return;
+      const data = await response.json();
+      if (data?.enabled === true && data.signedIn === true) {
+        state.identity = data.account || {};
+        renderIdentity();
+      }
+    } catch {}
+  }
+
   // Arriving from the workbench cloud-limit CTA (?unlock=cloud): explain that
   // the same unlock removes the 20,000-character cloud cap and bring the plan
   // card (and its pay button) into view.
@@ -131,4 +172,5 @@
   render();
   revealContext();
   load();
+  loadIdentity();
 })();

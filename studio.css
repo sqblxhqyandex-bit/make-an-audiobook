@@ -141,3 +141,5 @@ button:disabled { opacity: .55; cursor: wait; }
   .studio-seg-toolbar button { flex-basis: 100%; }
   .studio-seg-list { max-height: 460px; }
 }
+.quick-header .auth-bar.compact [role=status]{display:none}
+.quick-header .auth-bar.compact button{background:transparent;border:1px solid #cfd8e3;color:#244b97;border-radius:8px;font:inherit;cursor:pointer}

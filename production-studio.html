@@ -18,14 +18,26 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/site.css?v=20261221a">
 <link rel="stylesheet" href="/guest-message.css?v=20261222a">
-<link rel="stylesheet" href="/studio.css?v=20261223e">
+<link rel="stylesheet" href="/studio.css?v=20261231a">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header quick-header"><div class="site-bar">
 <a class="brand" href="/">Make an Audiobook</a>
 <nav aria-label="Main navigation"><a href="/">Home</a> <a href="/#convert">Convert</a> <a href="/guide">Guide</a> <a href="/guide/multi-voice-audiobook">Multi-voice editor</a> <a href="/pricing">Pricing</a></nav>
-</div></header>
+<div class="auth-bar compact">
+  <a class="auth-account" href="/account" data-clarity-mask="true" data-google-account hidden>
+    <img class="auth-avatar" data-google-avatar alt="" referrerpolicy="no-referrer" hidden>
+    <span class="auth-avatar auth-avatar-fallback" data-google-avatar-fallback hidden aria-hidden="true">G</span>
+    <span class="auth-copy"><strong data-google-name>Google account</strong><small data-google-email></small></span>
+  </a>
+  <a href="/api/auth/google?next=studio" data-google-signin hidden>Sign in with Google</a>
+  <form method="post" action="/api/auth/logout" data-google-signout hidden><button type="submit">Sign out</button></form>
+  <span role="status" data-signin-status></span>
+</div>
+</div>
+<script src="/google-auth-ui.js?v=3" defer></script>
+</header>
 <main id="main" class="studio-page">
   <p class="eyebrow">Production studio · for authors</p>
   <h1>Production studio</h1>
