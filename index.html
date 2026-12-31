@@ -142,6 +142,7 @@ window.siteConfig.analyticsTags = {
 .home-faq summary{cursor:pointer;font-weight:650;color:var(--green,#2c4931);line-height:1.45}
 .home-faq details[open] summary{margin-bottom:8px}
 .home-faq p{margin:0;font-size:.94rem;line-height:1.65;color:var(--muted,#4b5a4d)}
+#workbench .work-paste textarea{min-height:72px}
 </style>
 </head>
 <body class='tool-surface-body'>
@@ -172,7 +173,7 @@ window.siteConfig.analyticsTags = {
       <h2 id='upload-title' tabindex='-1'>Open a book or paste text</h2>
       <button id='choose-file' class='work-upload' type='button' aria-describedby='upload-help'><strong>Choose a file</strong><span>or drop your file here</span><small id='upload-help'>EPUB · PDF · DOCX · Markdown · TXT · .ABM<br>Up to 50 MB · English narration</small></button>
       <input id='file' type='file' accept='.epub,.pdf,.txt,.docx,.md,.markdown,.abm,application/epub+zip,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document' hidden>
-      <details class='work-paste'><summary>Or paste your text</summary><label for='source'>Paste a chapter, article or manuscript</label><textarea id='source' rows='5' data-clarity-mask='true' placeholder='Paste your text here'></textarea><button id='review' type='button'>Use this text</button></details>
+      <details class='work-paste' open><summary>Or paste your text</summary><label for='source'>Paste a chapter, article or manuscript</label><textarea id='source' rows='3' data-clarity-mask='true' placeholder='Paste your text here'></textarea><button id='review' type='button'>Use this text</button></details>
       <div class='work-sample'><span>No file handy?</span><button id='try-epub-sample' class='text-button' type='button'>Try a short sample</button></div>
       <div class='work-sample'><button id='play-multi-example' class='text-button' type='button'>▶ Hear a multi-voice example</button></div>
       <audio id='multi-voice-example' controls preload='none' src='/samples/multivoice-paradee.mp3' hidden aria-label='Multi-voice narration example'></audio>
