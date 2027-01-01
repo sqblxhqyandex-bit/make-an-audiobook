@@ -158,6 +158,19 @@
     el.textContent='This looks like '+name+' text. Local Fast and Enhanced voices read English only — tick “Use a cloud voice” below and it switches to a matching '+name+' cloud voice.';
   }
   let cloudCallouts;
+  // Shipsite funnel contract: a limit paywall view and the buy click must carry
+  // the same moment/offer_id/variant so the breakdown can pair them.
+  const CLOUD_LIMIT_OFFER={moment:'limit',offer_id:'production-studio',variant:'one-time'};
+  let cloudPaywallShown=false;
+  function trackCloudPaywallShown(){
+    if(cloudPaywallShown)return;
+    cloudPaywallShown=true;
+    __track('paywall_shown',CLOUD_LIMIT_OFFER);
+  }
+  function trackCloudUnlock(source){
+    __track('cta_click',CLOUD_LIMIT_OFFER);
+    __track('studio_unlock_clicked',{source});
+  }
   function cloudCallout(input){
     if(cloudCallouts&&cloudCallouts[input]?.isConnected)return cloudCallouts[input];
     cloudCallouts=cloudCallouts||{};
@@ -188,7 +201,7 @@
     }
     el.append('This selection is '+chars.toLocaleString()+' characters. Free single-voice cloud narration is limited to '+cloudSingleFreeLimit.toLocaleString()+' characters per run. Use a local voice for longer books (free and unlimited), or unlock unlimited single-voice cloud narration with Production studio (US$9.99 one-time, unlimited books). ');
     const link=document.createElement('a');link.href='/pricing?unlock=cloud#studio-plan';link.textContent='Unlock cloud narration →';
-    link.addEventListener('click',()=>__track('studio_unlock_clicked',{source:'cloud_limit_callout'}));
+    link.addEventListener('click',()=>trackCloudUnlock('cloud_limit_callout'));
     el.append(link);
   }
   function updateCloudLimitUI(){
@@ -199,6 +212,7 @@
       const multi=Boolean($('dialogue-voices')?.checked);
       const limit=multi?cloudMultiFreeLimit:cloudSingleFreeLimit;
       const blocked=Boolean(chars)&&chars>limit&&(multi||!studioUnlocked);
+      if(blocked&&!multi)trackCloudPaywallShown();else if(!blocked)cloudPaywallShown=false;
       for(const el of [generate,audio]){
         if(!el)continue;
         el.hidden=!blocked;
@@ -208,13 +222,14 @@
     }catch{}
   }
   function showCloudLimit(chars,multi){
+    if(!multi)trackCloudPaywallShown();
     const status=$('export-status');
     if(multi){
       status.replaceChildren(document.createTextNode('Cloud multi-voice is limited to short runs of up to '+cloudMultiFreeLimit.toLocaleString()+' characters for now (for every account, while we test rate limits). This selection has '+chars.toLocaleString()+' characters. Use the single cloud voice or a local voice for longer books; local voices are free and unlimited.'));
     }else{
       status.replaceChildren(document.createTextNode('Free single-voice cloud narration is limited to '+cloudSingleFreeLimit.toLocaleString()+' characters per run. This selection has '+chars.toLocaleString()+' characters. Use a local voice for longer books (free and unlimited), or unlock unlimited single-voice cloud narration with Production studio (US$9.99 one-time, unlimited books). '));
       const link=document.createElement('a');link.href='/pricing?unlock=cloud#studio-plan';link.textContent='Unlock cloud narration →';
-      link.addEventListener('click',()=>__track('studio_unlock_clicked',{source:'cloud_free_limit'}));
+      link.addEventListener('click',()=>trackCloudUnlock('cloud_free_limit'));
       status.append(link);
     }
     try{status.scrollIntoView({block:'nearest',behavior:'smooth'});}catch{}

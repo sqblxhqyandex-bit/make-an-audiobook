@@ -24,7 +24,7 @@ function guestMessageId() {
 
 function guestMessageDb(env) {
   if (!env) return null;
-  return env.ACCOUNTS_DB || env.DB || Object.values(env).find(value => value && typeof value.prepare === 'function' && typeof value.batch === 'function') || null;
+  return env.ACCOUNTS_DB || null;
 }
 
 async function guestMessageIpHash(request, env) {

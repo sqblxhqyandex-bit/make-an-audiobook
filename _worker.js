@@ -2425,7 +2425,7 @@ function normalizeGenerationFailedEvent(payload, fallbackPath = "") {
   return { path: page, props };
 }
 async function listRecentFailures(env) {
-  const db = env?.ACCOUNTS_DB || env?.DB;
+  const db = env?.ACCOUNTS_DB;
   if (!db || typeof db.prepare !== "function") throw new Error("Failure storage unavailable");
   const result = await db.prepare(
     `SELECT id, path, props, occurred_at FROM shipsite_events
@@ -2489,7 +2489,7 @@ function guestMessageId() {
 }
 function guestMessageDb(env) {
   if (!env) return null;
-  return env.ACCOUNTS_DB || env.DB || Object.values(env).find((value) => value && typeof value.prepare === "function" && typeof value.batch === "function") || null;
+  return env.ACCOUNTS_DB || null;
 }
 async function guestMessageIpHash(request, env) {
   const direct = request.headers.get("CF-Connecting-IP");
@@ -3301,7 +3301,7 @@ async function receiveSiteEvent(request, env) {
     let path = typeof payload.path === "string" ? payload.path.slice(0, 512) : "";
     const isFailureEvent = name === GENERATION_FAILED_EVENT;
     if (!isFailureEvent && !path) return siteEventJson({ error: "Invalid path" }, 400);
-    const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find((value) => value && typeof value.prepare === "function" && typeof value.batch === "function");
+    const db = env.ACCOUNTS_DB;
     if (!db) return siteEventJson({ error: "Event record unavailable" }, 503);
     const sid = typeof payload.sid === "string" && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null;
     const occurredAt = (/* @__PURE__ */ new Date()).toISOString();
@@ -3331,7 +3331,7 @@ async function receiveSiteEvent(request, env) {
 }
 async function readSiteSettings(request, env) {
   if (request.method !== "GET") return new Response(null, { status: 405, headers: { "Allow": "GET" } });
-  const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find((value) => value && typeof value.prepare === "function" && typeof value.batch === "function");
+  const db = env.ACCOUNTS_DB;
   if (!db) return siteEventJson({ error: "Settings unavailable" }, 503);
   try {
     const row = await db.prepare("SELECT value FROM site_settings WHERE key = ?").bind("analyticsTags").first();

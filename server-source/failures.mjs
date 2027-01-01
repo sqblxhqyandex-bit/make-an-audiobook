@@ -65,7 +65,7 @@ export function normalizeGenerationFailedEvent(payload, fallbackPath = '') {
 }
 
 export async function listRecentFailures(env) {
-  const db = env?.ACCOUNTS_DB || env?.DB;
+  const db = env?.ACCOUNTS_DB;
   if (!db || typeof db.prepare !== 'function') throw new Error('Failure storage unavailable');
   const result = await db.prepare(
     `SELECT id, path, props, occurred_at FROM shipsite_events
@@ -124,7 +124,7 @@ export async function handleAdminEventsRequest(request, env, account) {
   if (request.method !== 'GET') {
     return new Response('Method not allowed', {status: 405, headers: {...headers, Allow: 'GET'}});
   }
-  const db = env.ACCOUNTS_DB || env.DB;
+  const db = env.ACCOUNTS_DB;
   if (!db || typeof db.prepare !== 'function') {
     return new Response('Event record unavailable', {status: 503, headers});
   }

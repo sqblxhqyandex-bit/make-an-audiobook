@@ -43,7 +43,8 @@ function siteEventProps(value) {
 }
 
 // One browser event in, one contract row out; never a 404 for this route. The
-// Worker's declared D1 binding is ACCOUNTS_DB; DB is used only when unbound.
+// Worker's only storage is the declared D1 binding ACCOUNTS_DB: no dynamic
+// environment scan, so the event table cannot be mistaken for another store.
 async function receiveSiteEvent(request, env) {
   try {
     if (request.method !== 'POST') {
@@ -69,7 +70,7 @@ async function receiveSiteEvent(request, env) {
     let path = typeof payload.path === 'string' ? payload.path.slice(0, 512) : '';
     const isFailureEvent = name === GENERATION_FAILED_EVENT;
     if (!isFailureEvent && !path) return siteEventJson({error: 'Invalid path'}, 400);
-    const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find(value => value && typeof value.prepare === 'function' && typeof value.batch === 'function');
+    const db = env.ACCOUNTS_DB;
     if (!db) return siteEventJson({error: 'Event record unavailable'}, 503);
     const sid = typeof payload.sid === 'string' && SITE_EVENT_SID.test(payload.sid) ? payload.sid : null;
     const occurredAt = new Date().toISOString();
@@ -101,7 +102,7 @@ async function receiveSiteEvent(request, env) {
 
 async function readSiteSettings(request, env) {
   if (request.method !== 'GET') return new Response(null, {status: 405, headers: {'Allow': 'GET'}});
-  const db = env.ACCOUNTS_DB || env.DB || Object.values(env).find(value => value && typeof value.prepare === 'function' && typeof value.batch === 'function');
+  const db = env.ACCOUNTS_DB;
   if (!db) return siteEventJson({error: 'Settings unavailable'}, 503);
   try {
     const row = await db.prepare('SELECT value FROM site_settings WHERE key = ?').bind('analyticsTags').first();
