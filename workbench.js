@@ -10,7 +10,9 @@
     if (!error) return 'unknown';
     if (error.name === 'AbortError') return 'canceled';
     // Never derive analytics properties from exception text, URLs or file names.
-    return error.cloudReason || 'error';
+    if (error.cloudReason) return error.cloudReason;
+    const detail = String(error.workerDetail || '');
+    return /^[a-z][a-z0-9_]{1,31}$/.test(detail) ? detail : 'error';
   }
   // Local generation failures use the shared fixed vocabulary in failure-reasons.js.
   // It is loaded on demand so existing pages need no extra script tag.
@@ -238,11 +240,12 @@
   let recoveryPanel, sampleRequest;
   // The narration worker currently sends the public message rather than the
   // code. Match only known messages/codes from the shared speech module.
-  const cloudReasons=['init_failed','init_timeout','socket_create','connect_timeout','connect_closed','connect_error','send_failed','stream_error','stream_closed','response_timeout','response_failed','empty','blocked','timeout','limited','unavailable','invalid','size','unsupported','network','failed'];
-  function cloudFailure(value){
+  const cloudReasons=['init_failed','init_timeout','socket_create','connect_timeout','connect_closed','connect_error','send_failed','stream_error','stream_closed','response_timeout','response_failed','empty','blocked','timeout','limited','limited_daily','limited_busy','limited_burst','unavailable','catalog_unavailable','storage_unavailable','upstream_unavailable','relay_error','relay_timeout','upstream_error','invalid','size','unsupported','network','not_audio','failed'];
+  const cloudCodeAllowed=key=>cloudReasons.includes(key)||/^relay_\d{3}$/.test(key);
+  function cloudFailure(value,hint){
     const speech=window.AudiobookCloudSpeech;
     const raw=typeof value==='string'?value:value?.code||value?.message;
-    const code=cloudReasons.find(key=>key===raw || (speech && speech.message(key)===raw)) || 'failed';
+    const code=typeof hint==='string'&&cloudCodeAllowed(hint)?hint:(cloudReasons.find(key=>key===raw || (speech && speech.message(key)===raw)) || (/^relay_\d{3}$/.test(raw)?raw:'failed'));
     const error=Error(speech?.message(code)||'Cloud narration could not finish. Retry or choose a local voice.');
     error.cloudReason=code;
     if(!cloudVoiceId()){
@@ -665,7 +668,7 @@
   async function synthesize(items,onMessage,cancelId){
     const cloud=cloudOn();
     if(cloud && !cloudVoiceId() && !(await ensureCloudVoice()))throw cloudFailure('failed');
-    worker??=new Worker('/narration-worker.js?v=20270101b');
+    worker??=new Worker('/narration-worker.js?v=20270101c');
     const current=worker;
     return new Promise((resolve,reject)=>{
       let settled=false;
@@ -685,7 +688,7 @@
             finish(failure);return;
           }
           if(cloud && data.position){
-            const failure=cloudFailure(data.error);
+            const failure=cloudFailure(data.error,data.cloudCode);
             const {section,segment,count}=data.position;
             failure.message='Section '+section+' of '+items.length+', part '+segment+' of '+count+'. '+failure.message;
             finish(failure);return;

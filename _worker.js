@@ -3181,7 +3181,7 @@ async function handleNarrateRequest(request, env) {
     locales = await localeMap(request, env);
   } catch (error) {
     console.error("narrate catalog unavailable", error);
-    return fail2(503, "unavailable");
+    return fail2(503, "catalog_unavailable");
   }
   const locale = locales.get(voice);
   if (!locale) return fail2(400, "unsupported");
@@ -3192,27 +3192,27 @@ async function handleNarrateRequest(request, env) {
   }
   if (windowCount >= WINDOW_REQUESTS || inFlight >= MAX_IN_FLIGHT) {
     await recordOutcome(env, "rejected_isolate", characters);
-    return Response.json({error: "limited"}, {status: 429, headers: {...baseHeaders, "Retry-After": "60"}});
+    return Response.json({error: "limited_burst"}, {status: 429, headers: {...baseHeaders, "Retry-After": "60"}});
   }
   windowCount += 1;
   inFlight += 1;
-  let slot, outcome = 'skipped', attempted = false;
+  let slot, outcome = 'skipped', attempted = false, upstreamCode = '';
   try {
-    if (!env.ACCOUNTS_DB) return fail2(503, 'unavailable');
+    if (!env.ACCOUNTS_DB) return fail2(503, 'storage_unavailable');
     const id = crypto.randomUUID();
     if (!await reserveNarrationSlot(env.ACCOUNTS_DB, id)) {
       await recordOutcome(env, await admissionReason(env.ACCOUNTS_DB), characters);
-      return Response.json({error:'limited'}, {status:429, headers:{...baseHeaders,'Retry-After':'60'}});
+      return Response.json({error: 'limited_busy'}, {status:429, headers:{...baseHeaders,'Retry-After':'60'}});
     }
     slot = id;
     const allowed = await reserveDaily(env, characters);
-    if (allowed === null) return fail2(503, 'unavailable');
+    if (allowed === null) return fail2(503, 'storage_unavailable');
     if (!allowed) {
       await recordOutcome(env, "rejected_daily", characters);
-      return fail2(429, 'limited');
+      return fail2(429, 'limited_daily');
     }
     const speech = self.AudiobookCloudSpeech;
-    if (!speech || typeof speech.speak !== "function") return fail2(503, "unavailable");
+    if (!speech || typeof speech.speak !== "function") return fail2(503, "upstream_unavailable");
     let parts;
     outcome = 'error';
     attempted = true;
@@ -3223,7 +3223,10 @@ async function handleNarrateRequest(request, env) {
       if (code === 'blocked') outcome = 'blocked';
       if (code === 'canceled' || error?.name === 'AbortError') outcome = 'skipped';
       if (code === "canceled" || error && error.name === "AbortError") return fail2(499, "canceled");
-      return fail2(502, /^[a-z_]{2,32}$/.test(code) ? code : "failed");
+      // Only fixed tokens leave the relay: an unexpected exception must not turn
+      // into a blank "failed" that hides whether it was a timeout or transport.
+      upstreamCode = /^[a-z][a-z0-9_]{0,31}$/.test(code) ? code : 'upstream_error';
+      return fail2(502, upstreamCode);
     }
     if (!Array.isArray(parts) || !parts.length) return fail2(502, "empty");
     const audio = new Blob(parts, { type: "audio/mpeg" });
@@ -3232,13 +3235,13 @@ async function handleNarrateRequest(request, env) {
     return new Response(audio, { headers: { ...baseHeaders, "Content-Type": "audio/mpeg" } });
   } catch {
     console.error('Narration admission or processing unavailable');
-    return fail2(503, 'unavailable');
+    return fail2(503, 'relay_error');
   } finally {
     inFlight -= 1;
     if (slot) try { await finishNarrationSlot(env.ACCOUNTS_DB, slot, outcome); }
     catch { console.error('Narration slot release failed'); }
     if (attempted) await recordOutcome(env, outcome, characters);
-    if (outcome === 'error' || outcome === 'blocked') console.warn('Narration upstream', outcome);
+    if (outcome === 'error' || outcome === 'blocked') console.warn('Narration upstream', outcome, upstreamCode || 'none');
   }
 }
 

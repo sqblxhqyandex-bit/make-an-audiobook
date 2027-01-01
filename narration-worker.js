@@ -2,7 +2,7 @@ importScripts('/compat.js?v=20270101a');
 importScripts('/dialogue-rules.js?v=9fb771fb776f');
 importScripts('/failure-reasons.js?v=20261215a');
 importScripts('/model-delivery.js?v=20261223c', '/generation-checkpoints.js?v=20261230g');
-importScripts('/cloud-speech.js?v=20261230f');
+importScripts('/cloud-speech.js?v=20270101a');
 let model;
 let failureStep = 'init';
 const fastVoices=new Set(['af_heart','am_puck','bf_isabella','bm_fable']);
@@ -103,7 +103,9 @@ async function cloudNarrate(passages, voiceName, speed, section, cache, advance)
         } catch (error) {
           const delay = retryDelay(error, attempt);
           if (!delay) {
-            throw Object.assign(Error(cloud.messageFor(error)), {position});
+            const failed = Object.assign(Error(cloud.messageFor(error)), {position});
+            if (error && typeof error.code === 'string') failed.cloudCode = error.code;
+            throw failed;
           }
           postMessage({status:'Waiting ' + Math.ceil(delay / 1000) + 's before retrying section ' + section + ', part ' + (i + 1) + ' of ' + chunks.length + '…'});
           await pauseCloud(delay);
@@ -280,6 +282,6 @@ self.onmessage = async ({data}) => {
       else if(failureStep==='model_download'||/download|failed to fetch|networkerror|load failed|unavailable|checksum|timed out|timeout/.test(message))reason='model_download_failed';
       else reason='worker_error';
     }
-    postMessage({error:error&&error.message?error.message:'Generation failed.',workerCode:reason,workerStep:step,position:error?.position,packaging:failureStep==='export'});
+    postMessage({error:error&&error.message?error.message:'Generation failed.',workerCode:reason,workerStep:step,cloudCode:error&&typeof error.cloudCode==='string'?error.cloudCode:undefined,position:error?.position,packaging:failureStep==='export'});
   }
 };
