@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const CAST = window.AudiobookCast;
   const ROW_CHUNK = 120;
-  const WORKER_SRC = '/narration-worker.js?v=20261231a';
+  const WORKER_SRC = '/narration-worker.js?v=20270101b';
 
   let book = null;
   const casts = new Map();
@@ -34,6 +34,30 @@
   const __track = (name, props) => {try {window.trackAudiobookEvent?.(name, props)} catch {}};
   const selectedIndices = () => book ? book.chapters.map((chapter, index) => chapter.selected ? index : -1).filter(index => index >= 0) : [];
   const yieldToPage = () => new Promise(resolve => setTimeout(resolve, 0));
+  // Failures are reported with the fixed vocabulary in failure-reasons.js, never
+  // the exception text: a worker message carries its own code, so keep it on the
+  // rethrown Error and classify anything else into a known reason.
+  function workerFailure(data) {
+    const error = new Error(data.error || 'Generation failed.');
+    if (data.workerCode) error.workerCode = data.workerCode;
+    if (data.workerStep) error.workerStep = data.workerStep;
+    return error;
+  }
+  function workerStopped() {
+    const error = new Error('The local audio worker could not run.');
+    error.workerCode = 'worker_error';
+    return error;
+  }
+  function generationReason(error) {
+    if (!error) return 'unknown';
+    if (error.name === 'AbortError') return 'cancelled';
+    const reasons = window.FailureReasons;
+    if (error.workerCode) {
+      return reasons && typeof reasons.mapWorkerCode === 'function' ? reasons.mapWorkerCode(error.workerCode) : 'worker_error';
+    }
+    if (reasons && typeof reasons.classifyError === 'function') return reasons.classifyError(error, 'worker').reason;
+    return 'unknown';
+  }
 
   function element(tag, props = {}, children = []) {
     const node = document.createElement(tag);
@@ -554,9 +578,9 @@
         active.onmessage = ({data}) => {
           if (data.status) line.textContent = data.status;
           if (data.zip) resolve(data.zip);
-          if (data.error) reject(new Error(data.error));
+          if (data.error) reject(workerFailure(data));
         };
-        active.onerror = () => reject(new Error('The local audio worker could not run.'));
+        active.onerror = () => reject(workerStopped());
         active.postMessage({engine, multiVoice: false, voice: voices.Narrator, speed: Number($('cast-speed').value), chapters: [{title: 'Line', passages: CAST.asPassages([segment], voices, voices.Narrator)}]});
       });
       const zip = await JSZip.loadAsync(blob);
@@ -633,10 +657,10 @@
           if (canceled) return;
           window.AudiobookGeneration.message(data);
           if (data.status) $('cast-status').textContent = data.status;
-          if (data.error) reject(new Error(data.error));
+          if (data.error) reject(workerFailure(data));
           if (data.zip) resolve(data.zip);
         };
-        active.onerror = () => reject(new Error('The local audio worker could not run.'));
+        active.onerror = () => reject(workerStopped());
         active.postMessage({engine, multiVoice: false, voice: voices.Narrator, speed: Number($('cast-speed').value), chapters});
       });
       if (canceled) throw new DOMException('Canceled', 'AbortError');
@@ -678,8 +702,9 @@
     } catch (error) {
       if (error.name !== 'AbortError') {
         $('cast-status').textContent = 'Generation failed: ' + error.message;
-        __track('generation_failed', {...genStep, reason: error.message || 'error', duration_ms: Math.round(performance.now() - genStarted)});
-        __track('task_error', {...genStep, reason: error.message || 'error', duration_ms: Math.round(performance.now() - genStarted)});
+        const reason = generationReason(error);
+        __track('generation_failed', {...genStep, reason, duration_ms: Math.round(performance.now() - genStarted)});
+        __track('task_error', {...genStep, reason, duration_ms: Math.round(performance.now() - genStarted)});
       } else {
         $('cast-status').textContent = 'Generation canceled. Your assignments are unchanged.';
         __track('generation_canceled', {...genStep, reason: 'canceled', duration_ms: Math.round(performance.now() - genStarted)});

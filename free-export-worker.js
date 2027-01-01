@@ -1,3 +1,4 @@
+importScripts('/compat.js?v=20270101a');
 importScripts('/model-delivery.js?v=20261223c', '/generation-checkpoints.js?v=1');
 let model;
 let reportedPercent = -1;

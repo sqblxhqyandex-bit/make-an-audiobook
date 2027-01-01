@@ -8,7 +8,7 @@
   const MODES = window.AudiobookModes;
   const DIALOGUE = window.AudiobookDialogue;
   const BOOKS = window.AudiobookBook;
-  const WORKER_SRC = '/narration-worker.js?v=20261231a';
+  const WORKER_SRC = '/narration-worker.js?v=20270101b';
   const track = (name, props) => { try { window.trackAudiobookEvent?.(name, props); } catch {} };
   const setStatus = (id, text) => { const el = $(id); if (el) el.textContent = text || ''; };
 

@@ -1,3 +1,4 @@
+importScripts('/compat.js?v=20270101a');
 importScripts('/dialogue-rules.js?v=9fb771fb776f');
 importScripts('/failure-reasons.js?v=20261215a');
 importScripts('/model-delivery.js?v=20261223c', '/generation-checkpoints.js?v=20261230g');
